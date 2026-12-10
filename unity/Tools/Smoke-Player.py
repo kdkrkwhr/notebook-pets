@@ -45,6 +45,8 @@ class Desktop:
             ('GetClassNameW', C.c_int, [W.HWND, W.LPWSTR, C.c_int]),
             ('ClientToScreen', W.BOOL, [W.HWND, C.POINTER(W.POINT)]),
             ('GetClientRect', W.BOOL, [W.HWND, C.POINTER(W.RECT)]),
+            ('GetWindowRect', W.BOOL, [W.HWND, C.POINTER(W.RECT)]),
+            ('SetWindowPos', W.BOOL, [W.HWND, W.HWND, C.c_int, C.c_int, C.c_int, C.c_int, W.UINT]),
             ('GetCursorPos', W.BOOL, [C.POINTER(W.POINT)]),
             ('SetCursorPos', W.BOOL, [C.c_int, C.c_int]), ('WindowFromPoint', W.HWND, [W.POINT]),
             ('GetAncestor', W.HWND, [W.HWND, W.UINT]), ('GetSystemMetrics', C.c_int, [C.c_int]),
@@ -92,8 +94,28 @@ class Desktop:
             if joined:
                 self.u.AttachThreadInput(here, other, False)
         time.sleep(0.15)
+        if self.u.GetForegroundWindow() == hwnd:
+            return
+        # A process launched by an installer may lack foreground activation
+        # rights. Activate its own visible title bar with a native click.
+        bounds = W.RECT()
+        self.u.GetWindowRect(hwnd, C.byref(bounds))
+        origin = W.POINT(0, 0)
+        self.u.ClientToScreen(hwnd, C.byref(origin))
+        point = W.POINT((bounds.left + bounds.right) // 2, (origin.y + bounds.top) // 2)
+        flags = 0x0001 | 0x0002 | 0x0010
+        self.u.SetWindowPos(hwnd, -1, 0, 0, 0, 0, flags)
+        try:
+            self.u.SetCursorPos(point.x, point.y)
+            time.sleep(.15)
+            if self.u.GetAncestor(self.u.WindowFromPoint(point), 2) == hwnd:
+                self.mouse(True)
+                self.mouse(False)
+                time.sleep(.25)
+        finally:
+            self.u.SetWindowPos(hwnd, -2, 0, 0, 0, 0, flags)
         if self.u.GetForegroundWindow() != hwnd:
-            raise RuntimeError('Player could not receive foreground input. Use an unlocked interactive Windows desktop.')
+            raise RuntimeError('Could not focus the visible player window.')
 
     def move(self, hwnd, state, x, y):
         rect = W.RECT()
@@ -197,8 +219,9 @@ class Smoke:
                    '-screen-height', str(height), '-logFile', str(self.run_dir / f'player-{self.launches}.log')]
         self.proc = subprocess.Popen(command, cwd=self.player.parent, env=self.env)
         self.hwnd = self.wait(lambda: self.desktop.player_window(self.proc.pid), 'visible player window', 100)
+        state = self.observe(lambda s: s['phase'] == phase and not s['working'] and s['controls'], phase, 100)
         self.desktop.focus(self.hwnd)
-        return self.observe(lambda s: s['phase'] == phase and not s['working'] and s['controls'], phase, 100)
+        return state
 
     def stop(self):
         if self.proc and self.proc.poll() is None:

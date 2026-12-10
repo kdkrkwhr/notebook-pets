@@ -23,8 +23,12 @@ if (!(Test-Path $venvPython)) {
 }
 & $venvPython -m pip install --disable-pip-version-check -r "$project/service/requirements-build.txt"
 if ($LASTEXITCODE) { throw "Could not install the service build dependencies." }
-& $venvPython "$project/service/build.py" --output "$artifacts/Service"
-if ($LASTEXITCODE) { throw "Could not package the local buddy service." }
+$serviceSource = Join-Path $project "service/build.py"
+$serviceDest = Join-Path $artifacts "Service"
+$serviceLog = Join-Path $artifacts "service-build.log"
+$packageArgs = @(('"' + $serviceSource + '"'), "--output", ('"' + $serviceDest + '"'))
+$packager = Start-Process -FilePath $venvPython -ArgumentList $packageArgs -Wait -PassThru -WindowStyle Hidden -RedirectStandardError $serviceLog
+if ($packager.ExitCode) { throw "Could not package the local buddy service. See $serviceLog" }
 $log = Join-Path $artifacts "unity-build.log"
 $arguments = @("-batchmode", "-nographics", "-quit", "-projectPath", ('"' + $project + '"'),
     "-buildTarget", "Win64", "-executeMethod", "NoteBuddy.Editor.WindowsPlayer.Build", "-logFile", ('"' + $log + '"'))
@@ -33,6 +37,6 @@ if ($editorProcess.ExitCode -ne 0) { throw "Unity exited with $($editorProcess.E
 foreach ($relative in @("NoteBuddy.exe", "UnityPlayer.dll", "NoteBuddy_Data/StreamingAssets/BuddyService.exe", "NoteBuddy_Data/globalgamemanagers")) {
     if (!(Test-Path -LiteralPath (Join-Path "$project/Builds/Windows" $relative) -PathType Leaf)) { throw "Build is missing $relative" }
 }
-& $InnoSetup "$PSScriptRoot/Atelier.iss"
+& $InnoSetup "/Q" "$PSScriptRoot/Atelier.iss"
 if ($LASTEXITCODE) { throw "Could not compile the installer." }
 Get-Item -LiteralPath "$artifacts/NoteBuddy-Atelier-Setup.exe"

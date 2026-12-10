@@ -78,7 +78,12 @@ namespace NoteBuddy.UnityGame
                     mesh.normals = ReadVectors(reader, vertices);
                     var uvs = new Vector2[vertices];
                     for (int j = 0; j < vertices; j++)
-                        uvs[j] = new Vector2(reader.ReadSingle(), reader.ReadSingle());
+                    {
+                        float u = reader.ReadSingle(), v = reader.ReadSingle();
+                        // The frame's authored UVs orient a glTF texture. A
+                        // player's PNG comes directly from Unity's drawing page.
+                        uvs[j] = new Vector2(u, portrait ? 1f - v : v);
+                    }
                     mesh.uv = uvs;
                     var bytes = reader.ReadBytes(vertices * 4);
                     var colors = new Color32[vertices];

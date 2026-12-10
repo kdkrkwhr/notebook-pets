@@ -68,11 +68,11 @@ namespace NoteBuddy.UnityGame
         public static void Stroke(float x, float y, float endX, float endY, Color color, float thickness = 1.5f)
         {
             if (Event.current.type != EventType.Repaint) return;
-            var from = new Vector2(x, y);
             var dist = new Vector2(endX - x, endY - y);
             Matrix4x4 original = GUI.matrix;
-            GUIUtility.RotateAroundPivot(Mathf.Atan2(dist.y, dist.x) * Mathf.Rad2Deg, from);
-            Fill(new Rect(x, y - thickness * 0.5f, dist.magnitude, thickness), color, thickness * 0.5f);
+            GUI.matrix = original * Matrix4x4.TRS(new Vector3(x, y, 0),
+                Quaternion.Euler(0, 0, Mathf.Atan2(dist.y, dist.x) * Mathf.Rad2Deg), Vector3.one);
+            Fill(new Rect(0, -thickness * 0.5f, dist.magnitude, thickness), color, thickness * 0.5f);
             GUI.matrix = original;
         }
 

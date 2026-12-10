@@ -81,10 +81,10 @@ namespace NoteBuddy.UnityGame
         private static void Tape(float x, float y, float width, float height, float angle)
         {
             Matrix4x4 saved = GUI.matrix;
-            GUIUtility.RotateAroundPivot(angle, new Vector2(x + width/2, y + height/2));
-            Fill(new Rect(x, y, width, height), new Color(0.94f, 0.80f, 0.53f, 0.83f));
+            GUI.matrix = saved * Matrix4x4.TRS(new Vector3(x, y, 0), Quaternion.Euler(0, 0, angle), Vector3.one);
+            Fill(new Rect(0, 0, width, height), new Color(0.94f, 0.80f, 0.53f, 0.83f));
             for (float mark = 4; mark < width - 3; mark += 5)
-                Stroke(x + mark, y + height - 2, x + mark + 2, y + height - 5, new Color(0.64f, 0.49f, 0.28f, 0.22f), 0.7f);
+                Stroke(mark, height - 2, mark + 2, height - 5, new Color(0.64f, 0.49f, 0.28f, 0.22f), 0.7f);
             GUI.matrix = saved;
         }
 
