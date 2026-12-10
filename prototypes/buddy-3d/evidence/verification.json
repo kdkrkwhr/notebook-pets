@@ -1,0 +1,90 @@
+{
+  "samples": [
+    {
+      "id": "sprout",
+      "gait": "biped",
+      "legs": 2,
+      "feet": {
+        "legFL": {
+          "contactHeight": 0.0001,
+          "horizontalSlip": 0.00001
+        },
+        "legFR": {
+          "contactHeight": 0.0001,
+          "horizontalSlip": 0.00001
+        }
+      },
+      "meshes": 14,
+      "clips": [
+        "Idle",
+        "Move"
+      ],
+      "glbBytes": 180692,
+      "glbErrors": 0,
+      "glbWarnings": 0,
+      "destination": [
+        -1.475,
+        0,
+        -0.477
+      ]
+    },
+    {
+      "id": "cub",
+      "gait": "quadruped",
+      "legs": 4,
+      "feet": {
+        "legFL": {
+          "contactHeight": 0.00022,
+          "horizontalSlip": 0.00002
+        },
+        "legFR": {
+          "contactHeight": 0.00022,
+          "horizontalSlip": 0.00002
+        },
+        "legBL": {
+          "contactHeight": 0.00021,
+          "horizontalSlip": 0.00002
+        },
+        "legBR": {
+          "contactHeight": 0.00021,
+          "horizontalSlip": 0.00002
+        }
+      },
+      "meshes": 23,
+      "clips": [
+        "Idle",
+        "Move"
+      ],
+      "glbBytes": 144608,
+      "glbErrors": 0,
+      "glbWarnings": 0,
+      "destination": [
+        -1.599,
+        0,
+        -0.517
+      ]
+    },
+    {
+      "id": "wisp",
+      "gait": "hover",
+      "legs": 0,
+      "feet": {},
+      "meshes": 20,
+      "clips": [
+        "Idle",
+        "Move"
+      ],
+      "glbBytes": 153176,
+      "glbErrors": 0,
+      "glbWarnings": 0,
+      "destination": [
+        -1.527,
+        0,
+        -0.493
+      ]
+    }
+  ],
+  "offline": true,
+  "httpRequests": [],
+  "pageErrors": []
+}
