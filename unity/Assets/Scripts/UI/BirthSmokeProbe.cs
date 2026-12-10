@@ -20,7 +20,8 @@ namespace NoteBuddy.UnityGame
         [Serializable] private sealed class StudioState
         {
             public string phase, working, error, provider, name, species, element, draftId, zone;
-            public bool hasInk, canUndo, erasing, preview, walkTarget;
+            public bool hasInk, canUndo, erasing, preview, walkTarget, settingsOpen, uploadReady, uploadMode;
+            public string settingsStatus, settingsProvider, settingsPath, settingsModel;
             public int width, height, color, size;
             public float x, z, walkX, walkY;
             public HitArea[] controls;
@@ -55,7 +56,9 @@ namespace NoteBuddy.UnityGame
                         hits.Add(new HitArea { id = pair.Key, x = a.x, y = a.y, w = a.width, h = a.height });
                     }
                     var snapshot = new StudioState {
-                        phase = phase, working = working ?? "", error = failure ?? "", provider = provider,
+                        phase = phase, working = working ?? "", error = failure ?? "", provider = settings.active,
+                        settingsOpen = settingsOpen, settingsStatus = settingsStatus ?? "", uploadReady = uploaded != null, uploadMode = uploadMode,
+                        settingsProvider = settingsProvider, settingsPath = settingsPath, settingsModel = settingsModel,
                         name = phase == "born" ? record.name : chosenName, species = phase == "born" ? record.species : Species[speciesIndex],
                         element = phase == "born" ? record.element : Elements[elementIndex], draftId = record?.draftId ?? "",
                         preview = model != null, hasInk = page.HasInk, canUndo = page.CanUndo,

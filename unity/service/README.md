@@ -4,8 +4,11 @@ Windows 플레이어는 `BuddyService.exe --store "<개인 저장 폴더>"`를 �
 
 | op | 요청 필드 | 동작 |
 | --- | --- | --- |
-| `load` | 없음 | 저장된 그림, 버디, 좌표를 읽습니다. 중단된 분석 저장도 로컬에서 복구합니다. |
-| `analyze` | `provider`, `image` | 처음 보는 그림은 선택한 Claude Code 또는 Codex CLI로 한 번 분석합니다. 이전에 분석한 원본 PNG는 저장한 결과를 엽니다. |
+| `load` | 없음 | 저장된 그림, 버디, 좌표와 활성 AI 설정을 읽습니다. 중단된 분석 저장도 로컬에서 복구합니다. |
+| `prepare-image` | `image` | PNG·JPEG·WebP의 base64 입력을 받아 회전, 크기와 용량을 맞춘 PNG를 반환합니다. 입력 한도는 16MiB, 한 변 4096픽셀입니다. |
+| `set-ai` | `provider`, `cliPath`, `model` | 도구별 실행 파일 경로와 모델을 보존하며 선택한 도구를 활성화합니다. 빈 경로는 자동 탐색, 빈 모델은 CLI 기본값을 사용합니다. |
+| `check-ai` | `provider`, `cliPath`, `model` | 해당 설정의 CLI 설치·로그인을 확인합니다. 그림 전송이나 설정 저장은 발생하지 않습니다. |
+| `analyze` | `image` | 처음 보는 그림은 저장된 활성 AI로 한 번 분석합니다. 이전에 분석한 원본 PNG는 저장한 결과를 엽니다. |
 | `birth` | `draftId`, `name`, `species`, `element` | 플레이어가 확인한 속성으로 공용 게임 엔진의 탄생 전이를 적용합니다. 응답이 유실되면 같은 요청을 다시 보낼 수 있습니다. |
 | `position` | `draftId`, `zone`, `x`, `z` | 현재 버디의 마당(`yard`) 또는 실내(`room`) 좌표를 저장합니다. |
 

@@ -10,14 +10,29 @@ namespace NoteBuddy.UnityGame
     [Serializable]
     public sealed class GameRequest
     {
-        public string op, image, provider, name, species, element, draftId, zone;
+        public string op, image, provider, cliPath, model, name, species, element, draftId, zone;
         public float x, z;
+    }
+
+    [Serializable]
+    public sealed class AiProfile
+    {
+        public string path = "", model = "";
+    }
+
+    [Serializable]
+    public sealed class AiSettings
+    {
+        public string active = "claude";
+        public AiProfile claude = new AiProfile(), codex = new AiProfile();
+        public AiProfile Profile(string key) => key == "codex" ? codex : claude;
     }
 
     [Serializable]
     public sealed class GameReply
     {
         public bool ok;
+        public AiSettings settings;
         public string error, phase, name, species, element, recipeJson, image, zone, draftId;
         public float x, z;
     }

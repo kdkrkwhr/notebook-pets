@@ -1,15 +1,26 @@
-# 프로젝트 문서
+# 노트버디 아틀리에 문서
 
 [기능 소개](../README.md) · [English overview](../README.en.md)
 
-Anna 앱과 원본 Python 엔진은 같은 게임 규칙을 사용하지만 실행·저장 방식이 다르다. 사용하는 환경에 맞는 안내에서 시작한다.
+이 브랜치의 게임은 Windows용 Unity 플레이어다. 설치와 조작, 로컬 AI 설정은 [Unity 게임 안내](../unity/README.md), 분석 요청과 공책 저장 형식은 [로컬 서비스 안내](../unity/service/README.md)를 참고한다.
+
+| 개발할 부분 | 시작점 |
+| --- | --- |
+| 그림판, AI 설정, 탄생 확인 | [Unity UI](../unity/Assets/Scripts/UI) |
+| 3D 캐릭터, 마당과 방, 이동 | [Unity 월드](../unity/Assets/Scripts/World) |
+| 공용 게임 엔진의 탄생 처리 | [게임 API](../engine/game_api.py) |
+| Windows 플레이어와 설치 파일 | [빌드 스크립트](../unity/Tools/Build-Windows.ps1) |
+
+## 공용 엔진과 다른 플랫폼 기록
+
+아래는 이 브랜치가 이어받은 엔진·Anna 문서다. 현재 Anna 배포 상태는 [Anna 브랜치의 인계 기록](https://github.com/kdkrkwhr/notebook-pets/blob/release/anna/HANDOFF.md)에서 확인한다.
 
 | 하고 싶은 일 | 시작 문서 |
 | --- | --- |
 | 공통 코어·멀티 플랫폼 구조와 출시 방향 | [아키텍처](ARCHITECTURE.md) |
 | Anna에서 친구 만나기 | [Anna 사용 안내](../anna/README.md) |
 | Anna UI·도구 개발 및 테스트 배포 | [Anna 개발·배포](../anna/DEVELOPMENT.md) |
-| 현재 설치 버전·최근 검증 확인 | [최신 작업 인계](../anna/HANDOFF.md) |
+| 분기 당시 Anna 설치 버전·검증 확인 | [Anna 작업 인계 기록](../anna/HANDOFF.md) |
 | Anna 기능·저장·리셋·후속 계획 확인 | [Anna 기술 문서](../anna/docs/README.md) |
 | Python 엔진·Discord 실행 | [개발 안내](DEVELOPMENT.md) · [English](DEVELOPMENT.en.md) |
 | 공통 설정과 실행기 | [설정](CONFIGURATION.md) |
@@ -28,9 +39,13 @@ Anna 앱과 원본 Python 엔진은 같은 게임 규칙을 사용하지만 실�
 - `anna/archive/`, `docs/archive/`: 현재 절차에서 제외한 과거 계획과 검증 문서.
 - `state/`, `artwork/`, `.local/`: 로컬 저장·개인 그림·작업 백업. 정리 대상으로 취급하지 않는다.
 
-문서에 적힌 과거 버전은 그 시점의 사실이다. 현재 배포 상태는 `anna/HANDOFF.md` 한 곳에서 확인하고, 기능 설명은 해당 주제 문서를 갱신한다. 오래된 문서는 고유한 근거가 있으면 보관하며 중복 안내는 현재 문서로 합친다.
+과거 문서에 적힌 버전과 검증 결과는 당시 플랫폼 기준이다. Windows Unity 버전은 [플레이어 설정](../unity/ProjectSettings/ProjectSettings.asset)과 [설치 파일 설정](../unity/Tools/Atelier.iss)에서 확인한다.
 
-문서 이동·통합 후 저장소 루트에서 `python -B -X utf8 tools/check_docs.py`로 로컬 링크와 이미지 경로를 검사한다. 외부 URL의 접속 상태는 별도 확인한다.
+저장소 루트에서 아래 명령을 실행하면 Unity 안내, 스크린샷, 다른 플랫폼의 과거 문서를 포함해 Markdown의 로컬 링크 대상을 검사한다.
+
+```powershell
+python -B -X utf8 tools/check_docs.py
+```
 
 초기 계획과 Hermes 운영 매뉴얼은 [과거 문서](archive/README.md), 로컬 그림 실험은 [스타일 비교](STYLE_REVIEW.md)와 [로컬 검증](LOCAL_IMAGE_VALIDATION.md)에 남아 있다.
 

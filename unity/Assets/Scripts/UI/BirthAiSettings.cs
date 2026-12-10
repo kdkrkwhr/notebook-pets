@@ -1,0 +1,95 @@
+using System;
+using System.Threading.Tasks;
+using UnityEngine;
+using static NoteBuddy.UnityGame.BookInk;
+
+namespace NoteBuddy.UnityGame
+{
+    public sealed partial class BirthScreen
+    {
+        private static string AiLabel(string key) => key == "codex" ? "Codex" : "Claude Code";
+
+        private void EditProfile(string key)
+        {
+            AiProfile profile = settings.Profile(key);
+            settingsProvider = key;
+            settingsPath = profile.path;
+            settingsModel = profile.model;
+            settingsStatus = "";
+            GUI.FocusControl(null);
+        }
+
+        private void OpenSettings()
+        {
+            EditProfile(settings.active);
+            settingsOpen = true;
+        }
+
+        private async Task ApplySettings(bool check)
+        {
+            if (IsBusy) return;
+            working = check ? "check-ai" : "set-ai";
+            settingsStatus = check ? "설치와 로그인 상태를 확인하고 있어요…" : "설정을 저장하고 있어요…";
+            try
+            {
+                var reply = await GameBridge.CallAsync(new GameRequest { op = working, provider = settingsProvider,
+                    cliPath = settingsPath.Trim(), model = settingsModel.Trim() });
+                if (this == null) return;
+                if (!reply.ok) throw new InvalidOperationException(reply.error);
+                if (check) settingsStatus = AiLabel(settingsProvider) + " 설치 및 로그인 확인 완료";
+                else
+                {
+                    settings = reply.settings;
+                    settingsOpen = false;
+                    settingsStatus = "";
+                }
+            }
+            catch (Exception ex) { if (this != null) settingsStatus = ex.Message; }
+            finally { working = null; }
+        }
+
+        private string SettingField(string id, Rect box, string value, int limit)
+        {
+            Frame(box, GUI.GetNameOfFocusedControl() == id ? Green : Line, Color.white, 5);
+            Register(id, box);
+            GUI.SetNextControlName(id);
+            var style = ink.Style(15);
+            style.normal.textColor = Ink;
+            style.focused.textColor = Ink;
+            return GUI.TextField(new Rect(box.x + 9, box.y, box.width - 18, box.height), value ?? "", limit, style);
+        }
+
+        private void DrawAiSettings()
+        {
+            Fill(new Rect(0, 0, vw, vh), new Color(0.08f, 0.15f, 0.12f, 0.65f));
+            float w = Mathf.Min(vw - 34, 510), h = 425;
+            Rect box = new Rect((vw - w) / 2, (vh - h) / 2, w, h);
+            Frame(box, DarkLine, Paper, 12);
+            float x = box.x + 25, y = box.y + 17, width = w - 50, half = (width - 8) / 2;
+            bool previous = GUI.enabled;
+            GUI.enabled = !IsBusy;
+            ink.Text(new Rect(x, y, width, 35), "활성 AI 설정", 23, Forest, true);
+            ink.Text(new Rect(x, y + 38, width, 29), "버디를 만들 때 사용할 PC의 AI 연결을 저장하세요.", 14, Dim);
+            if (Action("settings.claude", new Rect(x, y + 80, half, 37), "Claude Code", selected:settingsProvider == "claude")
+                && settingsProvider != "claude") EditProfile("claude");
+            if (Action("settings.codex", new Rect(x + half + 8, y + 80, half, 37), "Codex", selected:settingsProvider == "codex")
+                && settingsProvider != "codex") EditProfile("codex");
+            ink.Text(new Rect(x, y + 131, width, 24), "모델 ID  ·  비워 두면 CLI 기본 모델", 14, Ink, true);
+            settingsModel = SettingField("settings.model", new Rect(x, y + 160, width, 36), settingsModel, 100);
+            ink.Text(new Rect(x, y + 209, width, 24), "실행 파일 경로  ·  비워 두면 자동 탐색", 14, Ink, true);
+            settingsPath = SettingField("settings.path", new Rect(x, y + 238, width, 36), settingsPath, 2000);
+            ink.Text(new Rect(x, y + 282, width, 55), string.IsNullOrEmpty(settingsStatus)
+                ? "연결 확인은 그림을 보내지 않고 CLI 설치와 로그인을 확인합니다." : settingsStatus, 13, Dim, wrap:true);
+            float third = (width - 16) / 3;
+            if (Action("settings.check", new Rect(x, y + 344, third, 42), "연결 확인")) _ = ApplySettings(true);
+            if (Action("settings.close", new Rect(x + third + 8, y + 344, third, 42), "취소")) settingsOpen = false;
+            if (Action("settings.save", new Rect(x + 2 * (third + 8), y + 344, third, 42), "설정 저장", primary:true)) _ = ApplySettings(false);
+            if (!IsBusy && Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape)
+            {
+                settingsOpen = false;
+                Event.current.Use();
+            }
+            GUI.enabled = previous;
+        }
+    }
+}
