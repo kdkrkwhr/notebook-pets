@@ -1,0 +1,9 @@
+# Keep Unity's serialized scene, importer and project settings readable in diffs.
+unity/**/*.meta text eol=lf
+unity/**/*.unity text eol=lf
+unity/**/*.prefab text eol=lf
+unity/ProjectSettings/*.asset text eol=lf
+
+# Native mesh streams and gameplay captures must survive checkout byte-for-byte.
+unity/Assets/**/*.bytes binary
+unity/Captures/*.png binary

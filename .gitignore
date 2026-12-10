@@ -1,8 +1,29 @@
+# Unity editor, IDE and Windows player output
+/unity/[Ll]ibrary/
+/unity/[Tt]emp/
+/unity/[Ll]ogs/
+/unity/[Uu]ser[Ss]ettings/
+/unity/[Oo]bj/
+/unity/[Bb]uild/
+/unity/[Bb]uilds/
+/unity/Artifacts/
+/unity/MemoryCaptures/
+/unity/Recordings/
+/unity/.vs/
+/unity/*.csproj
+/unity/*.sln
+/unity/*.slnx
+/unity/*.user
+
+# Local Unity notebooks, including SQLite sidecars and crash recovery
+buddy-unity-v1.sqlite3
+buddy-unity-v1.sqlite3-*
+buddy-pending-analysis-v1.json
+.notebook-*.tmp
+
 # 유저 상태 파일 (게임 SoT — 유저별 세이브)
 state/*.json
 state/.store.lock
-state/.notebook-*.tmp
-data/.notebook-*.tmp
 artwork/
 delivery/
 .gateway/
