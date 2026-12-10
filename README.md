@@ -10,6 +10,23 @@
 
 노트버디는 한 마리의 AI 친구와 일상을 쌓아 가는 육성 게임입니다. 직접 그린 그림이나 사진으로 친구를 만들고, 밥을 주고 이야기를 나누며 성장시킬 수 있어요. 산책길에서는 이어지는 이야기와 픽셀 던전을 만나고, 돌아와서는 성장 앨범과 아이템 도감을 펼쳐 보세요.
 
+<p align="center">
+  <img src="anna/store/02-companion-and-care.png" width="960" alt="직접 그린 새싹에서 탄생한 Mori의 모습, 대화창과 돌보기 버튼이 있는 노트버디 홈 화면">
+</p>
+
+*직접 그린 새싹 그림을 Anna가 분석하고 생성한 친구, Mori예요. 아래 그림과 같은 친구입니다.*
+
+## 돌봄 한 번이 저장되기까지
+
+```mermaid
+flowchart TD
+    player["친구에게 밥 주기"] --> anna["Anna 게임 도구가 세이브 읽기"]
+    anna --> core["Python 엔진이 포만감 계산"]
+    core --> save["새 상태를 내 세이브에 저장"]
+```
+
+Anna에서 밥을 주면 게임 도구가 현재 세이브를 불러오고, 엔진이 포만감 등 행동 결과를 계산해요. 대화와 그림에 쓰이는 AI의 응답은 능력치나 보상을 결정하지 않아요. [Anna 게임 도구](anna/executas/notebuddy/game_worker.py) · [게임 규칙 API](engine/game_api.py) · [저장 방식](anna/docs/STORAGE_POLICY.md)
+
 ## Windows·Mac 설치판 다운로드
 
 **NoteBuddy Desktop 0.1.0a3 · 미리보기** — PC에 설치해 그림·사진으로 친구를 만들고, 대화·돌봄·산책·진화·마이홈을 즐겨 보세요.
@@ -41,12 +58,6 @@ Anna는 여러 AI 앱을 설치해 사용하는 플랫폼이에요. Anna 계정�
 돌봄과 대화를 바탕으로 제안된 **세 가지 진화 방향을 직접 선택**할 수 있어요. 집과 마당 꾸미기, 다섯 픽셀 던전도 함께 즐겨 보세요. [앱 사용 안내](anna/README.md) · [최신 배포 상태](anna/HANDOFF.md)
 
 [![Anna app tests](https://github.com/kdkrkwhr/notebook-pets/actions/workflows/anna.yml/badge.svg?branch=release)](https://github.com/kdkrkwhr/notebook-pets/actions/workflows/anna.yml)
-
-<p align="center">
-  <img src="anna/store/02-companion-and-care.png" width="960" alt="직접 그린 새싹에서 탄생한 Mori의 모습, 대화창과 돌보기 버튼이 있는 노트버디 홈 화면">
-</p>
-
-*직접 그린 새싹 그림을 Anna가 분석하고 생성한 친구, Mori예요. 아래 그림과 같은 친구입니다.*
 
 [친구 만들기](#그림-한-장에서-시작하는-우리-친구) · [돌보기와 대화](#밥도-주고-오늘-있었던-일도-들려주세요) · [성장 앨범](#함께-자란-모습을-앨범에) · [산책과 던전](#산책길에서-이야기를-고르세요) · [아이템 도감](#24종의-작은-보물을-먼저-만나보세요) · [사용 안내](anna/README.md)
 
