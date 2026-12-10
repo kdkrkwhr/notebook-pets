@@ -26,7 +26,7 @@ Windows용 Unity 3D 게임입니다. 공책에 그린 버디를 탄생시키고,
 | [PetBlinkController](Assets/Scripts/World/PetBlinkController.cs) | 2.5~5초 간격에 0.12초 동안 눈을 감았다 뜹니다. 감았을 때 높이는 원래 눈 높이의 10%입니다. |
 | [PetVisualEnhancer](Assets/Scripts/World/PetVisualEnhancer.cs) | 광택 0.20, 그림자는 지면 위 0.01에 표시합니다. 높이 0.45에서 그림자 폭과 농도가 착지 때의 70%, 40%에 이릅니다. |
 
-현재 Windows판은 Built-in 렌더러를 사용합니다. 캐릭터에는 전용 Lit 재질을 적용하고 URP 프로젝트에서는 URP Lit를 사용합니다. 급식·대화·피격 이벤트를 연결하려면 버디 루트의 `PetProceduralAnimator`에서 `PlayHappyBounce()` 또는 `PlaySurprisedShake()`를 호출합니다.
+현재 Windows판은 Built-in 렌더러를 사용합니다. URP가 설정된 프로젝트에서 아래 Windows 빌드 스크립트를 실행하면 런타임 버디에 필요한 URP Lit 재질도 플레이어에 포함합니다. 급식·대화·피격 이벤트를 연결하려면 버디 루트의 `PetProceduralAnimator`에서 `PlayHappyBounce()` 또는 `PlaySurprisedShake()`를 호출합니다.
 
 | 그림 공방 | 탄생 미리보기 |
 | --- | --- |
