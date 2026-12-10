@@ -1,0 +1,139 @@
+"""Narrow vision-only port of desktop/{claude,codex}.py at ac1eb746.
+
+One explicit analyze action starts at most one model request. Authentication
+stays inside the installed official CLI. No keys, sessions or settings files
+are copied into the game save.
+"""
+import base64
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import tempfile
+
+from appearance import MAX_REPLY
+
+
+def command(provider):
+    found = shutil.which(provider)
+    if not found and provider == 'claude':
+        native = Path.home() / '.local/bin' / ('claude.exe' if os.name == 'nt' else 'claude')
+        if native.is_file():
+            found = native
+    if not found:
+        raise ValueError(f'{provider} CLI를 설치하고 로그인해 주세요.')
+    path = Path(found).resolve()
+    if path.suffix.lower() not in ('.cmd', '.bat', '.ps1'):
+        return [str(path)]
+    js = {'claude': '@anthropic-ai/claude-code/cli.js', 'codex': '@openai/codex/bin/codex.js'}
+    entry = path.parent / 'node_modules' / js[provider]
+    node = shutil.which('node')
+    if not node or not entry.is_file():
+        raise ValueError(f'{provider} 공식 CLI와 Node.js 설치를 확인해 주세요.')
+    return [node, str(entry)]
+
+
+def environment():
+    return {k: v for k, v in os.environ.items()
+            if not k.startswith(('ANTHROPIC_', 'ORCA_', 'CODEX_THREAD', 'CODEX_TURN', 'OPENAI_',
+                                 'CLAUDE_CODE_USE_', 'CLAUDE_CODE_OAUTH_', 'CLAUDE_CODE_API_'))
+            and k not in ('CLAUDECODE', 'CODEX_API_KEY')}
+
+
+def signed_in(provider, cmd, work):
+    opts = dict(capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=20,
+                cwd=work, env=environment(), stdin=subprocess.DEVNULL)
+    if os.name == 'nt':
+        opts['creationflags'] = subprocess.CREATE_NO_WINDOW
+    if provider == 'claude':
+        help_text = subprocess.run([*cmd, '--help'], **opts).stdout
+        required = ('--safe-mode', '--restricted', '--strict-mcp-config', '--permission-prompts',
+                    '--setting-sources', '--no-session-persistence', '--input-format')
+        if any(flag not in help_text for flag in required):
+            raise ValueError('최신 Claude Code로 업데이트해 주세요.')
+        auth = subprocess.run([*cmd, '--safe-mode', '--setting-sources', '', 'auth', 'status', '--json'], **opts)
+        status = json.loads(auth.stdout) if auth.returncode == 0 else {}
+        if (status.get('loggedIn') is not True or status.get('authMethod') != 'claude.ai'
+                or status.get('apiProvider') != 'firstParty'):
+            raise ValueError('Claude Code에 Claude 계정으로 로그인해 주세요.')
+    else:
+        help_text = subprocess.run([*cmd, 'exec', '--help'], **opts).stdout
+        if any(flag not in help_text for flag in ('--ignore-user-config', '--ignore-rules', '--ephemeral')):
+            raise ValueError('최신 Codex CLI로 업데이트해 주세요.')
+        auth = subprocess.run([*cmd, 'login', 'status'], **opts)
+        if auth.returncode or 'chatgpt' not in (auth.stdout + auth.stderr).lower():
+            raise ValueError('codex login 명령으로 ChatGPT 계정에 로그인해 주세요.')
+
+
+def analyze(provider, png, prompt):
+    if provider not in ('claude', 'codex'):
+        raise ValueError('분석에 사용할 CLI를 선택해 주세요.')
+    with tempfile.TemporaryDirectory(prefix='buddy-vision-') as directory:
+        work = Path(directory)
+        cmd = command(provider)
+        signed_in(provider, cmd, work)
+        output = work / 'reply.txt'
+        if provider == 'claude':
+            args = [*cmd, '--print', '--safe-mode', '--restricted', '--setting-sources', '',
+                    '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}', '--tools', '',
+                    '--permission-mode', 'dontAsk', '--permission-prompts', 'none',
+                    '--disable-slash-commands', '--no-chrome', '--no-session-persistence',
+                    '--input-format', 'stream-json', '--output-format', 'stream-json',
+                    '--verbose', '--effort', 'low', '--system-prompt',
+                    'You are the visual component of a fictional game. Use only the attached '
+                    'drawing. Do not use tools. Return the requested JSON.']
+            content = [{'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/png',
+                        'data': base64.b64encode(png).decode('ascii')}}, {'type': 'text', 'text': prompt}]
+            request = (json.dumps({'type': 'user', 'message': {'role': 'user', 'content': content}})
+                       + '\n').encode('utf-8')
+        else:
+            image = work / 'drawing.png'
+            image.write_bytes(png)
+            args = [*cmd, '--no-daemon', 'exec', '--ignore-user-config', '--ignore-rules', '--ephemeral',
+                    '--skip-git-repo-check', '--sandbox', 'read-only', '--json', '--output-last-message',
+                    str(output), '-C', str(work), '-c', 'approval_policy="never"',
+                    '-c', 'web_search="disabled"', '-c', 'project_doc_max_bytes=0',
+                    '-c', 'features.skip_host_skill_discovery=true', '-c', 'model_reasoning_effort="low"']
+            for feature in ('shell_tool', 'unified_exec', 'shell_snapshot', 'apps', 'hooks', 'plugins',
+                            'remote_plugin', 'multi_agent', 'view_image', 'browser_use',
+                            'browser_use_external', 'browser_use_full_cdp_access', 'computer_use',
+                            'in_app_browser', 'in_app_local_automation', 'image_generation'):
+                args += ['--disable', feature]
+            args += ['--image', str(image), '-']
+            request = prompt.encode('utf-8')
+        opts = dict(cwd=work, env=environment(), stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        if os.name == 'nt':
+            opts['creationflags'] = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+        else:
+            opts['start_new_session'] = True
+        with tempfile.TemporaryFile() as events, subprocess.Popen(args, stdout=events, **opts) as proc:
+            try:
+                proc.communicate(request, timeout=150)
+            except subprocess.TimeoutExpired as exc:
+                if os.name == 'nt':
+                    subprocess.run(['taskkill', '/PID', str(proc.pid), '/T', '/F'],
+                                   capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+                else:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                proc.communicate()
+                raise ValueError('그림 분석 시간이 초과되었습니다. 자동 재요청은 하지 않았습니다.') from exc
+            if proc.returncode:
+                raise ValueError(f'{provider} 분석에 실패했습니다. 로그인 및 사용량을 확인해 주세요.')
+            if provider == 'claude':
+                events.seek(0)
+                for line in events:
+                    # The echoed image can be larger than the recipe.
+                    if len(line) > MAX_REPLY * 4:
+                        continue
+                    try:
+                        event = json.loads(line)
+                    except ValueError:
+                        continue
+                    if (isinstance(event, dict) and event.get('type') == 'result'
+                            and not event.get('is_error') and isinstance(event.get('result'), str)):
+                        return event['result']
+            elif output.is_file() and output.stat().st_size <= MAX_REPLY * 4:
+                return output.read_text('utf-8')
+    raise ValueError('CLI의 분석 결과를 읽을 수 없습니다. 자동 재요청은 하지 않았습니다.')

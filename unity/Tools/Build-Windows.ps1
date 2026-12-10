@@ -1,0 +1,38 @@
+[CmdletBinding()]
+param(
+    [string]$UnityEditor = $env:UNITY_EDITOR,
+    [string]$InnoSetup = $env:INNO_SETUP,
+    [string]$Python = "python"
+)
+$ErrorActionPreference = "Stop"
+$project = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$version = ((Get-Content (Join-Path $project "ProjectSettings/ProjectVersion.txt") -TotalCount 1) -split " ")[1]
+if (!$UnityEditor) { $UnityEditor = "$env:ProgramFiles\Unity\Hub\Editor\$version\Editor\Unity.exe" }
+if (!$InnoSetup) {
+    $InnoSetup = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") |
+        Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+}
+if (!(Test-Path -LiteralPath $UnityEditor -PathType Leaf)) { throw "Set -UnityEditor to the path of Unity $version." }
+if (!$InnoSetup -or !(Test-Path -LiteralPath $InnoSetup -PathType Leaf)) { throw "Install Inno Setup 6 or pass -InnoSetup." }
+$artifacts = New-Item -ItemType Directory -Path (Join-Path $project "Artifacts") -Force
+$venv = Join-Path $artifacts "service-venv"
+$venvPython = Join-Path $venv "Scripts/python.exe"
+if (!(Test-Path $venvPython)) {
+    & $Python -m venv $venv
+    if ($LASTEXITCODE) { throw "Could not create the build venv." }
+}
+& $venvPython -m pip install --disable-pip-version-check -r "$project/service/requirements-build.txt"
+if ($LASTEXITCODE) { throw "Could not install the service build dependencies." }
+& $venvPython "$project/service/build.py" --output "$artifacts/Service"
+if ($LASTEXITCODE) { throw "Could not package the local buddy service." }
+$log = Join-Path $artifacts "unity-build.log"
+$arguments = @("-batchmode", "-nographics", "-quit", "-projectPath", ('"' + $project + '"'),
+    "-buildTarget", "Win64", "-executeMethod", "NoteBuddy.Editor.WindowsPlayer.Build", "-logFile", ('"' + $log + '"'))
+$editorProcess = Start-Process -FilePath $UnityEditor -ArgumentList $arguments -PassThru -Wait -WindowStyle Hidden
+if ($editorProcess.ExitCode -ne 0) { throw "Unity exited with $($editorProcess.ExitCode). See $log" }
+foreach ($relative in @("NoteBuddy.exe", "UnityPlayer.dll", "NoteBuddy_Data/StreamingAssets/BuddyService.exe", "NoteBuddy_Data/globalgamemanagers")) {
+    if (!(Test-Path -LiteralPath (Join-Path "$project/Builds/Windows" $relative) -PathType Leaf)) { throw "Build is missing $relative" }
+}
+& $InnoSetup "$PSScriptRoot/Atelier.iss"
+if ($LASTEXITCODE) { throw "Could not compile the installer." }
+Get-Item -LiteralPath "$artifacts/NoteBuddy-Atelier-Setup.exe"

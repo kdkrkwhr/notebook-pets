@@ -1,0 +1,29 @@
+# 노트버디 아틀리에
+
+Windows용 Unity 3D 게임입니다. 공책에 그린 버디를 탄생시키고, 책 지붕이 있는 오두막의 마당과 방에서 함께 걸을 수 있습니다.
+
+## 처음 플레이하기
+
+1. `NoteBuddy-Atelier-Setup.exe`를 실행하고 시작 메뉴에서 **NoteBuddy Atelier**를 엽니다.
+2. 펜 색과 굵기를 골라 하얀 종이에 버디를 그립니다. **그림 열기**로 PNG·JPEG를 불러와 덧그릴 수도 있습니다. 가져온 그림은 비율을 유지해 512×512 공책에 맞추며 지우개와 실행 취소를 사용할 수 있습니다.
+3. 이 PC에서 로그인한 **Claude Code** 또는 **Codex CLI**를 선택해 그림을 분석합니다. 설치형 CLI가 모델 서비스에 그림을 보내므로 이 단계에는 인터넷과 해당 계정의 사용량이 필요합니다.
+4. 원본과 3D 미리보기를 보고 이름, 종족, 속성을 확정합니다. 분석 결과는 먼저 공책에 저장되어 다음 실행에서 이어갈 수 있습니다.
+5. 바닥을 클릭해 걷고 드래그로 시점을 돌립니다. 휠은 확대·축소, 방향키는 직접 이동입니다. 현관을 클릭하거나 오른쪽 위 버튼을 누르면 버디가 문으로 걸어가 방과 마당을 오갑니다. 방 액자에서 처음 그린 그림을 볼 수 있습니다.
+
+모델이 그림에서 읽은 색, 몸통, 팔다리, 귀, 꼬리 등을 입체 부품으로 조합합니다. 다리가 있는 버디는 관절을 움직여 걷고 공중형 버디는 떠서 이동합니다. 한 장에서 보이지 않는 뒷면과 세밀한 손그림 무늬는 추정되며 모양 재현에는 차이가 있습니다. 탄생한 버디와 집은 오프라인으로 열 수 있습니다.
+
+게임은 개인 Windows 계정의 `%USERPROFILE%\AppData\LocalLow\NotebookPets\NoteBuddy Atelier\notebook`에 원본 그림, 3D 구성, 탄생 기록, 구역과 위치를 저장합니다. 개발·테스트에서는 `NOTEBUDDY_UNITY_STORE`로 별도 폴더를 지정할 수 있습니다.
+
+## 빌드
+
+Unity 버전은 `ProjectSettings/ProjectVersion.txt`에 고정했습니다. Windows에 해당 에디터와 Windows Standalone(Mono), Inno Setup 6, Python 3.11 이상을 설치하고 활성화된 Unity 라이선스로 실행합니다. 아래 명령은 저장소 루트 기준입니다.
+
+```powershell
+.\unity\Tools\Build-Windows.ps1
+```
+
+Unity를 다른 위치에 설치했으면 `-UnityEditor "D:\경로\Editor\Unity.exe"`를 전달합니다. 스크립트가 Python 도구를 게임에 번들하고 `unity/Builds/Windows/NoteBuddy.exe`와 `unity/Artifacts/NoteBuddy-Atelier-Setup.exe`를 만듭니다. 설치한 플레이어에는 Python 또는 Unity 에디터가 필요하지 않습니다.
+
+Unity 에디터에서 작업할 때는 `unity`를 프로젝트로 열고 `Assets/Scenes/Notebook.unity`를 실행합니다. 로컬 서비스의 별도 빌드·테스트 방법과 저장 규약은 [서비스 문서](service/README.md)에 있습니다.
+
+마당과 방은 이 프로젝트의 책 오두막 원본 3D 모델을 변환한 리소스입니다. 에셋을 다시 만들려면 원본의 GLB 내보내기를 실행한 뒤 `python unity/Tools/World/convert_hideout.py <GLB 폴더>`를 실행합니다. [오두막 원본과 내보내기 도구](https://github.com/kdkrkwhr/notebook-pets/tree/ac1eb74/prototypes/buddy-3d/hideout)
