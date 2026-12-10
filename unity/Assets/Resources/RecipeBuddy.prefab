@@ -1,0 +1,115 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1000
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1001}
+  - component: {fileID: 1002}
+  - component: {fileID: 1003}
+  - component: {fileID: 1004}
+  - component: {fileID: 1005}
+  m_Layer: 0
+  m_Name: RecipeBuddy
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1001
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1000}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 453d26abed27fb8449cbe468d87c57fb, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+--- !u!114 &1003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 538dd07279b648a291d7c189b575bd88, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  breathsPerSecond: 0.48
+  breathingStretch: 0.045
+  enableIdleBobbing: 1
+  floatHeight: 0.13
+  idleBobHeight: 0.035
+  idleBobsPerSecond: 0.8
+  hopHeight: 0.11
+  landingSquash: 0.11
+  apexStretch: 0.09
+  forwardLean: 12
+  movementResponse: 12
+  turnResponse: 9
+  maxTurnRoll: 14
+  fullRollYawSpeed: 300
+  happyDuration: 1.1
+  happyJumpHeight: 0.42
+  happySway: 15
+  surprisedDuration: 0.75
+  surprisedSquash: 0.25
+  surprisedRoll: 13
+--- !u!114 &1004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a46e6eefee354b99a59af213986bc341, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  eyeOverrides: []
+  blinkInterval: {x: 2.5, y: 5}
+  blinkDuration: 0.12
+  closedScale: 0.1
+--- !u!114 &1005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a6307649788d4b4fbe80c54e276cb968, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  smoothness: 0.2
+  shadowColor: {r: 0.22, g: 0.16, b: 0.12, a: 0.36}
+  footprintScale: 1.12
+  fadeHeight: 0.45
+  airborneSize: 0.7
+  airborneOpacity: 0.4

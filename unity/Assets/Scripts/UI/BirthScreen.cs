@@ -19,10 +19,11 @@ namespace NoteBuddy.UnityGame
         private int speciesIndex, elementIndex, pigment, brush = 1;
         private bool erasing;
         private AiSettings settings = new AiSettings();
-        private bool settingsOpen, uploadMode;
+        private bool settingsOpen, uploadMode, resetOpen;
+        private string notebookId, backupName;
         private string settingsProvider, settingsPath, settingsModel, settingsStatus, uploadName, uploadPng;
         private Texture2D uploaded;
-        private Rect homeSettings;
+        private Rect homeSettings, homeReset;
         private float scale, vw, vh;
         private Vector2 registrationOffset, scroll, errorScroll;
         private Rect homeInfo, homeDoor, homeHint, homeSaveError;
@@ -37,11 +38,11 @@ namespace NoteBuddy.UnityGame
         {
             get {
                 if (current == null) return false;
-                if (current.phase != "born" || current.failure != null || current.settingsOpen) return true;
+                if (current.phase != "born" || current.failure != null || current.settingsOpen || current.resetOpen || current.IsBusy) return true;
                 Vector3 mouse = Input.mousePosition;
                 Vector2 p = new Vector2(mouse.x, Screen.height - mouse.y) / Mathf.Max(current.scale, 0.01f);
                 return current.homeInfo.Contains(p) || current.homeDoor.Contains(p) || current.homeHint.Contains(p) ||
-                    current.homeSaveError.Contains(p) || current.homeSettings.Contains(p);
+                    current.homeSaveError.Contains(p) || current.homeSettings.Contains(p) || current.homeReset.Contains(p);
             }
         }
 
@@ -88,6 +89,9 @@ namespace NoteBuddy.UnityGame
             if (IsBusy) return;
             working = lastOp = request.op;
             failure = null;
+            request.notebookId = notebookId;
+            // OnDisable queues the current position before the bridge waits for it.
+            if (request.op == "reset" && world != null) world.enabled = false;
             try
             {
                 // Keep Unity object creation and camera rendering out of an IMGUI event.
@@ -98,14 +102,20 @@ namespace NoteBuddy.UnityGame
                 if (reply == null || !reply.ok)
                     throw new InvalidOperationException(string.IsNullOrWhiteSpace(reply?.error) ? "저장소에서 응답을 받지 못했어요." : reply.error);
                 if (reply.settings != null) settings = reply.settings;
+                bool changedNotebook = notebookId != reply.notebookId;
+                notebookId = reply.notebookId;
+                backupName = reply.backupName;
                 if (reply.phase == "empty")
                 {
-                    if (request.op != "load") throw new InvalidOperationException("저장된 탄생 기록을 확인할 수 없어요.");
+                    if (request.op != "load" && request.op != "reset") throw new InvalidOperationException("저장된 탄생 기록을 확인할 수 없어요.");
+                    if (request.op == "reset" || record != null || (phase != "loading" && changedNotebook))
+                        ClearNotebookView();
                     phase = "empty";
                     return;
                 }
                 if (reply.phase != "draft" && reply.phase != "born")
                     throw new InvalidOperationException("이 버전에서 읽을 수 없는 탄생 기록이에요.");
+                if (changedNotebook && record != null) ClearNotebookView();
                 bool sameDraft = record != null && record.draftId == reply.draftId;
                 if (!sameDraft || original == null)
                 {
@@ -119,8 +129,14 @@ namespace NoteBuddy.UnityGame
                 if (reply.phase == "born")
                 {
                     lastOp = "load";
-                    if (world == null) world = gameObject.AddComponent<HideoutWorld>();
-                    world.Open(reply.recipeJson, original, reply.zone, reply.x, reply.z, GameBridge.QueuePosition);
+                    if (world == null)
+                    {
+                        var root = new GameObject("버디의 아지트");
+                        root.transform.SetParent(transform, false);
+                        world = root.AddComponent<HideoutWorld>();
+                    }
+                    world.Open(reply.recipeJson, original, reply.zone, reply.x, reply.z,
+                        (zone, x, z) => GameBridge.QueuePosition(reply.draftId, zone, x, z), reply.species);
                     phase = "born";
                 }
                 else
@@ -140,7 +156,38 @@ namespace NoteBuddy.UnityGame
             {
                 if (this != null) { failure = ex.Message; errorScroll = Vector2.zero; }
             }
-            finally { working = null; }
+            finally
+            {
+                if (request.op == "reset")
+                {
+                    resetOpen = false;
+                    if (world != null) world.enabled = true;
+                }
+                working = null;
+            }
+        }
+
+        private void ClearNotebookView()
+        {
+            if (world != null)
+            {
+                world.gameObject.SetActive(false);
+                Destroy(world.gameObject);
+                world = null;
+            }
+            if (original != null) Destroy(original);
+            if (model != null) Destroy(model);
+            if (uploaded != null) Destroy(uploaded);
+            original = model = uploaded = null;
+            page.Dispose();
+            page = new SketchPage();
+            record = null;
+            uploadName = uploadPng = previewError = null;
+            chosenName = "";
+            speciesIndex = elementIndex = pigment = 0;
+            brush = 1;
+            erasing = uploadMode = false;
+            scroll = Vector2.zero;
         }
 
         private static Texture2D DecodeImage(string base64)
@@ -159,7 +206,7 @@ namespace NoteBuddy.UnityGame
             try
             {
                 previewError = null;
-                model = HideoutWorld.CreatePreview(record.recipeJson, original);
+                model = HideoutWorld.CreatePreview(record.recipeJson, original, record.species);
                 if (model == null) throw new InvalidOperationException("미리보기 이미지를 만들지 못했어요.");
             }
             catch (Exception ex) { previewError = ex.Message; }
@@ -191,11 +238,12 @@ namespace NoteBuddy.UnityGame
             GUI.depth = -20;
             controls.Clear();
             registrationOffset = Vector2.zero;
-            GUI.enabled = failure == null && !IsBusy && !settingsOpen;
+            GUI.enabled = failure == null && !IsBusy && !settingsOpen && !resetOpen;
             if (phase == "born") DrawHome();
             else DrawStudio();
             GUI.enabled = previousEnabled;
             if (settingsOpen) DrawAiSettings();
+            if (resetOpen) DrawResetDialog();
             if (failure != null) DrawFailure();
             GUI.matrix = savedMatrix;
         }
@@ -239,8 +287,16 @@ namespace NoteBuddy.UnityGame
                 if (Action("mode.draw", new Rect(left + width - 205, top + 5, 94, 35), "직접 그리기", selected:!uploadMode)) uploadMode = false;
                 if (Action("mode.upload", new Rect(left + width - 106, top + 5, 106, 35), "이미지 업로드", selected:uploadMode)) uploadMode = true;
             }
-            ink.Text(new Rect(left + 1, top + 47, width, 23), draft ? "그림에서 태어난 모습을 살펴보고 이름을 지어 주세요." :
+            else if (Action("reset.open", new Rect(left + width - 115, top + 5, 115, 35), "새 버디 만들기")) OpenReset();
+            bool hasBackup = !draft && !string.IsNullOrEmpty(backupName);
+            ink.Text(new Rect(left + 1, top + 47, width - (hasBackup ? 117 : 0), 23), draft ? "그림에서 태어난 모습을 살펴보고 이름을 지어 주세요." :
+                hasBackup ? "이전 공책을 백업했어요. 새 그림을 준비해 주세요." :
                 uploadMode ? "준비한 이미지를 골라 3D 버디로 만들어 보세요." : "공책에 버디의 모습과 색을 담아 주세요.", 14, Dim);
+            if (hasBackup && Action("reset.backup", new Rect(left + width - 108, top + 45, 108, 27), "최근 백업 보기"))
+            {
+                try { GameBridge.ShowBackup(backupName); }
+                catch (Exception ex) { lastOp = "backup"; failure = ex.Message; }
+            }
             Rect board = new Rect(left, panelY, boardWidth, panelH);
             Rect tools = narrow ? new Rect(left, board.yMax + 15, width, toolsH) :
                 new Rect(board.xMax + 20, panelY, width - boardWidth - 20, toolsH);
@@ -280,6 +336,7 @@ namespace NoteBuddy.UnityGame
         private void Register(string id, Rect r)
         {
             if (settingsOpen && !id.StartsWith("settings.", StringComparison.Ordinal)) return;
+            if (resetOpen && id != "reset.confirm" && id != "reset.cancel") return;
             if (failure != null && !id.StartsWith("error.", StringComparison.Ordinal)) return;
             controls[id] = new Rect((r.x + registrationOffset.x) * scale, (r.y + registrationOffset.y) * scale,
                 r.width * scale, r.height * scale);
@@ -312,6 +369,7 @@ namespace NoteBuddy.UnityGame
             Frame(dialog, DarkLine, Paper, 12);
             float x = dialog.x + 24, w = dialog.width - 48;
             ink.Text(new Rect(x, dialog.y + 15, w, 42), lastOp == "birth" ? "탄생 기록을 저장하지 못했어요" :
+                lastOp == "reset" ? "공책을 초기화하지 못했어요" : lastOp == "backup" ? "백업 파일을 열지 못했어요" :
                 lastOp == "analyze" ? "그림 분석을 마치지 못했어요" : lastOp == "import" ? "이미지를 열지 못했어요" : "스케치북을 열지 못했어요", 22, Ink, true);
             Rect viewport = new Rect(x, dialog.y + 69, w, 116);
             GUIStyle textStyle = ink.Style(14, anchor:TextAnchor.UpperLeft, wrap:true);
@@ -322,7 +380,7 @@ namespace NoteBuddy.UnityGame
             bool reload = lastOp == "load";
             float leftWidth = reload ? w : (w - 8) * 0.57f;
             if (Action("error.dismiss", new Rect(x, dialog.yMax - 66, leftWidth, 45), reload ? "다시 불러오기" :
-                lastOp == "birth" ? "탄생 기록으로 돌아가기" : "그림으로 돌아가기", primary:true))
+                lastOp == "reset" ? "공책으로 돌아가기" : lastOp == "birth" ? "탄생 기록으로 돌아가기" : "그림으로 돌아가기", primary:true))
             {
                 failure = null;
                 if (reload) _ = Request(new GameRequest { op = "load" });

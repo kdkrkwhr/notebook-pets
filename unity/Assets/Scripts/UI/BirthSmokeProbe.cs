@@ -23,7 +23,7 @@ namespace NoteBuddy.UnityGame
             public bool hasInk, canUndo, erasing, preview, walkTarget, settingsOpen, uploadReady, uploadMode;
             public string settingsStatus, settingsProvider, settingsPath, settingsModel;
             public int width, height, color, size;
-            public float x, z, walkX, walkY;
+            public float x, z, walkX, walkY, petX, petY, petHeight;
             public HitArea[] controls;
         }
 
@@ -70,6 +70,10 @@ namespace NoteBuddy.UnityGame
                         Vector2 p = world.CurrentPosition;
                         snapshot.x = p.x;
                         snapshot.z = p.y;
+                        var buddy = world.PetScreenPoint;
+                        snapshot.petX = buddy.x;
+                        snapshot.petY = Screen.height - buddy.y;
+                        snapshot.petHeight = world.PetHeight;
                         if (world.TryGetWalkProbePoint(out Vector2 target))
                         {
                             snapshot.walkTarget = true;

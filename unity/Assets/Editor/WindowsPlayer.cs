@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace NoteBuddy.Editor
 {
@@ -18,7 +20,7 @@ namespace NoteBuddy.Editor
 
             string player = Path.Combine(project, "Builds", "Windows", "NoteBuddy.exe");
             Directory.CreateDirectory(Path.GetDirectoryName(player));
-            BuildReport result = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
+            BuildReport result = BuildWithPetMaterial(new BuildPlayerOptions {
                 scenes = new[] { "Assets/Scenes/Notebook.unity" },
                 locationPathName = player,
                 target = BuildTarget.StandaloneWindows64,
@@ -34,6 +36,33 @@ namespace NoteBuddy.Editor
                 File.Copy(source, destination, true);
             }
             Debug.Log("NoteBuddy player built at " + player);
+        }
+
+        private static BuildReport BuildWithPetMaterial(BuildPlayerOptions options)
+        {
+            var pipelines = new List<RenderPipelineAsset> { GraphicsSettings.defaultRenderPipeline };
+            for (int level = 0; level < QualitySettings.names.Length; level++)
+                pipelines.Add(QualitySettings.GetRenderPipelineAssetAt(level));
+            if (!pipelines.Exists(asset => asset && asset.renderPipelineShaderTag == "UniversalPipeline"))
+                return BuildPipeline.BuildPlayer(options);
+
+            // Recipe colors are created at runtime. Keep a Lit material dependency
+            // in the player even when none of the authored scenes references one.
+            var lit = AssetDatabase.LoadAssetAtPath<Material>(
+                "Packages/com.unity.render-pipelines.universal/Runtime/Materials/Lit.mat");
+            if (!lit) throw new BuildFailedException("Could not load the URP Lit material for the buddy.");
+            var previous = PlayerSettings.GetPreloadedAssets();
+            if (Array.IndexOf(previous, lit) >= 0) return BuildPipeline.BuildPlayer(options);
+            var included = new List<UnityEngine.Object>(previous) { lit };
+            try
+            {
+                PlayerSettings.SetPreloadedAssets(included.ToArray());
+                return BuildPipeline.BuildPlayer(options);
+            }
+            finally
+            {
+                PlayerSettings.SetPreloadedAssets(previous);
+            }
         }
     }
 }

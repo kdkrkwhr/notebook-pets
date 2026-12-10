@@ -90,6 +90,40 @@ namespace NoteBuddy.UnityGame
             return selected;
         }
 
+        private void OpenReset()
+        {
+            GUI.FocusControl(null);
+            resetOpen = true;
+        }
+
+        private void DrawResetDialog()
+        {
+            Fill(new Rect(0, 0, vw, vh), new Color(0.08f, 0.15f, 0.12f, 0.65f));
+            float width = Mathf.Min(vw - 36, 510);
+            Rect dialog = new Rect((vw - width) / 2, (vh - 280) / 2, width, 280);
+            Frame(dialog, DarkLine, Paper, 12);
+            float x = dialog.x + 24, w = width - 48;
+            ink.Text(new Rect(x, dialog.y + 18, w, 36), "공책을 초기화할까요?", 23, Forest, true);
+            ink.Text(new Rect(x, dialog.y + 65, w, 57),
+                "현재 버디와 원본 그림, 3D 도안, 진행 상태를 이 PC에 백업한 뒤 빈 공책을 엽니다.", 16, Ink, wrap:true);
+            ink.Text(new Rect(x, dialog.y + 126, w, 75),
+                "최근 백업 3개를 보관하며, 네 번째부터 가장 오래된 자동 백업을 지웁니다. AI 설정은 유지되어 같은 그림으로도 다시 생성할 수 있어요.",
+                14, Dim, wrap:true);
+            float half = (w - 10) / 2;
+            bool previous = GUI.enabled;
+            GUI.enabled = !IsBusy;
+            if (Action("reset.cancel", new Rect(x, dialog.yMax - 64, half, 42), "취소")) resetOpen = false;
+            if (Action("reset.confirm", new Rect(x + half + 10, dialog.yMax - 64, half, 42),
+                IsBusy ? "공책 백업 중…" : "백업하고 초기화", primary:true))
+                _ = Request(new GameRequest { op = "reset", draftId = record.draftId, expectedPhase = phase });
+            if (!IsBusy && Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape)
+            {
+                resetOpen = false;
+                Event.current.Use();
+            }
+            GUI.enabled = previous;
+        }
+
         private void DrawHome()
         {
             float pad = narrow ? 12f : 22f;
@@ -117,6 +151,8 @@ namespace NoteBuddy.UnityGame
             homeDoor = new Rect(vw - pad - 139, pad, 139, 43);
             homeSettings = new Rect(homeDoor.x, homeDoor.yMax + 6, homeDoor.width, 33);
             if (Action("settings.open", homeSettings, "활성 AI 설정")) OpenSettings();
+            homeReset = new Rect(homeSettings.x, homeSettings.yMax + 6, homeSettings.width, 33);
+            if (Action("reset.open", homeReset, "새 버디 만들기")) OpenReset();
             if (Action("door", homeDoor, inside ? "마당으로 나가기" : "현관으로 가기", primary:true) && world != null)
                 world.UseDoor();
             float hintW = Mathf.Min(355, vw - pad * 2);

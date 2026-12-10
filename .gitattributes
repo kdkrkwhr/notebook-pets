@@ -7,3 +7,4 @@ unity/ProjectSettings/*.asset text eol=lf
 # Native mesh streams and gameplay captures must survive checkout byte-for-byte.
 unity/Assets/**/*.bytes binary
 unity/Captures/*.png binary
+unity/Captures/*.gif binary

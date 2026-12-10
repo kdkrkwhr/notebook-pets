@@ -2,9 +2,11 @@
 import argparse
 import base64
 from contextlib import closing
+from datetime import datetime
 from functools import lru_cache
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
@@ -22,6 +24,8 @@ APPLICATION_ID = 0x42554459
 MAX_REQUEST = 4 * ((MAX_IMAGE + 2) // 3) + 8000
 SPAWN = ('yard', -0.88, 2.46)
 BOUNDS = {'yard': (-7.05, 7.05, -4.40, 4.55), 'room': (-4.03, 4.02, -2.85, 3.02)}
+AUTO_BACKUP = re.compile(r'notebuddy-reset-([0-9]{12})-[0-9]{8}-[0-9]{6}-[0-9a-f]{32}\.sqlite3')
+BACKUP_LIMIT = 3
 
 
 @lru_cache(maxsize=1)
@@ -153,13 +157,15 @@ def insert_drawing(db, draft, image):
     attach_drawing(db, draft['id'])
 
 
-def begin_request(db, op, pending):
+def begin_request(db, op, pending, reset_journal):
     # The local analysis journal is fsynced before changing SQLite. A lost
     # process or failed DB write after inference can then finish entirely
     # offline, even if the client has lost its copy of the drawing.
     while True:
-        write = op != 'load' or pending.is_file()
+        write = op != 'load' or pending.is_file() or reset_journal.is_file()
         db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
+        if write and reset_journal.is_file():
+            recover_reset(db, reset_journal)
         current = snapshot(db)
         if not write or not pending.is_file():
             return current
@@ -256,6 +262,95 @@ def save_position(db, req):
     return result
 
 
+def notebook_info(db):
+    # Version 1 saves predate reset. Their empty notebook token also admits
+    # requests from older players until the owner starts a new notebook.
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='notebook_reset'").fetchone():
+        row = db.execute('SELECT notebook_id, backup_name FROM notebook_reset WHERE slot=1').fetchone()
+        return dict(notebookId=row['notebook_id'], backupName=row['backup_name'])
+    return dict(notebookId='', backupName='')
+
+
+def recover_reset(db, journal):
+    # The writer lock and the committed receipt determine which side of an
+    # interrupted rotation to keep. The journal contains only managed names.
+    plan = json.loads(journal.read_text('utf-8'))
+    name, older = plan['new'], plan['older']
+    if not AUTO_BACKUP.fullmatch(name) or any(not AUTO_BACKUP.fullmatch(old) or old >= name for old in older):
+        raise ValueError('공책 백업 정리 기록을 확인할 수 없습니다.')
+    folder = journal.parent
+    committed = notebook_info(db)['backupName'] == name
+    for old in older:
+        retired = folder / (old + '.retiring')
+        if retired.is_file():
+            if committed:
+                retired.unlink()
+            else:
+                os.replace(retired, folder / old)
+    if not committed:
+        (folder / name).unlink(missing_ok=True)
+    journal.unlink()
+
+
+def reset_notebook(db, store, req, previous, journal):
+    if (previous['phase'] not in ('born', 'draft') or req.get('expectedPhase') != previous['phase']
+            or req.get('draftId') != previous['draftId']):
+        raise ValueError('초기화를 요청한 공책과 현재 기록이 다릅니다. 저장 상태를 다시 확인해 주세요.')
+
+    notebook_id = uuid.uuid4().hex
+    stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
+    folder = store / 'backups'
+    # Only a single writer can stage a reset. An interrupted backup may leave
+    # this private temp file, which the next reset rebuilds from the beginning.
+    temp = folder / '.notebuddy-reset.tmp'
+    try:
+        folder.mkdir(exist_ok=True)
+        existing = sorted(path for path in folder.iterdir() if AUTO_BACKUP.fullmatch(path.name) and path.is_file())
+        sequence = int(AUTO_BACKUP.fullmatch(existing[-1].name)[1]) + 1 if existing else 1
+        name = f'notebuddy-reset-{sequence:012d}-{stamp}-{notebook_id}.sqlite3'
+        archive_path = folder / name
+        temp.unlink(missing_ok=True)
+        # begin_request owns the writer lock and has recovered any pending
+        # drawing. An independent reader can back up this committed snapshot,
+        # including cached artwork, game state, AI settings and future tables.
+        with closing(sqlite3.connect(store / DB_NAME)) as source, closing(sqlite3.connect(temp)) as archive:
+            source.backup(archive)
+            if archive.execute('PRAGMA quick_check').fetchall() != [('ok',)] or archive.execute('PRAGMA foreign_key_check').fetchone():
+                raise ValueError('백업 파일의 무결성을 확인하지 못했습니다. 초기화를 중단했습니다.')
+        with temp.open('rb+') as file:
+            os.fsync(file.fileno())
+        from runtime import atomic_write_json
+        older = existing[:max(0, len(existing) + 1 - BACKUP_LIMIT)]
+        atomic_write_json(journal, dict(new=name, older=[path.name for path in older]))
+        for path in older:
+            os.replace(path, folder / (path.name + '.retiring'))
+        os.replace(temp, archive_path)
+    except (OSError, sqlite3.Error) as exc:
+        if journal.is_file():
+            recover_reset(db, journal)
+        raise ValueError('공책 백업을 저장할 수 없습니다. 열어 둔 백업 파일을 닫고 저장 폴더의 여유 공간과 쓰기 권한을 확인해 주세요.') from exc
+    finally:
+        if temp.is_file():
+            temp.unlink()
+
+    try:
+        db.execute('DELETE FROM companion')
+        db.execute('DELETE FROM drawings')
+        db.execute('''CREATE TABLE IF NOT EXISTS notebook_reset (
+            slot INTEGER PRIMARY KEY CHECK(slot=1), notebook_id TEXT NOT NULL, backup_name TEXT NOT NULL)''')
+        db.execute('INSERT OR REPLACE INTO notebook_reset VALUES(1,?,?)', (notebook_id, name))
+        result = dict(empty(), settings=ai_settings(db), notebookId=notebook_id, backupName=name)
+        db.commit()
+    finally:
+        # Reacquire the writer lock after the receipt commits or rolls back.
+        # Another request can also finish this journal safely after a crash.
+        db.rollback()
+        db.execute('BEGIN IMMEDIATE')
+        if journal.is_file():
+            recover_reset(db, journal)
+    return result
+
+
 def handle(store, req, infer=None):
     op = req.get('op') if isinstance(req, dict) else None
     if op == 'prepare-image':
@@ -267,7 +362,7 @@ def handle(store, req, infer=None):
         with tempfile.TemporaryDirectory(prefix='buddy-check-') as work:
             vision_cli.signed_in(provider, vision_cli.command(provider, path), work)
         return dict(ok=True)
-    if op not in ('load', 'analyze', 'birth', 'position', 'set-ai'):
+    if op not in ('load', 'analyze', 'birth', 'position', 'set-ai', 'reset'):
         raise ValueError('알 수 없는 게임 요청입니다.')
     store = Path(store)
     store.mkdir(parents=True, exist_ok=True)
@@ -282,16 +377,22 @@ def handle(store, req, infer=None):
         # One writer owns admission through commit, including analysis. A
         # competing process cannot start a second inference for the same PNG.
         pending = store / 'buddy-pending-analysis-v1.json'
-        previous = begin_request(db, op, pending)
+        reset_journal = store / 'backups' / '.notebuddy-reset.json'
+        previous = begin_request(db, op, pending, reset_journal)
+        info = notebook_info(db)
         if op == 'load':
-            return dict(previous, settings=ai_settings(db))
+            return dict(previous, settings=ai_settings(db), **info)
+        if op in ('analyze', 'reset') and (req.get('notebookId') or '') != info['notebookId']:
+            raise ValueError('새 공책이 열려 있습니다. 저장 상태를 다시 확인해 주세요.')
         if op == 'analyze':
             analyze(db, req, previous, infer, pending)
+        elif op == 'reset':
+            return reset_notebook(db, store, req, previous, reset_journal)
         else:
             if previous['phase'] == 'empty' or previous['draftId'] != req.get('draftId'):
                 raise ValueError('현재 버디와 요청의 그림이 다릅니다. 저장된 버디를 다시 열어 주세요.')
             birth(db, req, previous)
-        result = dict(snapshot(db), settings=ai_settings(db))
+        result = dict(snapshot(db), settings=ai_settings(db), **info)
         db.commit()
         return result
 

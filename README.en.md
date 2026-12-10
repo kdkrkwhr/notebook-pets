@@ -1,6 +1,6 @@
 # NoteBuddy Atelier
 
-**Windows x64 · Game 0.1.1 · Unity 6000.3.30f1**　[한국어](README.md)
+**Windows x64 · Game 0.1.2 · Unity 6000.3.30f1**　[한국어](README.md)
 
 Draw a buddy in your notebook and meet it as a 3D character. Click the yard to watch it find a path across the creek. Follow it through the book-roof cottage door to see your drawing framed on the wall.
 
@@ -24,6 +24,10 @@ Draw a buddy in your notebook and meet it as a 3D character. Click the yard to w
 **Click** a spot on the ground to walk there. Your buddy goes around furniture and crosses the creek at the bridge. **Drag** to rotate the camera and **scroll** to zoom. Click the door or use the on-screen door button to walk between the yard and the room. The game saves the drawing, character and last position under your Windows user profile. You can return to the cottage offline.
 
 ![Inside the cottage, with the buddy on a rug and its drawing on the wall](unity/Captures/room.png)
+
+Click your buddy for a happy double hop. Choose **Make a new buddy** (새 버디 만들기) and confirm to start another drawing with the same AI settings. The game keeps the three most recent automatic notebook backups.
+
+[Watch the buddy move](unity/Captures/movement.gif) · [Notebook reset screen](unity/Captures/reset.png)
 
 ## Build from source
 

@@ -15,9 +15,7 @@ namespace NoteBuddy.UnityGame
         private Scenery yard, room;
         private RecipeBuddy pet;
         private Texture2D drawing;
-        private Material bookPaper, markerPaint, shadowPaint;
-        private Texture2D shadowTexture;
-        private Transform contact;
+        private Material bookPaper, markerPaint;
         private GameObject marker;
         private Mesh markerMesh;
         private readonly List<Vector2> route = new List<Vector2>();
@@ -29,6 +27,9 @@ namespace NoteBuddy.UnityGame
 #if UNITY_STANDALONE_WIN
         // The isolated player smoke runner uses a projected, reachable floor point for a real mouse click.
         public Vector2 CurrentPosition => location;
+        public Vector2 PetScreenPoint => view.WorldToScreenPoint(pet.transform.position +
+            Vector3.up * (.68f + pet.Animator.HeightAboveGround));
+        public float PetHeight => pet.Animator.HeightAboveGround;
         public bool TryGetWalkProbePoint(out Vector2 screen)
         {
             screen = default;
@@ -42,7 +43,8 @@ namespace NoteBuddy.UnityGame
                 Vector3 pixel = view.WorldToScreenPoint(Place(target, 0f));
                 if (pixel.z <= 0 || pixel.x < Screen.width * .14f || pixel.x > Screen.width * .86f ||
                     pixel.y < Screen.height * .16f || pixel.y > Screen.height * .80f) continue;
-                if (scene.DoorBounds.IntersectRay(view.ScreenPointToRay(pixel)) || Paths.Route(location, target) == null) continue;
+                var ray = view.ScreenPointToRay(pixel);
+                if (pet.HitBy(ray) || scene.DoorBounds.IntersectRay(ray) || Paths.Route(location, target) == null) continue;
                 screen = new Vector2(pixel.x, pixel.y);
                 return true;
             }
@@ -53,12 +55,9 @@ namespace NoteBuddy.UnityGame
         private static Vector3 Place(Vector2 at, float height) => new Vector3(at.x,height,-at.y);
 
         public void Open(string recipeJson, Texture2D portrait, string zone, float x, float z,
-                         Action<string,float,float> onPosition)
+                         Action<string,float,float> onPosition, string species = null)
         {
-            var next = new GameObject("버디").AddComponent<RecipeBuddy>();
-            next.transform.SetParent(transform,false);
-            try { next.Build(recipeJson,0); }
-            catch { next.gameObject.SetActive(false); Destroy(next.gameObject); throw; }
+            var next = RecipeBuddy.Spawn(transform, recipeJson, species, 0, true);
             if (pet) { pet.gameObject.SetActive(false); Destroy(pet.gameObject); }
             pet = next;
             drawing = portrait;
@@ -102,30 +101,6 @@ namespace NoteBuddy.UnityGame
             var ring = marker.AddComponent<MeshRenderer>();
             ring.sharedMaterial = markerPaint; ring.shadowCastingMode = ShadowCastingMode.Off;
             marker.SetActive(false);
-            contact = GameObject.CreatePrimitive(PrimitiveType.Quad).transform;
-            contact.name = "버디의 그림자";
-            contact.SetParent(transform,false);
-            contact.localRotation = Quaternion.Euler(90,0,0);
-            contact.localScale = new Vector3(1.27f,1.03f,1);
-            Destroy(contact.GetComponent<Collider>());
-            var shadow = contact.GetComponent<MeshRenderer>();
-            shadow.shadowCastingMode = ShadowCastingMode.Off;
-            shadow.receiveShadows = false;
-            shadowTexture = new Texture2D(48,48,TextureFormat.RGBA32,true);
-            var pixels = new Color32[48*48];
-            for (int y = 0; y < 48; y++)
-                for (int x = 0; x < 48; x++)
-                {
-                    float radius = new Vector2(x-23.5f,y-23.5f).magnitude/24;
-                    float fade = 1-Mathf.SmoothStep(0,1,Mathf.Clamp01(radius));
-                    pixels[48*y+x] = new Color32(67,48,34,(byte)(fade*91));
-                }
-            shadowTexture.SetPixels32(pixels); shadowTexture.Apply(true,true);
-            shadowPaint = Scenery.Paint();
-            shadowPaint.mainTexture = shadowTexture;
-            Scenery.Transparent(shadowPaint);
-            shadowPaint.renderQueue = (int)RenderQueue.Transparent+1;
-            shadow.sharedMaterial = shadowPaint;
         }
 
         private static Light MakeSun(Transform parent,int mask)
@@ -178,9 +153,9 @@ namespace NoteBuddy.UnityGame
             Zone = zone;
             route.Clear(); entering = false; marker.SetActive(false);
             location = Paths.Walkable(at) ? at : Paths.Spawn;
-            pet.transform.localPosition = Place(location,Paths.Height(location)+.045f);
-            contact.localPosition = Place(location,Paths.Height(location)+.068f);
-            pet.transform.localRotation = Quaternion.Euler(0,outside ? -14 : -35,0);
+            PlacePet();
+            pet.Animator.ResetFacing(outside ? -14 : -35);
+            pet.Pose(0, Vector3.zero);
             stage.localPosition = Vector3.up*(outside ? -.94f : -.63f);
             bookPaper.SetFloat("_Room",outside ? 0 : 1);
             var towardSun = outside ? new Vector3(-8,15,-9) : new Vector3(3,10,-7);
@@ -189,6 +164,13 @@ namespace NoteBuddy.UnityGame
             CameraPose();
             dirty = persist || location != at;
             SavePosition();
+        }
+
+        private void PlacePet()
+        {
+            var scene = Zone == "yard" ? yard : room;
+            var ground = scene.SampleFloor(Place(location, Paths.Height(location)), out var normal);
+            pet.SetGround(ground, normal);
         }
 
         private void CameraPose()
@@ -220,6 +202,15 @@ namespace NoteBuddy.UnityGame
         private void Pick(Vector2 pixel)
         {
             var ray = view.ScreenPointToRay(pixel);
+            if (pet.HitBy(ray))
+            {
+                route.Clear();
+                entering = false;
+                marker.SetActive(false);
+                pet.Animator.PlayHappyBounce();
+                SavePosition();
+                return;
+            }
             var scene = Zone == "yard" ? yard : room;
             if (scene.DoorBounds.IntersectRay(ray)) { UseDoor(); return; }
             var floor = new Plane(Vector3.up,Vector3.zero);
@@ -271,21 +262,20 @@ namespace NoteBuddy.UnityGame
             float dt = Mathf.Min(Time.deltaTime,.12f);
             ReadInput();
             CameraPose();
-            float speed = 0;
+            var velocity = Vector3.zero;
             if (route.Count > 0)
             {
                 Vector2 target = route[0], direction = target-location;
+                var previous = location;
                 if (direction.sqrMagnitude > .000001f)
                 {
                     float wanted = -Mathf.Atan2(direction.x,direction.y)*Mathf.Rad2Deg;
-                    float delta = Mathf.DeltaAngle(pet.transform.eulerAngles.y,wanted);
-                    float turn = Mathf.MoveTowardsAngle(pet.transform.eulerAngles.y,wanted,dt*510);
-                    pet.transform.rotation = Quaternion.Euler(0,turn,0);
-                    speed = pet.Speed * Mathf.Max(.13f,Mathf.Cos(delta*Mathf.Deg2Rad));
+                    float delta = Mathf.DeltaAngle(pet.Animator.FacingYaw,wanted);
+                    float speed = pet.Speed * Mathf.Max(.13f,Mathf.Cos(delta*Mathf.Deg2Rad));
+                    location = Vector2.MoveTowards(location,target,speed*dt);
+                    if (dt > 0) velocity = Place((location - previous) / dt, 0);
+                    PlacePet();
                 }
-                location = Vector2.MoveTowards(location,target,speed*dt);
-                pet.transform.localPosition = Place(location,Paths.Height(location)+.045f);
-                contact.localPosition = Place(location,Paths.Height(location)+.068f);
                 dirty = true;
                 if ((target-location).sqrMagnitude < .000001f)
                 {
@@ -297,13 +287,14 @@ namespace NoteBuddy.UnityGame
                         {
                             if (Zone == "yard") Enter("room",HideoutPaths.Room.Spawn,true);
                             else Enter("yard",new Vector2(-2.53f,1.26f),true);
+                            return;
                         }
                         else SavePosition();
                     }
                 }
                 if (Time.unscaledTime-checkpointTime >= 2) SavePosition();
             }
-            pet.Pose(dt,speed);
+            pet.Pose(dt,velocity);
         }
 
         private void SavePosition()
@@ -331,11 +322,9 @@ namespace NoteBuddy.UnityGame
             if (bookPaper) Destroy(bookPaper);
             if (markerPaint) Destroy(markerPaint);
             if (markerMesh) Destroy(markerMesh);
-            if (shadowPaint) Destroy(shadowPaint);
-            if (shadowTexture) Destroy(shadowTexture);
         }
 
-        public static Texture2D CreatePreview(string recipeJson, Texture2D portrait)
+        public static Texture2D CreatePreview(string recipeJson, Texture2D portrait, string species = null)
         {
             var root = new GameObject("도안 미리보기");
             var previous = RenderTexture.active;
@@ -343,8 +332,7 @@ namespace NoteBuddy.UnityGame
             try
             {
                 root.transform.position = new Vector3(300,0,200);
-                var buddy = root.AddComponent<RecipeBuddy>();
-                buddy.Build(recipeJson,PreviewLayer);
+                RecipeBuddy.Spawn(root.transform, recipeJson, species, PreviewLayer, false);
                 var renderers = root.GetComponentsInChildren<MeshRenderer>();
                 Bounds bounds = renderers[0].bounds;
                 foreach (var renderer in renderers) bounds.Encapsulate(renderer.bounds);
