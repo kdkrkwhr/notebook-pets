@@ -20,6 +20,12 @@ namespace NoteBuddy.UnityGame
         private readonly Dictionary<string,Joint> joints = new Dictionary<string,Joint>();
         private readonly Dictionary<string,Mesh> solids = new Dictionary<string,Mesh>();
         private readonly Dictionary<string,Material> paints = new Dictionary<string,Material>();
+        private sealed class HitMesh
+        {
+            public Vector3[] Vertices;
+            public int[] Triangles;
+        }
+        private readonly Dictionary<Mesh,HitMesh> hitMeshes = new Dictionary<Mesh,HitMesh>();
         private Transform motion;
         private MeshRenderer[] partRenderers;
         public PetProceduralAnimator Animator { get; private set; }
@@ -27,6 +33,7 @@ namespace NoteBuddy.UnityGame
         private bool hover;
         private float stride, scale, idlePhase, effort;
         public float Speed { get; private set; }
+        public float FeedingReach { get; private set; }
         private static readonly HashSet<string> ValidJoints = new HashSet<string> {
             "body", "crest", "tail", "armL", "armR", "legFL", "legFR", "legBL", "legBR"
         };
@@ -116,6 +123,7 @@ namespace NoteBuddy.UnityGame
                 foreach (Transform piece in joint.Bone) piece.localPosition -= joint.Pivot;
             }
             scale = 1.36f / Mathf.Max(.02f,all.size.y);
+            FeedingReach = Mathf.Clamp(all.extents.z * scale + .16f, .55f, 1.5f);
             motion.localPosition = new Vector3(-all.center.x, -all.min.y, -all.center.z) * scale;
             motion.localScale = Vector3.one * scale;
             stride = Mathf.Clamp(1.5f*shortest,.34f,1);
@@ -133,10 +141,41 @@ namespace NoteBuddy.UnityGame
             enhancer.SetGroundNormal(normal);
         }
 
-        public bool HitBy(Ray ray)
+        public bool HitBy(Ray ray, bool precise = false)
         {
             foreach (var part in partRenderers)
-                if (part.bounds.IntersectRay(ray)) return true;
+            {
+                if (!part.bounds.IntersectRay(ray)) continue;
+                if (!precise) return true;
+                var mesh = part.GetComponent<MeshFilter>().sharedMesh;
+                if (!hitMeshes.TryGetValue(mesh, out var shape))
+                {
+                    shape = new HitMesh { Vertices = mesh.vertices, Triangles = mesh.triangles };
+                    hitMeshes.Add(mesh, shape);
+                }
+                // Local mesh vertices stay valid as the animated limbs move.
+                // Test both triangle windings and exclude hits behind the ray.
+                Matrix4x4 inverse = part.transform.worldToLocalMatrix;
+                var origin = inverse.MultiplyPoint3x4(ray.origin);
+                var direction = inverse.MultiplyVector(ray.direction).normalized;
+                var triangles = shape.Triangles;
+                var vertices = shape.Vertices;
+                for (int i = 0; i < triangles.Length; i += 3)
+                {
+                    var a = vertices[triangles[i]];
+                    var ab = vertices[triangles[i+1]] - a;
+                    var ac = vertices[triangles[i+2]] - a;
+                    var p = Vector3.Cross(direction, ac);
+                    float determinant = Vector3.Dot(ab, p);
+                    if (Mathf.Abs(determinant) < .0000001f) continue;
+                    var relative = origin - a;
+                    float u = Vector3.Dot(relative, p) / determinant;
+                    if (u < 0 || u > 1) continue;
+                    var q = Vector3.Cross(relative, ab);
+                    float v = Vector3.Dot(direction, q) / determinant;
+                    if (v >= 0 && u + v <= 1 && Vector3.Dot(ac, q) / determinant >= 0) return true;
+                }
+            }
             return false;
         }
 

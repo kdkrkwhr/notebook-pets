@@ -1,16 +1,18 @@
 """One JSON request on stdin, one UTF-8 JSON reply on stdout. See README.md."""
 import argparse
 import base64
-from contextlib import closing
+from contextlib import closing, nullcontext
 from datetime import datetime
 from functools import lru_cache
 from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import random
 import re
 import sqlite3
 import sys
+import time
 import uuid
 
 from appearance import MAX_IMAGE, MAX_UPLOAD, MAX_REPLY, PROMPT, checked_png, label, number, parse_analysis, prepare_upload, recipe_json, traits
@@ -19,6 +21,10 @@ from appearance import MAX_IMAGE, MAX_UPLOAD, MAX_REPLY, PROMPT, checked_png, la
 ROOT = Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'engine'))
+import buddy_care
+from domain import GameError
+from ports import ExecutionContext
+from runtime import store_lock
 DB_NAME = 'buddy-unity-v1.sqlite3'
 APPLICATION_ID = 0x42554459
 MAX_REQUEST = 4 * ((MAX_IMAGE + 2) // 3) + 8000
@@ -31,6 +37,15 @@ BACKUP_LIMIT = 3
 @lru_cache(maxsize=1)
 def rules():
     return json.loads((ROOT / 'data/game_data.json').read_text('utf-8'))
+
+
+@lru_cache(maxsize=1)
+def templates():
+    return json.loads((ROOT / 'data/image_prompts.json').read_text('utf-8'))
+
+
+def game_context():
+    return ExecutionContext(rules(), templates(), time.time(), random, lambda: uuid.uuid4().hex)
 
 
 def empty():
@@ -120,7 +135,8 @@ def snapshot(db):
     if row['core'] is not None:
         core = born_core(row['core'], row['id'])
         traits(core['species'], core['element'], rules())
-        result.update(phase='born', name=core['name'], species=core['species'], element=core['element'])
+        result.update(phase='born', name=core['name'], species=core['species'], element=core['element'],
+                      care=buddy_care.view(db, core, row['id'], game_context()))
     return result
 
 
@@ -351,7 +367,16 @@ def reset_notebook(db, store, req, previous, journal):
     return result
 
 
-def handle(store, req, infer=None):
+def interaction_core(db, req):
+    if req.get('notebookId') != notebook_info(db)['notebookId']:
+        raise ValueError('새 공책이 열려 있습니다. 저장 상태를 다시 확인해 주세요.')
+    row = db.execute('SELECT draft_id,core FROM companion WHERE slot=1').fetchone()
+    if not row or row['draft_id'] != req.get('draftId') or row['core'] is None:
+        raise ValueError('돌봄이나 대화를 할 버디의 탄생 기록을 다시 열어 주세요.')
+    return born_core(row['core'], row['draft_id'])
+
+
+def handle(store, req, infer=None, chat=None):
     op = req.get('op') if isinstance(req, dict) else None
     if op == 'prepare-image':
         return dict(ok=True, image=prepare_upload(req.get('image')))
@@ -362,7 +387,7 @@ def handle(store, req, infer=None):
         with tempfile.TemporaryDirectory(prefix='buddy-check-') as work:
             vision_cli.signed_in(provider, vision_cli.command(provider, path), work)
         return dict(ok=True)
-    if op not in ('load', 'analyze', 'birth', 'position', 'set-ai', 'reset'):
+    if op not in ('load', 'analyze', 'birth', 'position', 'set-ai', 'reset', 'care', 'chat'):
         raise ValueError('알 수 없는 게임 요청입니다.')
     store = Path(store)
     store.mkdir(parents=True, exist_ok=True)
@@ -374,6 +399,14 @@ def handle(store, req, infer=None):
             return save_ai(db, req)
         if op == 'position':
             return save_position(db, req)
+        if op in ('care', 'chat'):
+            if chat is None:
+                from vision_cli import converse as chat
+            # Only conversations serialize on this process-released lock. All game writes use SQLite.
+            lock = store_lock(store / 'chat', timeout=2) if op == 'chat' else nullcontext()
+            with lock:
+                return buddy_care.interact(db, req, lambda: interaction_core(db, req), game_context(),
+                                           lambda: ai_settings(db), chat)
         # One writer owns admission through commit, including analysis. A
         # competing process cannot start a second inference for the same PNG.
         pending = store / 'buddy-pending-analysis-v1.json'
@@ -407,11 +440,16 @@ def main():
         data = sys.stdin.buffer.read(limit + 1)
         if len(data) > limit:
             raise ValueError('게임 요청이 너무 큽니다.')
-        result = handle(args.store, json.loads(data.decode('utf-8-sig')))
+        request = json.loads(data.decode('utf-8-sig'))
+        if isinstance(request, dict) and request.get('op') in ('care', 'chat'):
+            result = dict(ok=False, accepted=False, error='')
+        result = handle(args.store, request)
     except sqlite3.OperationalError as exc:
         busy = getattr(exc, 'sqlite_errorcode', 0) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
         result.update(ok=False, error='다른 게임 요청을 처리 중입니다.' if busy else '게임 저장소를 열거나 기록할 수 없습니다.')
-    except (ValueError, UnicodeError, json.JSONDecodeError) as exc:
+    except buddy_care.UnconfirmedChat as exc:
+        result.update(ok=False, needsNewRequest=True, error=str(exc)[:300])
+    except (ValueError, UnicodeError, GameError) as exc:
         result.update(ok=False, error=str(exc)[:300] or '그림 또는 게임 요청 형식을 확인해 주세요.')
     except (OSError, sqlite3.Error, TypeError, KeyError, RecursionError):
         result.update(ok=False, error='그림 분석 또는 저장 기록을 확인할 수 없습니다. 원본은 보존됩니다.')

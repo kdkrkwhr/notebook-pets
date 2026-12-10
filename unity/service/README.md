@@ -11,6 +11,8 @@ Windows 플레이어는 `BuddyService.exe --store "<개인 저장 폴더>"`를 �
 | `analyze` | `image`, `notebookId` | 현재 공책에서 처음 보는 그림을 활성 AI로 한 번 분석합니다. 같은 공책의 이전 분석은 저장한 결과를 엽니다. |
 | `birth` | `draftId`, `name`, `species`, `element` | 플레이어가 확인한 속성으로 공용 게임 엔진의 탄생 전이를 적용합니다. 응답이 유실되면 같은 요청을 다시 보낼 수 있습니다. |
 | `position` | `draftId`, `zone`, `x`, `z` | 현재 버디의 마당(`yard`) 또는 실내(`room`) 좌표를 저장합니다. |
+| `care` | `draftId`, `notebookId`, `requestId`, `action` | `feed`, `snack`, `play`, `sleep`, `pet` 중 하나를 공용 게임 엔진에 적용하고 결과를 저장합니다. |
+| `chat` | `draftId`, `notebookId`, `requestId`, `message` | 활성 CLI에 1~300자의 메시지, 버디 상태와 최근 대화 최대 6쌍을 보내고 답변을 SQLite에 기록합니다. |
 | `reset` | `notebookId`, `draftId`, `expectedPhase` | 확인한 탄생 기록(`draft`)이나 은신처(`born`)를 백업하고 빈 공책을 엽니다. 활성 AI와 도구별 프로필은 이어서 사용합니다. |
 
 `image`는 PNG 원본의 base64 문자열이며 최대 4 MiB, 한 변 최대 2048픽셀입니다. `provider`는 `claude` 또는 `codex`입니다. 종족과 속성 키는 저장소의 `data/game_data.json`을 사용합니다. 실제 분석에는 선택한 공식 CLI 설치와 사용자 계정 로그인이 필요합니다.
@@ -18,6 +20,10 @@ Windows 플레이어는 `BuddyService.exe --store "<개인 저장 폴더>"`를 �
 응답 필드는 `ok`, `error`, `phase`, `draftId`, `name`, `species`, `element`, `recipeJson`, `image`, `zone`, `x`, `z`입니다. `phase`는 `empty`, `draft`, `born` 중 하나입니다. `recipeJson`은 3D 부품 배열과 관절을 담은 JSON 문자열입니다. 오류 응답에서는 `error`를 표시하고 현재 화면의 그림을 유지합니다. `load`를 보내면 실제 저장 상태를 확인할 수 있습니다.
 
 좌표 저장 응답은 `image`와 `recipeJson`에 빈 문자열을 반환합니다. 전체 그림과 도안은 `load`로 읽을 수 있습니다. 이동 중에는 저장소에서 그림과 도안을 읽거나 검사할 필요가 없습니다.
+
+탄생한 버디의 `load`·`birth` 응답과 돌봄·대화 응답의 `care`에는 포만감(`fullness`), 친밀도(`bond`), 기분(`mood`), 레벨·경험치(`level`, `xp`, `xpNext`), 보유 사료(`feedCount`), 산책 충전 횟수(`energy`, `energyMax`), 최근 대화 최대 12쌍(`history`의 `message`, `reply`)이 들어 있습니다. 쓰다듬기는 5분마다 친밀도 2를 올리고 경험치는 지급하지 않습니다. 밥·간식·놀기·잠자기는 기존 쿨다운, 일일 한도, 소모품과 경험치 규칙을 사용합니다.
+
+돌봄·대화는 `phase`를 생략합니다. 돌봄 규칙상 거절은 `ok=true`, `accepted=false`이며 `line`에 이유가 담깁니다. 서비스 오류는 `ok=false`와 `error`로 전달합니다. 요청마다 새 `requestId`를 만들고 같은 동작의 결과를 다시 확인할 때만 재사용하세요. 완료된 요청을 재전송하면 저장한 대사와 최신 상태를 반환합니다. Claude Code와 Codex는 저장한 경로와 모델을 사용하며, 대화에는 그림을 전송하지 않습니다. 설치·로그인 점검 실패는 설정을 고친 뒤 같은 ID로 전송할 수 있습니다. 모델 전송 후 답변을 확인할 수 없는 경우 `needsNewRequest=true`를 반환합니다. 사용자가 다시 보내기를 선택하면 새 ID를 발급합니다. 새 공책 백업에는 이전 공책의 돌봄 영수증과 대화 기록도 함께 들어 있습니다.
 
 유효한 분석 결과와 원본 이미지를 로컬 저널에 기록한 뒤 SQLite 트랜잭션을 커밋합니다. 저장 중 프로세스가 종료되면 다음 공책 열기나 탄생 요청이 저널에서 이어서 처리합니다. 확정된 탄생 기록에는 원본 그림 ID와 공용 엔진의 처리 영수증이 함께 남습니다.
 

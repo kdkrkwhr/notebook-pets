@@ -42,7 +42,8 @@ namespace NoteBuddy.UnityGame
                 Vector3 mouse = Input.mousePosition;
                 Vector2 p = new Vector2(mouse.x, Screen.height - mouse.y) / Mathf.Max(current.scale, 0.01f);
                 return current.homeInfo.Contains(p) || current.homeDoor.Contains(p) || current.homeHint.Contains(p) ||
-                    current.homeSaveError.Contains(p) || current.homeSettings.Contains(p) || current.homeReset.Contains(p);
+                    current.homeSaveError.Contains(p) || current.homeSettings.Contains(p) || current.homeReset.Contains(p) ||
+                    current.desktopButton.Contains(p);
             }
         }
 
@@ -134,9 +135,15 @@ namespace NoteBuddy.UnityGame
                         var root = new GameObject("버디의 아지트");
                         root.transform.SetParent(transform, false);
                         world = root.AddComponent<HideoutWorld>();
+                        bubble = root.AddComponent<PetSpeechBubbleUI>();
+                        world.CareRequested += StartCare;
+                        world.CareCancelled += CancelPresentation;
+                        world.CanWander = () => InteractionFree && !IsBusy && !resetOpen && !settingsOpen &&
+                            failure == null && chatInput.Length == 0 && !bubble.Visible;
                     }
                     world.Open(reply.recipeJson, original, reply.zone, reply.x, reply.z,
                         (zone, x, z) => GameBridge.QueuePosition(reply.draftId, zone, x, z), reply.species);
+                    bubble.Bind(world.ViewCamera, () => world.BubbleAnchorPosition);
                     phase = "born";
                 }
                 else
@@ -182,6 +189,9 @@ namespace NoteBuddy.UnityGame
             page.Dispose();
             page = new SketchPage();
             record = null;
+            pendingInteraction = retryInteraction = null;
+            chatInput = interactionError = lastLine = "";
+            bubble = null;
             uploadName = uploadPng = previewError = null;
             chosenName = "";
             speciesIndex = elementIndex = pigment = 0;
@@ -239,7 +249,8 @@ namespace NoteBuddy.UnityGame
             controls.Clear();
             registrationOffset = Vector2.zero;
             GUI.enabled = failure == null && !IsBusy && !settingsOpen && !resetOpen;
-            if (phase == "born") DrawHome();
+            if (phase == "born" && desktop && desktop.Active) DrawDesktop();
+            else if (phase == "born") DrawHome();
             else DrawStudio();
             GUI.enabled = previousEnabled;
             if (settingsOpen) DrawAiSettings();

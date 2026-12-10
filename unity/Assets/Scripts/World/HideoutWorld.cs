@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 namespace NoteBuddy.UnityGame
 {
     [DefaultExecutionOrder(-100)]
-    public sealed class HideoutWorld : MonoBehaviour
+    public sealed partial class HideoutWorld : MonoBehaviour
     {
         private const int PreviewLayer = 30;
         private Camera view;
@@ -19,11 +19,29 @@ namespace NoteBuddy.UnityGame
         private GameObject marker;
         private Mesh markerMesh;
         private readonly List<Vector2> route = new List<Vector2>();
-        private Vector2 location, press;
+        private readonly PetTouchInteraction touch = new PetTouchInteraction();
+        private Vector2 location, mealLocation;
         private float yaw, elevation, zoom, initialYaw, initialElevation, checkpointTime;
-        private bool pressed, dragging, entering, dirty;
+        private bool entering, dirty;
         private Action<string,float,float> save;
+        private enum CarePhase { None, Approach, Performing, AwaitingResult }
+        private CarePhase carePhase;
+        private string careAction;
+        private Action commit;
+        private PetFeedingInteraction food;
+        private PetCareEffects effects;
+        private float performTime, performDuration, deadline, nextSymbol;
+        private float idleSeconds;
+        private int symbolsEmitted;
         public string Zone { get; private set; }
+        public event Action<string> CareRequested;
+        public event Action CareCancelled;
+        public Func<bool> CanWander { private get; set; }
+        public bool InteractionBusy => carePhase != CarePhase.None;
+        public Camera ViewCamera => view;
+        public Transform BuddyAnchor => pet ? pet.transform : null;
+        public Vector3 BubbleAnchorPosition => pet ? pet.transform.position + Vector3.up * (1.46f + pet.Animator.HeightAboveGround) : transform.position;
+        public bool PetUnderScreenPoint(Vector2 pixel) => pet && view && pet.HitBy(view.ScreenPointToRay(pixel), desktop);
 #if UNITY_STANDALONE_WIN
         // The isolated player smoke runner uses a projected, reachable floor point for a real mouse click.
         public Vector2 CurrentPosition => location;
@@ -33,7 +51,7 @@ namespace NoteBuddy.UnityGame
         public bool TryGetWalkProbePoint(out Vector2 screen)
         {
             screen = default;
-            if (!view || Zone == null || route.Count != 0) return false;
+            if (desktop || !view || Zone == null || route.Count != 0 || InteractionBusy) return false;
             var scene = Zone == "yard" ? yard : room;
             for (int i = 0; i < 8; i++)
             {
@@ -58,6 +76,9 @@ namespace NoteBuddy.UnityGame
                          Action<string,float,float> onPosition, string species = null)
         {
             var next = RecipeBuddy.Spawn(transform, recipeJson, species, 0, true);
+            if (desktop) ExitDesktop();
+            CancelCare();
+            SavePosition();
             if (pet) { pet.gameObject.SetActive(false); Destroy(pet.gameObject); }
             pet = next;
             drawing = portrait;
@@ -69,6 +90,8 @@ namespace NoteBuddy.UnityGame
 
         private void PrepareStage()
         {
+            effects = new GameObject("버디의 감정").AddComponent<PetCareEffects>();
+            effects.transform.SetParent(transform, false);
             view = new GameObject("오두막 카메라").AddComponent<Camera>();
             view.transform.SetParent(transform,false);
             view.tag = "MainCamera";
@@ -137,6 +160,9 @@ namespace NoteBuddy.UnityGame
 
         private void Enter(string zone,Vector2 at,bool persist)
         {
+            CancelCare();
+            touch.Clear();
+            effects.Clear();
             bool outside = zone == "yard";
             var scene = outside ? yard : room;
             if (!scene)
@@ -168,6 +194,7 @@ namespace NoteBuddy.UnityGame
 
         private void PlacePet()
         {
+            if (desktop) { pet.SetGround(Place(location, 0), Vector3.up); return; }
             var scene = Zone == "yard" ? yard : room;
             var ground = scene.SampleFloor(Place(location, Paths.Height(location)), out var normal);
             pet.SetGround(ground, normal);
@@ -175,6 +202,7 @@ namespace NoteBuddy.UnityGame
 
         private void CameraPose()
         {
+            if (desktop) { DesktopCameraPose(); return; }
             bool outside = Zone == "yard";
             var focus = outside ? new Vector3(0,1.23f,0) : new Vector3(-.1f,1.36f,.12f);
             float width = outside ? 8.9f : 5.96f;
@@ -186,7 +214,132 @@ namespace NoteBuddy.UnityGame
 
         public void UseDoor()
         {
-            if (pet && Zone != null) Go(Paths.Door,true);
+            if (!desktop && pet && Zone != null && !InteractionBusy) Go(Paths.Door,true);
+        }
+
+        public bool BeginCare(string action, Action onReadyToCommit)
+        {
+            if (!isActiveAndEnabled || !pet || Zone == null || InteractionBusy || onReadyToCommit == null) return false;
+            bool serving = action == "feed" || action == "snack";
+            if (!serving && action != "play" && action != "sleep" && action != "pet") return false;
+            List<Vector2> approach = null;
+            if (serving)
+            {
+                if (desktop) approach = DesktopServingRoute(out mealLocation);
+                else if (!PetFeedingInteraction.TryPlan(Paths, location, pet.Animator.FacingYaw, pet.FeedingReach,
+                    out mealLocation, out approach)) return false;
+            }
+            touch.Clear();
+            StopWalking();
+            effects.Clear();
+            careAction = action;
+            commit = onReadyToCommit;
+            if (serving)
+            {
+                var normal = Vector3.up;
+                Vector3 ground = Place(mealLocation, 0);
+                if (!desktop)
+                {
+                    var scene = Zone == "yard" ? yard : room;
+                    ground = scene.SampleFloor(Place(mealLocation, Paths.Height(mealLocation)), out normal);
+                }
+                food = PetFeedingInteraction.Serve(transform, ground, normal, action == "snack");
+                route.AddRange(approach);
+                carePhase = CarePhase.Approach;
+                deadline = Time.realtimeSinceStartup + 15f;
+            }
+            else Perform();
+            return true;
+        }
+
+        private void StopWalking()
+        {
+            idleSeconds = 0;
+            route.Clear();
+            entering = false;
+            marker.SetActive(false);
+            SavePosition();
+        }
+
+        private void Perform()
+        {
+            carePhase = CarePhase.Performing;
+            performTime = 0;
+            performDuration = food ? 2.45f : careAction == "sleep" ? 2.3f : careAction == "play" ? 1.6f : .85f;
+            nextSymbol = .08f;
+            symbolsEmitted = 0;
+            pet.Animator.PlayCare(careAction, performDuration);
+        }
+
+        private void StepCare(float dt)
+        {
+            if (!InteractionBusy) return;
+            if (carePhase == CarePhase.Approach && route.Count == 0) Perform();
+            if (carePhase != CarePhase.Performing)
+            {
+                if (Time.realtimeSinceStartup >= deadline) CancelCare();
+                return;
+            }
+            performTime += dt;
+            if (food)
+            {
+                pet.Animator.Face(Place(mealLocation - location, 0), dt);
+                food.TakeBites(performTime / performDuration);
+            }
+            if (performTime >= nextSymbol)
+            {
+                var symbol = PetCareEffects.Symbol.Heart;
+                if (careAction == "sleep") symbol = PetCareEffects.Symbol.Sleep;
+                else if (careAction == "play" || (food && symbolsEmitted % 2 == 1)) symbol = PetCareEffects.Symbol.Note;
+                effects.Emit(symbol, BubbleAnchorPosition, view);
+                nextSymbol = performTime + .48f;
+                symbolsEmitted++;
+            }
+            if (performTime >= performDuration)
+            {
+                carePhase = CarePhase.AwaitingResult;
+                deadline = Time.realtimeSinceStartup + 30f;
+                var ready = commit;
+                commit = null;
+                ready?.Invoke();
+            }
+        }
+
+        public void FinishCare(bool accepted)
+        {
+            if (!InteractionBusy || (accepted && carePhase != CarePhase.AwaitingResult)) return;
+            bool happy = accepted && careAction != "sleep";
+            EndCare();
+            if (happy)
+            {
+                pet.Animator.PlayHappyBounce();
+                effects.Emit(PetCareEffects.Symbol.Heart, BubbleAnchorPosition, view);
+            }
+            if (desktop && location.sqrMagnitude > .001f) route.Add(Vector2.zero);
+        }
+
+        private void EndCare()
+        {
+            carePhase = CarePhase.None;
+            careAction = null;
+            commit = null;
+            if (food) { food.gameObject.SetActive(false); Destroy(food.gameObject); food = null; }
+            effects.Clear();
+            pet.Animator.Settle();
+            StopWalking();
+        }
+
+        private void CancelCare()
+        {
+            if (!InteractionBusy) return;
+            EndCare();
+            CareCancelled?.Invoke();
+        }
+
+        public void TalkReaction()
+        {
+            if (!isActiveAndEnabled || !pet || InteractionBusy) return;
+            pet.Animator.Listen();
         }
 
         private void Go(Vector2 end,bool throughDoor)
@@ -202,15 +355,6 @@ namespace NoteBuddy.UnityGame
         private void Pick(Vector2 pixel)
         {
             var ray = view.ScreenPointToRay(pixel);
-            if (pet.HitBy(ray))
-            {
-                route.Clear();
-                entering = false;
-                marker.SetActive(false);
-                pet.Animator.PlayHappyBounce();
-                SavePosition();
-                return;
-            }
             var scene = Zone == "yard" ? yard : room;
             if (scene.DoorBounds.IntersectRay(ray)) { UseDoor(); return; }
             var floor = new Plane(Vector3.up,Vector3.zero);
@@ -224,35 +368,43 @@ namespace NoteBuddy.UnityGame
         private void ReadInput()
         {
             Vector2 mouse = Input.mousePosition;
-            bool overHud = BirthScreen.PointerOverUi;
-            if (Input.GetMouseButtonDown(0) && !overHud)
+            if (InteractionBusy || BirthScreen.PointerOverUi)
             {
-                pressed = true; dragging = false; press = mouse;
+                touch.Clear();
+                return;
+            }
+            if (Input.GetMouseButtonDown(0))
+            {
+                touch.Press(mouse, PetUnderScreenPoint(mouse));
                 initialYaw = yaw; initialElevation = elevation;
             }
-            if (pressed && Input.GetMouseButton(0))
+            if (touch.Pressed && Input.GetMouseButton(0))
             {
-                var delta = mouse-press;
-                if (delta.sqrMagnitude > 36) dragging = true;
-                if (dragging)
+                if (touch.Move(mouse, PetUnderScreenPoint(mouse)))
                 {
+                    touch.Clear();
+                    CareRequested?.Invoke("pet");
+                    return;
+                }
+                if (touch.Orbiting)
+                {
+                    var delta = touch.Delta;
                     yaw = Mathf.Clamp(initialYaw-delta.x*.006f,Zone=="yard" ? -1.3f : -.08f,Zone=="yard" ? 1.45f : 1.12f);
                     elevation = Mathf.Clamp(initialElevation-delta.y*.004f,.22f,.95f);
                 }
             }
-            if (Input.GetMouseButtonUp(0) && pressed)
+            if (Input.GetMouseButtonUp(0) && touch.Pressed)
             {
-                pressed = false;
-                if (!dragging && !overHud) Pick(mouse);
+                if (touch.Release(PetUnderScreenPoint(mouse), out bool floorClick)) CareRequested?.Invoke("pet");
+                else if (floorClick) Pick(mouse);
             }
-            if (!overHud)
-                zoom = Mathf.Clamp(zoom*Mathf.Exp(Input.mouseScrollDelta.y*.13f),.78f,1.75f);
+            zoom = Mathf.Clamp(zoom*Mathf.Exp(Input.mouseScrollDelta.y*.13f),.78f,1.75f);
             Vector2 key = Vector2.zero;
             if (Input.GetKeyDown(KeyCode.LeftArrow)) key.x--;
             if (Input.GetKeyDown(KeyCode.RightArrow)) key.x++;
             if (Input.GetKeyDown(KeyCode.UpArrow)) key.y--;
             if (Input.GetKeyDown(KeyCode.DownArrow)) key.y++;
-            if (key != Vector2.zero && !overHud)
+            if (key != Vector2.zero && !InteractionBusy)
                 Go(location + .7f*new Vector2(key.x*Mathf.Cos(yaw)+key.y*Mathf.Sin(yaw),key.y*Mathf.Cos(yaw)-key.x*Mathf.Sin(yaw)),false);
         }
 
@@ -260,9 +412,15 @@ namespace NoteBuddy.UnityGame
         {
             if (!pet || Zone == null) return;
             float dt = Mathf.Min(Time.deltaTime,.12f);
-            ReadInput();
+            if (!desktop)
+            {
+                ReadInput();
+                WanderWhenIdle(dt);
+            }
             CameraPose();
             var velocity = Vector3.zero;
+            if (desktop && !InteractionBusy && route.Count == 0)
+                velocity = Vector3.right * (desktopSpeed / DesktopPixelsPerUnit);
             if (route.Count > 0)
             {
                 Vector2 target = route[0], direction = target-location;
@@ -271,12 +429,13 @@ namespace NoteBuddy.UnityGame
                 {
                     float wanted = -Mathf.Atan2(direction.x,direction.y)*Mathf.Rad2Deg;
                     float delta = Mathf.DeltaAngle(pet.Animator.FacingYaw,wanted);
-                    float speed = pet.Speed * Mathf.Max(.13f,Mathf.Cos(delta*Mathf.Deg2Rad));
+                    float pace = carePhase == CarePhase.Approach ? Mathf.Max(.85f, pet.Speed) : pet.Speed;
+                    float speed = pace * Mathf.Max(.13f,Mathf.Cos(delta*Mathf.Deg2Rad));
                     location = Vector2.MoveTowards(location,target,speed*dt);
                     if (dt > 0) velocity = Place((location - previous) / dt, 0);
                     PlacePet();
                 }
-                dirty = true;
+                if (!desktop) dirty = true;
                 if ((target-location).sqrMagnitude < .000001f)
                 {
                     route.RemoveAt(0);
@@ -294,12 +453,35 @@ namespace NoteBuddy.UnityGame
                 }
                 if (Time.unscaledTime-checkpointTime >= 2) SavePosition();
             }
+            StepCare(dt);
             pet.Pose(dt,velocity);
+            effects.Step(dt, view);
+        }
+
+        private void WanderWhenIdle(float dt)
+        {
+            if (route.Count > 0 || InteractionBusy || touch.Pressed || !Application.isFocused || CanWander?.Invoke() != true)
+            {
+                idleSeconds = 0;
+                return;
+            }
+            idleSeconds += dt;
+            if (idleSeconds < 15f) return;
+            idleSeconds = 0;
+            // Short, unobstructed segments keep the buddy inside the current zone.
+            float angle = UnityEngine.Random.value * Mathf.PI * 2;
+            for (int i = 0; i < 8; i++, angle += Mathf.PI * .25f)
+            {
+                Vector2 target = location + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 1.35f;
+                if ((target - Paths.Door).sqrMagnitude < .55f || !Paths.Visible(location, target)) continue;
+                route.Add(target);
+                return;
+            }
         }
 
         private void SavePosition()
         {
-            if (!dirty || Zone == null) return;
+            if (desktop || !dirty || Zone == null) return;
             dirty = false;
             checkpointTime = Time.unscaledTime;
             save?.Invoke(Zone,location.x,location.y);
@@ -307,7 +489,7 @@ namespace NoteBuddy.UnityGame
 
         private void OnApplicationFocus(bool focus)
         {
-            if (!focus) { pressed = false; SavePosition(); }
+            if (!focus) { touch.Clear(); SavePosition(); }
         }
 
         private void OnApplicationQuit()
@@ -315,7 +497,14 @@ namespace NoteBuddy.UnityGame
             SavePosition();
             GameBridge.FlushPositions();
         }
-        private void OnDisable() => SavePosition();
+        private void OnDisable()
+        {
+            if (desktop) ExitDesktop();
+            CancelCare();
+            touch.Clear();
+            if (effects) effects.Clear();
+            SavePosition();
+        }
 
         private void OnDestroy()
         {

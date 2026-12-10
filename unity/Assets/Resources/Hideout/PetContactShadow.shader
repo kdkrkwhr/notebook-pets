@@ -9,7 +9,7 @@ Shader "NoteBuddy/Pet Contact Shadow"
         Tags { "Queue"="Transparent+1" "RenderType"="Transparent" "IgnoreProjector"="True" }
         Pass
         {
-            Blend SrcAlpha OneMinusSrcAlpha
+            Blend SrcAlpha OneMinusSrcAlpha, One OneMinusSrcAlpha
             ZWrite Off
             CGPROGRAM
             #pragma vertex vert

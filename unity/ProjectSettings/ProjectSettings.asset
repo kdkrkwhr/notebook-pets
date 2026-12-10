@@ -7,13 +7,19 @@ PlayerSettings:
   productGUID: 0b738c35e917407fa7b39bd261eb4fd3
   companyName: NotebookPets
   productName: NoteBuddy Atelier
-  bundleVersion: 0.1.2
+  bundleVersion: 0.2.0
   defaultScreenWidth: 1280
   defaultScreenHeight: 800
   defaultIsNativeResolution: 0
   fullscreenMode: 3
   resizableWindow: 1
   runInBackground: 1
+  preserveFramebufferAlpha: 1
+  useFlipModelSwapchain: 0
+  m_BuildTargetGraphicsAPIs:
+  - m_BuildTarget: WindowsStandaloneSupport
+    m_APIs: 02000000
+    m_Automatic: 0
   m_ActiveColorSpace: 1
   activeInputHandler: 0
   usePlayerLog: 1

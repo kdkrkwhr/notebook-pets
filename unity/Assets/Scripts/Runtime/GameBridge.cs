@@ -11,7 +11,22 @@ namespace NoteBuddy.UnityGame
     public sealed class GameRequest
     {
         public string op, image, provider, cliPath, model, name, species, element, draftId, zone, notebookId, expectedPhase;
+        public string requestId, action, message;
         public float x, z;
+    }
+
+    [Serializable]
+    public sealed class ChatTurn
+    {
+        public string message, reply;
+    }
+
+    [Serializable]
+    public sealed class CareState
+    {
+        public int fullness, bond, level, xp, xpNext, feedCount, energy, energyMax;
+        public string mood;
+        public ChatTurn[] history;
     }
 
     [Serializable]
@@ -33,6 +48,9 @@ namespace NoteBuddy.UnityGame
     {
         public bool ok;
         public AiSettings settings;
+        public CareState care;
+        public bool accepted, needsNewRequest;
+        public string line;
         public string error, phase, name, species, element, recipeJson, image, zone, draftId, notebookId, backupName;
         public float x, z;
     }
@@ -71,7 +89,8 @@ namespace NoteBuddy.UnityGame
                 if (positionError != null) return Failed(positionError);
             }
             var json = JsonUtility.ToJson(request);
-            var result = await Task.Run(() => Invoke(json, request.op == "analyze" ? 360000 : 90000));
+            int timeout = request.op == "analyze" || request.op == "chat" ? 360000 : 90000;
+            var result = await Task.Run(() => Invoke(json, timeout));
             if (result.ok && !string.IsNullOrEmpty(result.phase))
             {
                 string nextIdentity = result.phase == "born" ? result.draftId : null;

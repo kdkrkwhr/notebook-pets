@@ -87,7 +87,7 @@ namespace NoteBuddy.UnityGame
                    Clip(right-p.x,rightSlope*d.y-d.x,ref begin,ref end);
         }
 
-        private bool Visible(Vector2 a, Vector2 b)
+        internal bool Visible(Vector2 a, Vector2 b)
         {
             if (!(b.x >= limits.x && b.x <= limits.y && b.y >= limits.z && b.y <= limits.w)) return false;
             Vector2 d = b - a;

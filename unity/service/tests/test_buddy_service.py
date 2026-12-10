@@ -67,6 +67,118 @@ class BuddyTests(unittest.TestCase):
     def reset_request(self, saved):
         return dict(op='reset', notebookId=saved['notebookId'], draftId=saved['draftId'], expectedPhase=saved['phase'])
 
+    def test_care_persists_engine_rules_refusals_and_replays(self):
+        draft = self.call(self.request)
+        req = dict(op='care', notebookId=draft['notebookId'], draftId=draft['draftId'], action='feed', requestId='meal')
+        self.assertFalse(self.child(req)['ok'])
+        born = self.child(self.confirm(draft))
+        self.assertEqual((born['care']['fullness'], born['care']['bond'], born['care']['feedCount']), (80, 50, 3))
+        for invalid in [dict(req, notebookId='stale'), dict(req, draftId='wrong'), dict(req, action='reward'),
+                        dict(req, requestId=''), {k:v for k,v in req.items() if k != 'notebookId'}]:
+            self.assertFalse(self.child(invalid)['ok'])
+        with ThreadPoolExecutor(2) as pool:
+            first, replay = pool.map(self.child, [req, req])
+        self.assertEqual(first, replay)
+        self.assertEqual(set(first), {'ok', 'accepted', 'error', 'care', 'line'})
+        self.assertTrue(first['accepted'])
+        self.assertEqual((first['care']['fullness'], first['care']['feedCount'], first['care']['xp']), (100,2,10))
+        self.assertFalse(self.child(dict(req, action='play'))['ok'])
+        refused = dict(req, requestId='meal-2')
+        blocked = self.child(refused)
+        self.assertTrue(blocked['ok'])
+        self.assertFalse(blocked['accepted'])
+        self.assertIn('쿨타임', blocked['line'])
+        for action, fullness, bond, xp in [('play',90,70,20), ('snack',90,85,25), ('sleep',90,85,25), ('pet',90,87,25)]:
+            result = self.child(dict(req, action=action, requestId=action))
+            self.assertTrue(result['accepted'], result)
+            self.assertEqual((result['care']['fullness'], result['care']['bond'], result['care']['xp']), (fullness,bond,xp))
+        for action in ('sleep', 'pet'):
+            self.assertFalse(self.child(dict(req, action=action, requestId=action+'2'))['accepted'])
+        # After the cooldown expires the old refusal still replays; only a new action consumes food.
+        with closing(sqlite3.connect(self.root / service.DB_NAME)) as db:
+            core = json.loads(db.execute('SELECT core FROM companion').fetchone()[0])
+            core['cooldowns']['feed'] -= 3601
+            db.execute('UPDATE companion SET core=?', (json.dumps(core),))
+            db.commit()
+        self.assertFalse(self.child(refused)['accepted'])
+        self.assertEqual(self.child(dict(req, requestId='meal-3'))['care']['feedCount'], 1)
+        self.assertEqual(self.child(dict(op='load'))['care']['xp'], 35)
+        self.infer.assert_called_once()
+
+    def test_chat_uses_local_context_saves_turns_and_survives_backup(self):
+        born = self.call(self.confirm(self.call(self.request)))
+        req = dict(op='chat', notebookId=born['notebookId'], draftId=born['draftId'], message='별콩아 안녕!', requestId='turn')
+        chat = Mock(return_value='안녕! 만나서 반가워.')
+        self.call(dict(op='set-ai', provider='codex', model='selected'))
+        first = service.handle(self.root, req, chat=chat)
+        self.assertEqual(chat.call_args.args[::2], ('codex', ''))
+        self.assertEqual(chat.call_args.args[-1], 'selected')
+        self.assertIn('별콩아 안녕!', chat.call_args.args[1])
+        self.assertEqual(first, self.child(req))
+        self.assertEqual(first['care']['history'], [dict(message=req['message'], reply=first['line'])])
+        self.assertEqual({**first['care'], 'history':[]}, born['care'])
+        self.assertFalse(self.child(dict(req, message='다른 말'))['ok'])
+        self.assertFalse(self.child(dict(req, requestId='huge', message='가'*301))['ok'])
+        self.assertFalse(self.child(dict(req, requestId='blank', message='  '))['ok'])
+        second = service.handle(self.root, dict(req, requestId='turn-2', message='오늘 뭐 했어?'), chat=chat)
+        self.assertIn(first['line'], chat.call_args.args[1])
+        self.assertEqual(chat.call_count, 2)
+        self.assertEqual(second['care'], self.child(dict(op='load'))['care'])
+        reset = self.child(self.reset_request(born))
+        self.assertTrue(reset['ok'], reset)
+        self.assertFalse(self.child(req)['ok'])
+        restore = self.root / 'restore'
+        restore.mkdir()
+        shutil.copyfile(self.root / 'backups' / reset['backupName'], restore / service.DB_NAME)
+        self.assertEqual(service.handle(restore, dict(op='load'))['care'], second['care'])
+
+    def test_chat_in_flight_allows_care_and_reset_and_rechecks_identity(self):
+        born = self.call(self.confirm(self.call(self.request)))
+        req = dict(op='chat', notebookId=born['notebookId'], draftId=born['draftId'], message='안녕', requestId='wait')
+        started, proceed = Event(), Event()
+        def delayed(*args):
+            started.set()
+            self.assertTrue(proceed.wait(8))
+            return '이전 버디의 답'
+        with ThreadPoolExecutor(1) as pool:
+            future = pool.submit(service.handle, self.root, req, chat=delayed)
+            self.assertTrue(started.wait(5))
+            try:
+                self.assertTrue(self.call(dict(req, op='care', action='feed', requestId='meal'))['accepted'])
+                self.assertEqual(self.call(dict(op='load'))['care']['history'], [])
+                self.assertTrue(self.call(self.reset_request(born))['ok'])
+            finally:
+                proceed.set()
+            with self.assertRaisesRegex(ValueError, '새 공책'):
+                future.result()
+        with closing(sqlite3.connect(self.root / service.DB_NAME)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM buddy_interactions').fetchone()[0], 0)
+
+    def test_unconfirmed_chat_is_never_reissued_by_request_replay(self):
+        born = self.call(self.confirm(self.call(self.request)))
+        req = dict(op='chat', notebookId=born['notebookId'], draftId=born['draftId'], message='안녕', requestId='failed')
+        chat = Mock(side_effect=ValueError('로그인을 확인해 주세요.'))
+        with self.assertRaisesRegex(ValueError, '로그인'):
+            service.handle(self.root, req, chat=chat)
+        with self.assertRaisesRegex(ValueError, '이미 전송'):
+            service.handle(self.root, req, chat=chat)
+        chat.assert_called_once()
+        self.assertTrue(self.child(req)['needsNewRequest'])
+        self.assertEqual(self.child(dict(op='load'))['care'], born['care'])
+
+    def test_failed_cli_preflight_can_retry_same_message_after_settings_change(self):
+        born = self.call(self.confirm(self.call(self.request)))
+        req = dict(op='chat', notebookId=born['notebookId'], draftId=born['draftId'], message='안녕', requestId='safe')
+        self.call(dict(op='set-ai', provider='codex'))
+        missing = self.child(req)
+        self.assertFalse(missing['ok'])
+        self.assertIn('CLI', missing['error'])
+        self.assertFalse(missing.get('needsNewRequest'))
+        self.call(dict(op='set-ai', provider='claude'))
+        reply = service.handle(self.root, req, chat=Mock(return_value='안녕!'))
+        self.assertTrue(reply['accepted'])
+        self.assertEqual(self.child(req), reply)
+
     def test_reset_archives_entire_born_notebook_and_regenerates_original(self):
         self.call(dict(op='set-ai', provider='claude', model='old-model'))
         settings = self.call(dict(op='set-ai', provider='codex', model='chosen-model'))['settings']
@@ -347,6 +459,17 @@ if (args.includes('--help')) {
 } else {
   if (args[args.indexOf('--model') + 1] !== 'test-vision') process.exit(4);
   const input = fs.readFileSync(0, 'utf8');
+  const codex = args.includes('exec');
+  const content = codex ? [] : JSON.parse(input).message.content;
+  if (codex ? !args.includes('--image') : content.length === 1) {
+    const body = codex ? input : content[0].text;
+    if (!(body.includes('대화') && body.includes('별콩'))) process.exit(7);
+    if (codex ? !args.includes('read-only') : !args.includes('--safe-mode')) process.exit(8);
+    if (codex) fs.writeFileSync(args[args.indexOf('--output-last-message')+1], '반가워!');
+    else console.log(JSON.stringify({type:'result',result:'반가워!'}));
+    fs.appendFileSync(calls, 'chat\n');
+    process.exit(0);
+  }
   let png, prompt;
   if (args.includes('--image')) {
     png = fs.readFileSync(args[args.indexOf('--image') + 1]); prompt = input;
@@ -374,7 +497,17 @@ if (args.includes('--help')) {
         self.assertTrue(fresh['ok'], fresh['error'])
         self.assertNotEqual(fresh['draftId'], draft['draftId'])
         self.assertEqual(self.child(dict(req, notebookId=cleared['notebookId']), path), fresh)
-        self.assertEqual(calls.read_text('utf-8').splitlines(), ['one', 'one', 'one'])
+        born = self.child(self.confirm(fresh), path)
+        for provider in ('claude', 'codex'):
+            self.assertTrue(self.child(dict(op='set-ai', provider=provider, model='test-vision',
+                                            cliPath=str(folder / (provider+'.cmd'))), path)['ok'])
+            turn = dict(op='chat', notebookId=fresh['notebookId'], draftId=born['draftId'],
+                        message='별콩아 안녕!', requestId=provider)
+            result = self.child(turn, path)
+            self.assertTrue(result['ok'], result)
+            self.assertEqual(result['line'], '반가워!')
+            self.assertEqual(self.child(turn, path), result)
+        self.assertEqual(calls.read_text('utf-8').splitlines(), ['one', 'one', 'one', 'chat', 'chat'])
 
     def test_settings_survive_restart_and_do_not_replace_existing_buddy(self):
         draft = self.call(self.request)

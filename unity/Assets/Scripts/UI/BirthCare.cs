@@ -1,0 +1,138 @@
+using System;
+using System.Threading.Tasks;
+using UnityEngine;
+using static NoteBuddy.UnityGame.BookInk;
+
+namespace NoteBuddy.UnityGame
+{
+    public sealed partial class BirthScreen
+    {
+        private static readonly string[] CareActions = { "feed", "snack", "pet", "play", "sleep" };
+        private static readonly string[] CareLabels = { "밥 주기", "간식 주기", "쓰다듬기", "놀아주기", "재우기" };
+        private PetSpeechBubbleUI bubble;
+        private GameRequest pendingInteraction, retryInteraction;
+        private string chatInput = "", interactionError = "", lastLine = "";
+        private bool committing;
+        private bool InteractionFree => pendingInteraction == null;
+
+        private GameRequest Interaction(string op) => new GameRequest {
+            op = op, draftId = record.draftId, notebookId = notebookId, requestId = Guid.NewGuid().ToString("N")
+        };
+
+        private void StartCare(string action)
+        {
+            if (!InteractionFree || world == null || settingsOpen || resetOpen || IsBusy) return;
+            var request = Interaction("care");
+            request.action = action;
+            if (retryInteraction?.action == action) request = retryInteraction;
+            pendingInteraction = request;
+            if (!world.BeginCare(action, () => _ = CommitInteraction(request)))
+            {
+                pendingInteraction = null;
+                interactionError = "여기서는 자리가 좁아요. 버디를 조금 옮긴 뒤 다시 눌러 주세요.";
+                bubble.Say(interactionError);
+                return;
+            }
+            retryInteraction = null;
+            interactionError = "";
+        }
+
+        private void CancelPresentation()
+        {
+            if (!committing && pendingInteraction?.op == "care")
+            {
+                pendingInteraction = null;
+                interactionError = "버디가 목적지에 닿지 못했어요. 자리를 옮겨 다시 시도해 주세요.";
+                if (bubble) bubble.Say(interactionError);
+            }
+        }
+
+        private void StartChat()
+        {
+            string message = chatInput.Trim();
+            if (!InteractionFree || message.Length == 0 || world == null) return;
+            var request = Interaction("chat");
+            request.message = message;
+            if (retryInteraction?.message == message) request = retryInteraction;
+            pendingInteraction = request;
+            retryInteraction = null;
+            interactionError = "";
+            bubble.Thinking();
+            _ = CommitInteraction(request);
+        }
+
+        private async Task CommitInteraction(GameRequest request)
+        {
+            if (committing || pendingInteraction != request) return;
+            committing = true;
+            var target = world;
+            bool needsNewRequest = false;
+            try
+            {
+                await Task.Yield();
+                GameReply reply = await GameBridge.CallAsync(request);
+                if (this == null || target == null || world != target || pendingInteraction != request) return;
+                needsNewRequest = reply.needsNewRequest;
+                if (!reply.ok) throw new InvalidOperationException(reply.error);
+                if (reply.care != null) record.care = reply.care;
+                lastLine = reply.line ?? "";
+                if (request.op == "care") target.FinishCare(reply.accepted);
+                else if (reply.accepted)
+                {
+                    chatInput = "";
+                    target.TalkReaction();
+                }
+                bubble.Say(lastLine);
+            }
+            catch (Exception ex)
+            {
+                if (this == null || target == null || world != target || pendingInteraction != request) return;
+                retryInteraction = needsNewRequest ? null : request;
+                interactionError = string.IsNullOrWhiteSpace(ex.Message) ? "공책의 응답을 읽지 못했어요." : ex.Message;
+                if (request.op == "care") target.FinishCare(false);
+                bubble.Say(interactionError);
+            }
+            finally
+            {
+                if (pendingInteraction == request) pendingInteraction = null;
+                committing = false;
+            }
+        }
+
+        private void DrawCareDesk(float pad)
+        {
+            float width = Mathf.Min(vw - 2 * pad, 550);
+            homeHint = new Rect((vw - width) / 2, vh - pad - 108, width, 108);
+            Frame(homeHint, DarkLine, Paper, 10);
+            float x = homeHint.x + 10, y = homeHint.y + 8, inner = width - 20;
+            float cell = (inner - 16) / CareActions.Length;
+            for (int i = 0; i < CareActions.Length; i++)
+                if (Action("care." + CareActions[i], new Rect(x + i * (cell + 4), y, cell, 31), CareLabels[i], InteractionFree))
+                    StartCare(CareActions[i]);
+            DrawChatInput(new Rect(x, y + 37, inner, 33));
+            string caption = interactionError.Length > 0 ? "다시 시도하려면 같은 동작을 눌러 주세요. " + interactionError :
+                pendingInteraction?.op == "chat" ? "버디가 답장을 쓰고 있어요…" :
+                pendingInteraction != null ? "버디를 돌보는 중…" : "바닥 클릭 · 이동      드래그 · 회전      휠 · 확대";
+            ink.Text(new Rect(x + 2, y + 74, inner - 4, 20), caption, 12, Dim);
+        }
+
+        private void DrawChatInput(Rect area)
+        {
+            Rect field = new Rect(area.x, area.y, area.width - 69, area.height);
+            bool focused = GUI.GetNameOfFocusedControl() == "chat.input";
+            var e = Event.current;
+            bool submit = GUI.enabled && focused && InteractionFree && e.type == EventType.KeyDown &&
+                (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) && Input.compositionString.Length == 0;
+            if (submit) e.Use();
+            bool previous = GUI.enabled;
+            GUI.enabled = previous && InteractionFree;
+            chatInput = SettingField("chat.input", field, chatInput, 300);
+            if (chatInput.Length == 0 && !focused)
+                ink.Text(new Rect(field.x + 10, field.y, field.width - 20, field.height), "버디에게 말 걸기…", 14, Dim);
+            GUI.enabled = previous;
+            bool send = Action("chat.send", new Rect(field.xMax + 5, area.y, 64, area.height), "보내기",
+                InteractionFree && !string.IsNullOrWhiteSpace(chatInput), primary:true);
+            if (send || submit) StartChat();
+        }
+    }
+}
