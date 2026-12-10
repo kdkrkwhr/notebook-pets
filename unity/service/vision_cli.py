@@ -1,6 +1,6 @@
-"""Narrow vision-only port of desktop/{claude,codex}.py at ac1eb746.
+"""Restricted CLI transports based on desktop/{claude,codex}.py at ac1eb746.
 
-One explicit analyze action starts at most one model request. Authentication
+One explicit analysis or conversation starts at most one model request. Authentication
 stays inside the installed official CLI. No keys, sessions or settings files
 are copied into the game save.
 """
@@ -14,6 +14,10 @@ import subprocess
 import tempfile
 
 from appearance import MAX_REPLY
+
+
+class CliUnavailable(ValueError):
+    """Preflight failed before any model process started."""
 
 
 def command(provider, executable=''):
@@ -70,12 +74,26 @@ def signed_in(provider, cmd, work):
 
 
 def analyze(provider, png, prompt, executable='', model=''):
+    return request(provider, prompt, executable, model, png)
+
+
+def converse(provider, prompt, executable='', model=''):
+    return request(provider, prompt, executable, model)
+
+
+def request(provider, prompt, executable, model, png=None):
     if provider not in ('claude', 'codex'):
-        raise ValueError('분석에 사용할 CLI를 선택해 주세요.')
-    with tempfile.TemporaryDirectory(prefix='buddy-vision-') as directory:
+        raise ValueError('사용할 CLI를 선택해 주세요.')
+    task = '그림 분석' if png is not None else '대화'
+    with tempfile.TemporaryDirectory(prefix='buddy-cli-') as directory:
         work = Path(directory)
-        cmd = command(provider, executable)
-        signed_in(provider, cmd, work)
+        try:
+            cmd = command(provider, executable)
+            signed_in(provider, cmd, work)
+        except ValueError as exc:
+            raise CliUnavailable(str(exc)) from exc
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise CliUnavailable('CLI 설치 경로와 로그인 상태를 확인해 주세요.') from exc
         output = work / 'reply.txt'
         if provider == 'claude':
             args = [*cmd, '--print', '--safe-mode', '--restricted', '--setting-sources', '',
@@ -83,16 +101,18 @@ def analyze(provider, png, prompt, executable='', model=''):
                     '--permission-mode', 'dontAsk', '--permission-prompts', 'none',
                     '--disable-slash-commands', '--no-chrome', '--no-session-persistence',
                     '--input-format', 'stream-json', '--output-format', 'stream-json',
-                    '--verbose', '--effort', 'low', '--system-prompt',
-                    'You are the visual component of a fictional game. Use only the attached '
-                    'drawing. Do not use tools. Return the requested JSON.']
-            content = [{'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/png',
-                        'data': base64.b64encode(png).decode('ascii')}}, {'type': 'text', 'text': prompt}]
+                    '--verbose', '--effort', 'low', '--system-prompt']
+            content = [{'type': 'text', 'text': prompt}]
+            if png is not None:
+                args.append('You are the visual component of a fictional game. Use only the attached '
+                            'drawing. Do not use tools. Return the requested JSON.')
+                content.insert(0, {'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/png',
+                               'data': base64.b64encode(png).decode('ascii')}})
+            else:
+                args.append('Speak as the fictional pet in this notebook. Return only short Korean dialogue.')
             request = (json.dumps({'type': 'user', 'message': {'role': 'user', 'content': content}})
                        + '\n').encode('utf-8')
         else:
-            image = work / 'drawing.png'
-            image.write_bytes(png)
             args = [*cmd, '--no-daemon', 'exec', '--ignore-user-config', '--ignore-rules', '--ephemeral',
                     '--skip-git-repo-check', '--sandbox', 'read-only', '--json', '--output-last-message',
                     str(output), '-C', str(work), '-c', 'approval_policy="never"',
@@ -103,7 +123,11 @@ def analyze(provider, png, prompt, executable='', model=''):
                             'browser_use_external', 'browser_use_full_cdp_access', 'computer_use',
                             'in_app_browser', 'in_app_local_automation', 'image_generation'):
                 args += ['--disable', feature]
-            args += ['--image', str(image), '-']
+            if png is not None:
+                image = work / 'drawing.png'
+                image.write_bytes(png)
+                args += ['--image', str(image)]
+            args.append('-')
             request = prompt.encode('utf-8')
         if model:
             # Put options before the Codex stdin marker, or after Claude's options.
@@ -124,10 +148,14 @@ def analyze(provider, png, prompt, executable='', model=''):
                 else:
                     os.killpg(proc.pid, signal.SIGKILL)
                 proc.communicate()
-                raise ValueError('그림 분석 시간이 초과되었습니다. 자동 재요청은 하지 않았습니다.') from exc
+                raise ValueError(f'{task} 시간이 초과되었습니다. 자동 재요청은 하지 않았습니다.') from exc
             if proc.returncode:
-                raise ValueError(f'{provider} 분석에 실패했습니다. 로그인 및 사용량을 확인해 주세요.')
+                raise ValueError(f'{provider} {task}에 실패했습니다. 로그인 및 사용량을 확인해 주세요.')
             if provider == 'claude':
+                # The official event stream includes the request echo. Check the total
+                # before reading individual lines even if a CLI produced malformed output.
+                if os.fstat(events.fileno()).st_size > max(len(request) * 4, MAX_REPLY * 8):
+                    raise ValueError(f'{task} 결과가 너무 큽니다.')
                 events.seek(0)
                 for line in events:
                     # The echoed image can be larger than the recipe.
@@ -142,4 +170,4 @@ def analyze(provider, png, prompt, executable='', model=''):
                         return event['result']
             elif output.is_file() and output.stat().st_size <= MAX_REPLY * 4:
                 return output.read_text('utf-8')
-    raise ValueError('CLI의 분석 결과를 읽을 수 없습니다. 자동 재요청은 하지 않았습니다.')
+    raise ValueError(f'CLI의 {task} 결과를 읽을 수 없습니다. 자동 재요청은 하지 않았습니다.')

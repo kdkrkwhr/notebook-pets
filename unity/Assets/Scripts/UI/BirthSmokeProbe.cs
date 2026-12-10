@@ -22,6 +22,9 @@ namespace NoteBuddy.UnityGame
             public string phase, working, error, provider, name, species, element, draftId, zone;
             public bool hasInk, canUndo, erasing, preview, walkTarget, settingsOpen, uploadReady, uploadMode;
             public string settingsStatus, settingsProvider, settingsPath, settingsModel;
+            public string interaction, interactionError, line, input;
+            public bool speech, overlay, quickMenu, desktopChat;
+            public int fullness, bond, turns;
             public int width, height, color, size;
             public float x, z, walkX, walkY, petX, petY, petHeight;
             public HitArea[] controls;
@@ -74,6 +77,17 @@ namespace NoteBuddy.UnityGame
                         snapshot.petX = buddy.x;
                         snapshot.petY = Screen.height - buddy.y;
                         snapshot.petHeight = world.PetHeight;
+                        snapshot.interaction = pendingInteraction?.action ?? pendingInteraction?.op ?? "";
+                        snapshot.interactionError = interactionError;
+                        snapshot.line = lastLine;
+                        snapshot.input = chatInput;
+                        snapshot.speech = bubble != null && bubble.Visible;
+                        snapshot.overlay = desktop && desktop.Active;
+                        snapshot.quickMenu = desktop && desktop.MenuOpen;
+                        snapshot.desktopChat = desktop && desktop.ChatOpen;
+                        snapshot.fullness = record.care?.fullness ?? -1;
+                        snapshot.bond = record.care?.bond ?? -1;
+                        snapshot.turns = record.care?.history?.Length ?? 0;
                         if (world.TryGetWalkProbePoint(out Vector2 target))
                         {
                             snapshot.walkTarget = true;

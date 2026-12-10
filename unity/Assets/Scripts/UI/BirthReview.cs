@@ -134,7 +134,10 @@ namespace NoteBuddy.UnityGame
             ink.Text(new Rect(homeInfo.x + 49, homeInfo.y + 5, infoWidth - 59, 30), record.name + "의 은신처",
                 17, Paper, true);
             bool inside = world != null && world.Zone == "room";
-            ink.Text(new Rect(homeInfo.x + 49, homeInfo.y + 33, infoWidth - 59, 20), inside ? "책 속의 방" : "책마당",
+            var state = record.care;
+            string place = inside ? "책 속의 방" : "책마당";
+            string status = state == null ? place : $"{place}   ·   포만 {state.fullness}   친밀 {state.bond}";
+            ink.Text(new Rect(homeInfo.x + 49, homeInfo.y + 33, infoWidth - 59, 20), status,
                 13, Hex("D4DFCE"));
             homeSaveError = Rect.zero;
             string saveError = GameBridge.PositionError;
@@ -150,15 +153,13 @@ namespace NoteBuddy.UnityGame
             }
             homeDoor = new Rect(vw - pad - 139, pad, 139, 43);
             homeSettings = new Rect(homeDoor.x, homeDoor.yMax + 6, homeDoor.width, 33);
-            if (Action("settings.open", homeSettings, "활성 AI 설정")) OpenSettings();
+            if (Action("settings.open", homeSettings, "활성 AI 설정", InteractionFree)) OpenSettings();
             homeReset = new Rect(homeSettings.x, homeSettings.yMax + 6, homeSettings.width, 33);
-            if (Action("reset.open", homeReset, "새 버디 만들기")) OpenReset();
-            if (Action("door", homeDoor, inside ? "마당으로 나가기" : "현관으로 가기", primary:true) && world != null)
+            if (Action("reset.open", homeReset, "새 버디 만들기", InteractionFree)) OpenReset();
+            if (Action("door", homeDoor, inside ? "마당으로 나가기" : "현관으로 가기", InteractionFree, primary:true) && world != null)
                 world.UseDoor();
-            float hintW = Mathf.Min(355, vw - pad * 2);
-            homeHint = new Rect((vw - hintW)/2, vh - pad - 32, hintW, 32);
-            Fill(homeHint, new Color(0.11f, 0.19f, 0.15f, 0.87f), 16);
-            ink.Text(homeHint, "바닥 클릭 · 이동     드래그 · 회전     휠 · 확대/축소", 13, Paper, anchor:TextAnchor.MiddleCenter);
+            DrawDesktopButton();
+            DrawCareDesk(pad);
         }
     }
 }

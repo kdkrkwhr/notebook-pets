@@ -379,6 +379,8 @@ def cmd_care(st, key):
         gain = round(c["intimacy"] * G["species"][st["species"]]["intimacy_rate"])
         st["intimacy"] = min(100, st["intimacy"] + gain)
         st["satiety"] = max(0, st["satiety"] - c["satiety_cost"])
+    elif key == "pet":
+        st["intimacy"] = min(100, st["intimacy"] + c["intimacy"])
     elif key == "snack":
         st["intimacy"] = min(100, st["intimacy"] + c["intimacy"])
         if st["inventory"].get("rare_feed", 0) > 0:  # 맛있는 사료: 있으면 자동 소비 → XP 부스트
@@ -758,7 +760,7 @@ ALIASES = {
     "도망": "flee",
     "퀘스트": "quests", "일일퀘스트": "quests", "퀘스트보상": "claimquest",
 }
-BASE_COMMANDS = frozenset({'start','feed','snack','play','sleep','train','walk','battle','flee','attendance'})
+BASE_COMMANDS = frozenset({'start','feed','snack','play','sleep','pet','train','walk','battle','flee','attendance'})
 COMMANDS = (equipment.COMMANDS | {'evolution_prepare','evolution_options','evolve','home','home_buy','home_apply','home_undo','personality','walk_begin','walk_collect','walk_leave'} | BASE_COMMANDS |
             set(dungeons.COMMANDS) | dungeons.CHOICES |
             {'status','quests','claimquest','album','titles','rank','help','owner','clearowner','reset'})
@@ -782,7 +784,7 @@ def dispatch_player(actor_id, command, arguments):
         "personality": lambda: cmd_personality(st, arguments[0]),
         "status": lambda: cmd_status(st), "feed": lambda: cmd_care(st, "feed"),
         "play": lambda: cmd_care(st, "play"), "snack": lambda: cmd_care(st, "snack"),
-        "sleep": lambda: cmd_care(st, "sleep"), "train": lambda: cmd_train(st),
+        "sleep": lambda: cmd_care(st, "sleep"), "pet": lambda: cmd_care(st, "pet"), "train": lambda: cmd_train(st),
         "walk_begin": lambda: cmd_walk(st, interactive=True),
         "walk_collect": lambda: cmd_walk_choice(st, True, arguments[0] if arguments else ''),
         "walk_leave": lambda: cmd_walk_choice(st, False, arguments[0] if arguments else ''),

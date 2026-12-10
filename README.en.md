@@ -1,6 +1,6 @@
 # NoteBuddy Atelier
 
-**Windows x64 · Game 0.1.2 · Unity 6000.3.30f1**　[한국어](README.md)
+**Windows x64 · Game 0.2.0 · Unity 6000.3.30f1**　[한국어](README.md)
 
 Draw a buddy in your notebook and meet it as a 3D character. Click the yard to watch it find a path across the creek. Follow it through the book-roof cottage door to see your drawing framed on the wall.
 
@@ -25,7 +25,11 @@ Draw a buddy in your notebook and meet it as a 3D character. Click the yard to w
 
 ![Inside the cottage, with the buddy on a rug and its drawing on the wall](unity/Captures/room.png)
 
-Click your buddy for a happy double hop. Choose **Make a new buddy** (새 버디 만들기) and confirm to start another drawing with the same AI settings. The game keeps the three most recent automatic notebook backups.
+Use the care buttons to feed your buddy, give a snack, play or put it to bed. Click or rub its body to pet it. Send a message from the chat field to get a reply from your configured AI in a speech bubble above your buddy.
+
+Choose **밖으로 부르기** to bring your buddy onto the Windows desktop. Drag to move it. Right-click for food, a snack, chat or **마이홈으로 돌아가기** to return to the same spot in the cottage.
+
+Choose **Make a new buddy** (새 버디 만들기) and confirm to start another drawing with the same AI settings. The game keeps the three most recent automatic notebook backups.
 
 [Watch the buddy move](unity/Captures/movement.gif) · [Notebook reset screen](unity/Captures/reset.png)
 

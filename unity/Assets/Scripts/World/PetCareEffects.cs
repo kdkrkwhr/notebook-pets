@@ -1,0 +1,136 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace NoteBuddy.UnityGame
+{
+    // World-space silhouettes stay legible when the camera orbits or zooms.
+    internal sealed class PetCareEffects : MonoBehaviour
+    {
+        internal enum Symbol { Heart, Note, Sleep }
+
+        private struct Mote
+        {
+            public Transform Shape;
+            public Vector3 Origin;
+            public float Age, Side;
+        }
+        private readonly Dictionary<Symbol,Mesh> meshes = new Dictionary<Symbol,Mesh>();
+        private readonly List<Mote> motes = new List<Mote>();
+        private Material paint;
+        private int count;
+
+        public void Emit(Symbol symbol, Vector3 anchor, Camera camera)
+        {
+            if (!paint) paint = Scenery.Paint();
+            if (!meshes.TryGetValue(symbol, out var mesh)) meshes.Add(symbol, mesh = MakeSymbol(symbol));
+            var shape = new GameObject(symbol.ToString()).transform;
+            shape.SetParent(transform, false);
+            shape.gameObject.layer = gameObject.layer;
+            shape.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = shape.gameObject.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = paint;
+            renderer.receiveShadows = false;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            var mote = new Mote { Origin = anchor, Shape = shape, Side = count++ % 2 == 0 ? 1f : -1f };
+            Draw(mote, camera);
+            motes.Add(mote);
+        }
+
+        public void Step(float dt, Camera camera)
+        {
+            for (int i = motes.Count - 1; i >= 0; i--)
+            {
+                var mote = motes[i];
+                mote.Age += dt;
+                if (mote.Age >= 1.12f)
+                {
+                    Destroy(mote.Shape.gameObject);
+                    motes.RemoveAt(i);
+                    continue;
+                }
+                Draw(mote, camera);
+                motes[i] = mote;
+            }
+        }
+
+        private static void Draw(Mote mote, Camera camera)
+        {
+            float t = mote.Age / 1.12f;
+            var right = camera.transform.right;
+            mote.Shape.position = mote.Origin + right * (mote.Side * (.29f + .28f*t + .06f*Mathf.Sin(t*7f)))
+                + Vector3.up * (.10f + .87f*t) - camera.transform.forward * .18f;
+            mote.Shape.rotation = camera.transform.rotation * Quaternion.Euler(0, 0, mote.Side * (12f - 24f*t));
+            float scale = .38f * Mathf.Lerp(.42f, 1f, Mathf.SmoothStep(0, 1, t * 6f));
+            mote.Shape.localScale = Vector3.one * (scale * (1f - Mathf.SmoothStep(0, 1, (t - .75f) * 4f)));
+        }
+
+        public void Clear()
+        {
+            foreach (var mote in motes)
+                if (mote.Shape) { mote.Shape.gameObject.SetActive(false); Destroy(mote.Shape.gameObject); }
+            motes.Clear();
+        }
+
+        private static Mesh MakeSymbol(Symbol kind)
+        {
+            var vertices = new List<Vector3>();
+            var triangles = new List<int>();
+            void Face(Vector2 a, Vector2 b, Vector2 c)
+            {
+                int i = vertices.Count;
+                vertices.Add(a); vertices.Add(b); vertices.Add(c);
+                triangles.Add(i);
+                if ((b.x - a.x)*(c.y - a.y) > (b.y - a.y)*(c.x - a.x))
+                { triangles.Add(i+2); triangles.Add(i+1); }
+                else { triangles.Add(i+1); triangles.Add(i+2); }
+            }
+            void Line(Vector2 a, Vector2 b, float width)
+            {
+                Vector2 normal = Vector2.Perpendicular(b-a).normalized * (width*.5f);
+                Face(a-normal, a+normal, b+normal);
+                Face(b+normal, b-normal, a-normal);
+            }
+
+            Color color;
+            if (kind == Symbol.Heart)
+            {
+                color = new Color(1f,.34f,.49f);
+                Vector2 Heart(float a) => new Vector2(Mathf.Pow(Mathf.Sin(a), 3)*.56f,
+                    (13f*Mathf.Cos(a)-5*Mathf.Cos(2*a)-2*Mathf.Cos(3*a)-Mathf.Cos(4*a)) / 30f);
+                for (int i = 0; i < 36; i++) Face(Vector2.zero, Heart(i*Mathf.PI/18), Heart((i+1)*Mathf.PI/18));
+            }
+            else if (kind == Symbol.Note)
+            {
+                color = new Color(1f,.73f,.22f);
+                var head = new Vector2(-.21f,-.29f);
+                Vector2 Oval(float a) => head + new Vector2(.24f*Mathf.Cos(a), .175f*Mathf.Sin(a));
+                for (int i = 0; i < 20; i++) Face(head, Oval(i*Mathf.PI/10), Oval((i+1)*Mathf.PI/10));
+                Line(new Vector2(-.04f,-.28f), new Vector2(-.04f,.51f), .12f);
+                Face(new Vector2(-.10f,.52f), new Vector2(.34f,.31f), new Vector2(.32f,.08f));
+                Face(new Vector2(.32f,.08f), new Vector2(-.10f,.32f), new Vector2(-.10f,.52f));
+            }
+            else
+            {
+                color = new Color(.57f,.73f,1f);
+                Line(new Vector2(-.32f,.36f), new Vector2(.32f,.36f), .14f);
+                Line(new Vector2(.27f,.33f), new Vector2(-.27f,-.33f), .15f);
+                Line(new Vector2(-.32f,-.36f), new Vector2(.32f,-.36f), .14f);
+            }
+            var mesh = new Mesh { name = kind.ToString() };
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(triangles, 0);
+            var colors = new Color[vertices.Count];
+            for (int i = 0; i < colors.Length; i++) colors[i] = color;
+            mesh.colors = colors;
+            mesh.RecalculateNormals();
+            return mesh;
+        }
+
+        private void OnDestroy()
+        {
+            if (paint) Destroy(paint);
+            foreach (var mesh in meshes.Values) Destroy(mesh);
+        }
+    }
+}

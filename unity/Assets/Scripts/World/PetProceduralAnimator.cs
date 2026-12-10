@@ -37,18 +37,18 @@ namespace NoteBuddy.UnityGame
         [SerializeField, Range(0f, .5f)] private float surprisedSquash = .25f;
         [SerializeField, Range(0f, 30f)] private float surprisedRoll = 13f;
 
-        private enum Reaction { None, Happy, Surprised }
+        private enum Reaction { None, Happy, Surprised, Eating, Playing, Sleeping, Nuzzle, Listening, Settle }
 
         private struct ReactionPose
         {
-            public float Height, Stretch, Roll;
+            public float Height, Stretch, Roll, Pitch, Yaw;
         }
 
         private Transform visual;
         private Vector3 restPosition, restScale;
         private Quaternion restRotation, heading;
         private bool floating, slime;
-        private float breathPhase, idleBobPhase, movement, bank, reactionTime;
+        private float breathPhase, idleBobPhase, movement, bank, reactionTime, careDuration;
         private Reaction reaction;
         private ReactionPose reactionPose, previousReactionPose;
 
@@ -140,9 +140,32 @@ namespace NoteBuddy.UnityGame
             float lateral = 1f / Mathf.Sqrt(stretch);
             visual.localPosition = restPosition + Vector3.up * HeightAboveGround;
             visual.localScale = Vector3.Scale(restScale, new Vector3(lateral, stretch, lateral));
-            visual.localRotation = heading * Quaternion.Euler(-forwardLean * movement, 0f, bank + reactionPose.Roll)
+            visual.localRotation = heading * Quaternion.Euler(reactionPose.Pitch - forwardLean * movement, reactionPose.Yaw, bank + reactionPose.Roll)
                 * restRotation;
         }
+
+        internal void Face(Vector3 direction, float dt)
+        {
+            direction.y = 0;
+            if (direction.sqrMagnitude < .00001f) return;
+            heading = Quaternion.Slerp(heading, Quaternion.LookRotation(-direction, Vector3.up), 1f - Mathf.Exp(-turnResponse * dt));
+            FacingYaw = heading.eulerAngles.y;
+        }
+
+        internal void PlayCare(string action, float duration)
+        {
+            careDuration = duration;
+            switch (action)
+            {
+                case "feed": case "snack": StartReaction(Reaction.Eating); break;
+                case "play": StartReaction(Reaction.Playing); break;
+                case "sleep": StartReaction(Reaction.Sleeping); break;
+                case "pet": StartReaction(Reaction.Nuzzle); break;
+            }
+        }
+
+        internal void Settle() => StartReaction(Reaction.Settle);
+        internal void Listen() => StartReaction(Reaction.Listening);
 
         [ContextMenu("Play Happy Bounce")]
         public void PlayHappyBounce() => StartReaction(Reaction.Happy);
@@ -161,7 +184,11 @@ namespace NoteBuddy.UnityGame
         {
             if (reaction == Reaction.None) return;
             reactionTime += dt;
-            float duration = reaction == Reaction.Happy ? happyDuration : surprisedDuration;
+            float duration = careDuration;
+            if (reaction == Reaction.Happy) duration = happyDuration;
+            if (reaction == Reaction.Surprised) duration = surprisedDuration;
+            if (reaction == Reaction.Settle) duration = .22f;
+            if (reaction == Reaction.Listening) duration = .9f;
             float t = reactionTime / duration;
             if (t >= 1f)
             {
@@ -170,12 +197,56 @@ namespace NoteBuddy.UnityGame
                 return;
             }
 
-            var pose = reaction == Reaction.Happy ? HappyPose(t) : SurprisedPose(t);
+            ReactionPose pose;
+            switch (reaction)
+            {
+                case Reaction.Happy: pose = HappyPose(t); break;
+                case Reaction.Surprised: pose = SurprisedPose(t); break;
+                default: pose = CarePose(t); break;
+            }
             // A new cue can interrupt a jump mid-air. Ease from that exact displayed pose.
-            float blend = Mathf.SmoothStep(0f, 1f, reactionTime / .1f);
+            float blend = Mathf.SmoothStep(0f, 1f, reaction == Reaction.Settle ? t : reactionTime / .1f);
             reactionPose.Height = Mathf.Lerp(previousReactionPose.Height, pose.Height, blend);
             reactionPose.Stretch = Mathf.Lerp(previousReactionPose.Stretch, pose.Stretch, blend);
             reactionPose.Roll = Mathf.Lerp(previousReactionPose.Roll, pose.Roll, blend);
+            reactionPose.Pitch = Mathf.Lerp(previousReactionPose.Pitch, pose.Pitch, blend);
+            reactionPose.Yaw = Mathf.Lerp(previousReactionPose.Yaw, pose.Yaw, blend);
+        }
+
+        private ReactionPose CarePose(float t)
+        {
+            var pose = new ReactionPose();
+            float envelope = Mathf.SmoothStep(0f, 1f, t*7) * Mathf.SmoothStep(0f, 1f, (1-t)*7);
+            switch (reaction)
+            {
+                case Reaction.Eating:
+                    float bite = .5f - .5f*Mathf.Cos(t*10*Mathf.PI);
+                    pose.Pitch = -(12f + 17f*bite)*envelope;
+                    pose.Stretch = -(.12f + .09f*bite)*envelope;
+                    break;
+                case Reaction.Playing:
+                    float hop = Mathf.Abs(Mathf.Sin(t*3*Mathf.PI));
+                    pose.Height = .39f * hop;
+                    pose.Roll = Mathf.Sin(t*6*Mathf.PI) * 17f;
+                    pose.Yaw = Mathf.Sin(t*4*Mathf.PI) * 42f;
+                    pose.Stretch = (.14f*hop-.06f)*envelope;
+                    break;
+                case Reaction.Sleeping:
+                    pose.Stretch = (-.36f + .025f*Mathf.Sin(t*6*Mathf.PI))*envelope;
+                    pose.Pitch = -9f*envelope;
+                    pose.Roll = 17f*envelope;
+                    break;
+                case Reaction.Nuzzle:
+                    pose.Stretch = -.11f*envelope;
+                    pose.Roll = (9f + 9f*Mathf.Sin(t*3*Mathf.PI))*envelope;
+                    pose.Pitch = 8f*envelope;
+                    break;
+                case Reaction.Listening:
+                    pose.Roll = -12f*envelope;
+                    pose.Pitch = (4f + 5f*Mathf.Sin(t*4*Mathf.PI))*envelope;
+                    break;
+            }
+            return pose;
         }
 
         private ReactionPose HappyPose(float t)

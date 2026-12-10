@@ -44,6 +44,7 @@
     "feed":     {"xp": 10,  "cooldown_min": 60,   "daily_limit": null, "satiety": 30},
     "snack":    {"xp": 5,   "cooldown_min": null, "daily_limit": 3,    "intimacy": 15, "rare_xp_bonus": 15},
     "play":     {"xp": 10,  "cooldown_min": 60,   "daily_limit": null, "intimacy": 20, "satiety_cost": 10},
+    "pet":      {"xp": 0,   "cooldown_min": 5,    "daily_limit": null, "intimacy": 2},
     "sleep":    {"xp": 0,   "cooldown_min": null, "daily_limit": 1,    "buff_next_day_pct": 20},
     "train":    {"xp": 40,  "cooldown_min": null, "daily_limit": 3,    "satiety_cost": 20, "stat_gain": 1},
     "walk":     {"xp": 0, "cooldown_min": null, "daily_limit": null, "capacity": 5, "recharge_seconds": 300, "encounter_chance": 0.2, "xp_chance": 0.3, "xp_rewards": [10, 20, 30]},
