@@ -1,0 +1,16 @@
+/Library/
+/Temp/
+/Logs/
+/UserSettings/
+/obj/
+/Builds/
+/Artifacts/
+/MemoryCaptures/
+.vs/
+*.csproj
+*.sln
+/Assets/StreamingAssets/BuddyService.exe
+/Assets/StreamingAssets/BuddyService.exe.meta
+/Assets/StreamingAssets/BuddyService/
+/Assets/StreamingAssets/BuddyRuntime/
+/Assets/StreamingAssets/BuddyRuntime.meta

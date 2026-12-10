@@ -1,0 +1,162 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace NoteBuddy.UnityGame
+{
+    // Authored coordinates are (+X right, +Z toward viewer) in both zones.
+    internal sealed class HideoutPaths
+    {
+        internal static readonly HideoutPaths Yard = new HideoutPaths(true);
+        internal static readonly HideoutPaths Room = new HideoutPaths(false);
+        private const float Grid = .24f;
+        private readonly Vector4 limits;
+        private readonly Vector4[] blocks;
+        private readonly bool outside;
+        public readonly Vector2 Door;
+        public readonly Vector2 Spawn;
+        private static readonly Vector2Int[] Directions = {
+            new Vector2Int(1,0), new Vector2Int(0,1), new Vector2Int(-1,0), new Vector2Int(0,-1),
+            new Vector2Int(1,1), new Vector2Int(-1,1), new Vector2Int(-1,-1), new Vector2Int(1,-1)
+        };
+        // Source bank profiles. The bridge is cut out during segment clipping.
+        private static readonly Vector3[] Banks = {
+            new Vector3(-5,4.46f,6.05f), new Vector3(-3.6f,4.25f,5.85f),
+            new Vector3(-2,3.9f,5.6f), new Vector3(-.6f,3.47f,5.12f),
+            new Vector3(1.1f,3.48f,5.05f), new Vector3(2.1f,3.68f,5.31f),
+            new Vector3(3.4f,4.05f,5.82f), new Vector3(5,4.15f,6f)
+        };
+
+        private HideoutPaths(bool yard)
+        {
+            outside = yard;
+            if (yard)
+            {
+                limits = new Vector4(-7.05f,7.05f,-4.4f,4.55f);
+                Door = new Vector2(-2.53f,1.06f);
+                Spawn = new Vector2(-.88f,2.46f);
+                blocks = new[] {
+                    new Vector4(-4.96f,.97f,-3.65f,.74f), new Vector4(-6.51f,-5.65f,-3.45f,-2.25f),
+                    new Vector4(-5.26f,-4.35f,-4.4f,-3.47f), new Vector4(1.47f,2.2f,-4.15f,-3.12f),
+                    new Vector4(5.60f,6.38f,-2.13f,-1.22f), new Vector4(6.01f,6.73f,-3.85f,-3.07f),
+                    new Vector4(-.93f,-.29f,.99f,1.65f), new Vector4(-5.05f,-4.28f,.80f,1.46f),
+                    new Vector4(-4.29f,-3.58f,.40f,1.09f), new Vector4(-5.40f,-3.02f,2.04f,3.47f)
+                };
+            }
+            else
+            {
+                limits = new Vector4(-4.03f,4.02f,-2.85f,3.02f);
+                Door = new Vector2(-.25f,2.81f);
+                Spawn = new Vector2(-.25f,2.12f);
+                blocks = new[] {
+                    new Vector4(-4.03f,-1.64f,-2.85f,.50f), new Vector4(-1.65f,.30f,-2.85f,-2.13f),
+                    new Vector4(-1.76f,-1.06f,-2.68f,-1.95f), new Vector4(.52f,3.85f,-2.85f,-1.63f),
+                    new Vector4(1.59f,2.76f,-1.95f,-.82f), new Vector4(2.45f,4.02f,.05f,1.45f),
+                    new Vector4(3.11f,4.02f,-1.07f,-.1f)
+                };
+            }
+        }
+
+        public float Height(Vector2 at)
+        {
+            if (!outside || at.y < .69f || at.y > 1.85f) return 0;
+            if (at.x >= 2.88f && at.x < 3.24f) return .17f * (at.x - 2.88f) / .36f;
+            if (at.x >= 3.24f && at.x <= 5.49f) return .17f + .13f * Mathf.Sin(Mathf.PI * (at.x-3.24f) / 2.25f);
+            if (at.x > 5.49f && at.x <= 5.87f) return .17f * (5.87f-at.x) / .38f;
+            return 0;
+        }
+
+        // Clip a segment to a convex obstacle, one inward-facing plane at a
+        // time. The test covers thin corners and river bends between grid cells.
+        private static bool Clip(float start, float delta, ref float begin, ref float end)
+        {
+            if (Mathf.Abs(delta) < .000001f) return start >= 0;
+            float t = -start / delta;
+            if (delta > 0) begin = Mathf.Max(begin,t);
+            else end = Mathf.Min(end,t);
+            return begin <= end;
+        }
+
+        private static bool HitsRiver(Vector2 p, Vector2 d, Vector3 a, Vector3 b, float low, float high)
+        {
+            if (high < low) return false;
+            float leftSlope = (b.y - a.y) / (b.x - a.x), rightSlope = (b.z - a.z) / (b.x - a.x);
+            float left = a.y + leftSlope * (p.y - a.x) - .17f, right = a.z + rightSlope * (p.y - a.x) + .17f;
+            float begin = 0, end = 1;
+            return Clip(p.y-low,d.y,ref begin,ref end) && Clip(high-p.y,-d.y,ref begin,ref end) &&
+                   Clip(p.x-left,d.x-leftSlope*d.y,ref begin,ref end) &&
+                   Clip(right-p.x,rightSlope*d.y-d.x,ref begin,ref end);
+        }
+
+        private bool Visible(Vector2 a, Vector2 b)
+        {
+            if (!(b.x >= limits.x && b.x <= limits.y && b.y >= limits.z && b.y <= limits.w)) return false;
+            Vector2 d = b - a;
+            foreach (var box in blocks)
+            {
+                float begin = 0, end = 1;
+                if (Clip(a.x-box.x,d.x,ref begin,ref end) && Clip(box.y-a.x,-d.x,ref begin,ref end) &&
+                    Clip(a.y-box.z,d.y,ref begin,ref end) && Clip(box.w-a.y,-d.y,ref begin,ref end)) return false;
+            }
+            if (outside)
+                for (int i = 1; i < Banks.Length; i++)
+                {
+                    var from = Banks[i-1]; var to = Banks[i];
+                    if (HitsRiver(a,d,from,to,from.x,Mathf.Min(to.x,.96999f)) ||
+                        HitsRiver(a,d,from,to,Mathf.Max(from.x,1.57001f),to.x)) return false;
+                }
+            return true;
+        }
+
+        public bool Walkable(Vector2 point) => Visible(point, point);
+        private static Vector2 Point(Vector2Int cell) => new Vector2(cell.x * Grid, cell.y * Grid);
+
+        public List<Vector2> Route(Vector2 start, Vector2 end)
+        {
+            if (!Walkable(end)) return null;
+            if (Visible(start,end)) return new List<Vector2> { end };
+            var origin = Vector2Int.RoundToInt(start / Grid);
+            var seed = origin;
+            if (!Visible(start,Point(seed)))
+            {
+                bool found = false;
+                foreach (var direction in Directions)
+                {
+                    seed = origin + direction;
+                    if (Visible(start,Point(seed))) { found = true; break; }
+                }
+                if (!found) return null;
+            }
+            var parents = new Dictionary<Vector2Int,Vector2Int> { [seed] = seed };
+            var queue = new Queue<Vector2Int>();
+            queue.Enqueue(seed);
+            while (queue.Count > 0)
+            {
+                var current = queue.Dequeue();
+                var here = Point(current);
+                if ((here-end).sqrMagnitude < Grid*Grid*2.75f && Visible(here,end))
+                {
+                    var nodes = new List<Vector2> { end };
+                    while (current != seed) { nodes.Add(Point(current)); current = parents[current]; }
+                    nodes.Add(Point(seed));
+                    nodes.Reverse();
+                    var path = new List<Vector2>();
+                    for (int i = 0; i < nodes.Count; i++)
+                    {
+                        while (i+1 < nodes.Count && Visible(start,nodes[i+1])) i++;
+                        start = nodes[i];
+                        path.Add(start);
+                    }
+                    return path;
+                }
+                foreach (var direction in Directions)
+                {
+                    var next = current + direction;
+                    if (parents.ContainsKey(next) || !Visible(here,Point(next))) continue;
+                    parents.Add(next,current);
+                    queue.Enqueue(next);
+                }
+            }
+            return null;
+        }
+    }
+}

@@ -1,0 +1,34 @@
+# Unity 버디 로컬 서비스
+
+Windows 플레이어는 `BuddyService.exe --store "<개인 저장 폴더>"`를 실행합니다. 한 프로세스가 표준 입력에서 UTF-8 JSON 하나를 EOF까지 읽고 표준 출력에 JSON 한 줄을 반환합니다. 저장 폴더를 지정해야 하며, 저장 파일명은 `buddy-unity-v1.sqlite3`입니다.
+
+| op | 요청 필드 | 동작 |
+| --- | --- | --- |
+| `load` | 없음 | 저장된 그림, 버디, 좌표를 읽습니다. 중단된 분석 저장도 로컬에서 복구합니다. |
+| `analyze` | `provider`, `image` | 처음 보는 그림은 선택한 Claude Code 또는 Codex CLI로 한 번 분석합니다. 이전에 분석한 원본 PNG는 저장한 결과를 엽니다. |
+| `birth` | `draftId`, `name`, `species`, `element` | 플레이어가 확인한 속성으로 공용 게임 엔진의 탄생 전이를 적용합니다. 응답이 유실되면 같은 요청을 다시 보낼 수 있습니다. |
+| `position` | `draftId`, `zone`, `x`, `z` | 현재 버디의 마당(`yard`) 또는 실내(`room`) 좌표를 저장합니다. |
+
+`image`는 PNG 원본의 base64 문자열이며 최대 4 MiB, 한 변 최대 2048픽셀입니다. `provider`는 `claude` 또는 `codex`입니다. 종족과 속성 키는 저장소의 `data/game_data.json`을 사용합니다. 실제 분석에는 선택한 공식 CLI 설치와 사용자 계정 로그인이 필요합니다.
+
+응답 필드는 `ok`, `error`, `phase`, `draftId`, `name`, `species`, `element`, `recipeJson`, `image`, `zone`, `x`, `z`입니다. `phase`는 `empty`, `draft`, `born` 중 하나입니다. `recipeJson`은 3D 부품 배열과 관절을 담은 JSON 문자열입니다. 오류 응답에서는 `error`를 표시하고 현재 화면의 그림을 유지합니다. `load`를 보내면 실제 저장 상태를 확인할 수 있습니다.
+
+좌표 저장 응답은 `image`와 `recipeJson`에 빈 문자열을 반환합니다. 전체 그림과 도안은 `load`로 읽을 수 있습니다. 이동 중에는 저장소에서 그림과 도안을 읽거나 검사할 필요가 없습니다.
+
+유효한 분석 결과와 원본 이미지를 로컬 저널에 기록한 뒤 SQLite 트랜잭션을 커밋합니다. 저장 중 프로세스가 종료되면 다음 공책 열기나 탄생 요청이 저널에서 이어서 처리합니다. 확정된 탄생 기록에는 원본 그림 ID와 공용 엔진의 처리 영수증이 함께 남습니다.
+
+## Windows 빌드와 오프라인 검증
+
+저장소 루트에서 Python 3.11 이상으로 실행합니다.
+
+```powershell
+python -m venv .local/buddy-service-venv
+$py = '.local/buddy-service-venv/Scripts/python.exe'
+& $py -m pip install -r unity/service/requirements-build.txt
+& $py -m unittest discover -v -s unity/service/tests
+& $py unity/service/build.py --output .local/buddy-service
+$env:BUDDY_SERVICE_TEST_EXE = (Resolve-Path .local/buddy-service/BuddyService.exe).Path
+& $py -m unittest discover -v -s unity/service/tests
+```
+
+테스트는 임시 저장소와 합성 모델 응답을 사용합니다. 빌드 출력의 `BuddyService.exe`와 `BuddyRuntime/`을 함께 `StreamingAssets/`로 복사합니다. 런타임 폴더에는 공용 Python 게임 엔진, 탄생 어댑터, 종족·속성 데이터 및 이미지 템플릿이 들어 있습니다. 플레이어의 설치 파일에는 별도 Python 환경이 필요하지 않습니다.

@@ -1,0 +1,105 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace NoteBuddy.UnityGame
+{
+    // Paper, type and the small stationery symbols shared by the studio and the in-world overlay.
+    internal sealed class BookInk : IDisposable
+    {
+        public static readonly Color Forest = Hex("233E37"), Ink = Hex("263D35"), Dim = Hex("546B5C");
+        public static readonly Color Sage = Hex("E0E7D9"), Paper = Hex("FCFAF1"), Line = Hex("C6D0BE");
+        public static readonly Color DarkLine = Hex("92A58E"), Amber = Hex("EABF76"), Green = Hex("35644C");
+        public static readonly Color Mint = Hex("E5EEDF"), Snow = Color.white;
+        private readonly Font sans = Font.CreateDynamicFontFromOSFont(new[] {
+            "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", "UnDotum", "Arial Unicode MS", "Arial"
+        }, 24);
+        private readonly Font serif = Font.CreateDynamicFontFromOSFont(new[] {
+            "Batang", "바탕", "Noto Serif CJK KR", "AppleMyungjo", "Malgun Gothic", "Noto Sans CJK KR", "Georgia"
+        }, 36);
+        private readonly Dictionary<(int, bool, bool, TextAnchor, bool), GUIStyle> styles =
+            new Dictionary<(int, bool, bool, TextAnchor, bool), GUIStyle>();
+
+        public static Color Hex(string rgb)
+        {
+            ColorUtility.TryParseHtmlString("#" + rgb, out Color value);
+            return value;
+        }
+
+        public GUIStyle Style(int size, bool bold = false, bool display = false,
+            TextAnchor anchor = TextAnchor.MiddleLeft, bool wrap = false)
+        {
+            var key = (size, bold, display, anchor, wrap);
+            if (styles.TryGetValue(key, out GUIStyle result)) return result;
+            result = new GUIStyle {
+                font = display && serif != null ? serif : sans, fontSize = size,
+                fontStyle = bold ? FontStyle.Bold : FontStyle.Normal, alignment = anchor,
+                wordWrap = wrap, clipping = TextClipping.Clip, richText = false
+            };
+            styles.Add(key, result);
+            return result;
+        }
+
+        public void Text(Rect area, string text, int size, Color color, bool bold = false, bool display = false,
+            TextAnchor anchor = TextAnchor.MiddleLeft, bool wrap = false)
+        {
+            GUIStyle style = Style(size, bold, display, anchor, wrap);
+            style.normal.textColor = color;
+            GUI.Label(area, text, style);
+        }
+
+        public static Rect Inset(Rect r, float n) => new Rect(r.x + n, r.y + n, r.width - n * 2, r.height - n * 2);
+
+        public static void Fill(Rect r, Color c, float radius = 0f)
+        {
+            if (Event.current.type != EventType.Repaint || r.width <= 0 || r.height <= 0) return;
+            GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, c, 0f, radius);
+        }
+
+        public static void Frame(Rect r, Color edge, Color paper, float radius = 7f, float thickness = 1f)
+        {
+            Fill(r, edge, radius);
+            Fill(Inset(r, thickness), paper, Mathf.Max(0f, radius - thickness));
+        }
+
+        public static void Dot(float x, float y, float rad, Color c)
+            => Fill(new Rect(x - rad, y - rad, rad * 2, rad * 2), c, rad);
+
+        public static void Stroke(float x, float y, float endX, float endY, Color color, float thickness = 1.5f)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var dist = new Vector2(endX - x, endY - y);
+            Matrix4x4 original = GUI.matrix;
+            GUI.matrix = original * Matrix4x4.TRS(new Vector3(x, y, 0),
+                Quaternion.Euler(0, 0, Mathf.Atan2(dist.y, dist.x) * Mathf.Rad2Deg), Vector3.one);
+            Fill(new Rect(0, -thickness * 0.5f, dist.magnitude, thickness), color, thickness * 0.5f);
+            GUI.matrix = original;
+        }
+
+        public static void Mark(float x, float y, float s, Color c)
+        {
+            // Open book. The inside rules follow the fold.
+            Stroke(x, y + 2*s, x + 7*s, y + 4*s, c, 1.6f*s);
+            Stroke(x + 7*s, y + 4*s, x + 14*s, y + 2*s, c, 1.6f*s);
+            Stroke(x, y + 2*s, x, y + 12*s, c, 1.6f*s);
+            Stroke(x + 14*s, y + 2*s, x + 14*s, y + 12*s, c, 1.6f*s);
+            Stroke(x, y + 12*s, x + 7*s, y + 14*s, c, 1.6f*s);
+            Stroke(x + 7*s, y + 14*s, x + 14*s, y + 12*s, c, 1.6f*s);
+            Stroke(x + 7*s, y + 4*s, x + 7*s, y + 14*s, c, 1.4f*s);
+            Stroke(x + 2*s, y + 5.5f*s, x + 5*s, y + 6.3f*s, c, s);
+            Stroke(x + 9*s, y + 6.3f*s, x + 12*s, y + 5.5f*s, c, s);
+        }
+
+        public static void Arrow(float x, float y, int direction, Color c)
+        {
+            Stroke(x - 2.5f*direction, y - 4, x + 2*direction, y, c, 1.8f);
+            Stroke(x + 2*direction, y, x - 2.5f*direction, y + 4, c, 1.8f);
+        }
+
+        public void Dispose()
+        {
+            if (sans != null) UnityEngine.Object.Destroy(sans);
+            if (serif != null && serif != sans) UnityEngine.Object.Destroy(serif);
+        }
+    }
+}

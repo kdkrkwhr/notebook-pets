@@ -1,0 +1,30 @@
+name: Unity companion service
+on:
+  pull_request:
+    branches: [release-unity]
+  push:
+    branches: [release-unity]
+permissions:
+  contents: read
+jobs:
+  service:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r unity/service/requirements-build.txt
+      - run: python unity/service/build.py --output "$env:RUNNER_TEMP/BuddyService"
+      - name: Check packaged service and local saves
+        shell: pwsh
+        run: |
+          $env:BUDDY_SERVICE_TEST_EXE = "$env:RUNNER_TEMP/BuddyService/BuddyService.exe"
+          python -m unittest discover -s unity/service/tests -v
+      - name: Check player smoke-test recovery
+        run: python -m unittest discover -s unity/Tools/tests -v

@@ -1,0 +1,113 @@
+#if UNITY_STANDALONE_WIN
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using UnityEngine;
+
+namespace NoteBuddy.UnityGame
+{
+    // Read-only instrumentation for the isolated Windows player smoke test.
+    public sealed partial class BirthScreen
+    {
+        [Serializable] private sealed class HitArea
+        {
+            public string id;
+            public float x, y, w, h;
+        }
+
+        [Serializable] private sealed class StudioState
+        {
+            public string phase, working, error, provider, name, species, element, draftId, zone;
+            public bool hasInk, canUndo, erasing, preview, walkTarget;
+            public int width, height, color, size;
+            public float x, z, walkX, walkY;
+            public HitArea[] controls;
+        }
+
+        private void StartSmokeProbe()
+        {
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-notebuddy-smoke") < 0) return;
+            string dir = Environment.GetEnvironmentVariable("NOTEBUDDY_UNITY_QA");
+            string store = Environment.GetEnvironmentVariable("NOTEBUDDY_UNITY_STORE");
+            if (string.IsNullOrWhiteSpace(dir) || string.IsNullOrWhiteSpace(store)) return;
+            try { StartCoroutine(Observe(Directory.CreateDirectory(Path.GetFullPath(dir)).FullName)); }
+            catch (Exception ex) { Debug.LogWarning("플레이어 검증을 시작하지 못했습니다. " + ex.Message); }
+        }
+
+        private IEnumerator Observe(string directory)
+        {
+            string lastState = null, statePath = Path.Combine(directory, "ui.json");
+            string captureRequest = Path.Combine(directory, "capture.request");
+            var interval = new WaitForSecondsRealtime(0.15f);
+            var endOfFrame = new WaitForEndOfFrame();
+            while (true)
+            {
+                yield return interval;
+                string capture = null;
+                try
+                {
+                    var hits = new List<HitArea>(controls.Count);
+                    foreach (var pair in controls)
+                    {
+                        Rect a = pair.Value;
+                        hits.Add(new HitArea { id = pair.Key, x = a.x, y = a.y, w = a.width, h = a.height });
+                    }
+                    var snapshot = new StudioState {
+                        phase = phase, working = working ?? "", error = failure ?? "", provider = provider,
+                        name = phase == "born" ? record.name : chosenName, species = phase == "born" ? record.species : Species[speciesIndex],
+                        element = phase == "born" ? record.element : Elements[elementIndex], draftId = record?.draftId ?? "",
+                        preview = model != null, hasInk = page.HasInk, canUndo = page.CanUndo,
+                        color = pigment, size = brush, erasing = erasing, zone = world != null ? world.Zone : "",
+                        width = Screen.width, height = Screen.height, controls = hits.ToArray()
+                    };
+                    if (phase == "born" && world != null)
+                    {
+                        Vector2 p = world.CurrentPosition;
+                        snapshot.x = p.x;
+                        snapshot.z = p.y;
+                        if (world.TryGetWalkProbePoint(out Vector2 target))
+                        {
+                            snapshot.walkTarget = true;
+                            snapshot.walkX = target.x;
+                            snapshot.walkY = Screen.height - target.y;
+                        }
+                    }
+                    string json = JsonUtility.ToJson(snapshot);
+                    if (lastState != json)
+                    {
+                        string temp = statePath + ".tmp";
+                        File.WriteAllText(temp, json, new UTF8Encoding(false));
+                        if (File.Exists(statePath)) File.Replace(temp, statePath, null);
+                        else File.Move(temp, statePath);
+                        lastState = json;
+                    }
+                    if (File.Exists(captureRequest))
+                    {
+                        string label = File.ReadAllText(captureRequest).Trim();
+                        if (label.Length > 0 && label.Length <= 48 &&
+                            System.Text.RegularExpressions.Regex.IsMatch(label, "^[a-zA-Z0-9_-]+$"))
+                            capture = Path.Combine(directory, label + ".png");
+                        File.Delete(captureRequest);
+                    }
+                }
+                catch (IOException) { /* The inspector may briefly be reading a replaced file. */ }
+                if (capture == null) continue;
+                yield return endOfFrame;
+                Texture2D frame = null;
+                try
+                {
+                    frame = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+                    frame.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0, false);
+                    frame.Apply(false, false);
+                    File.WriteAllBytes(capture + ".tmp", ImageConversion.EncodeToPNG(frame));
+                    File.Move(capture + ".tmp", capture);
+                }
+                catch (Exception ex) { Debug.LogWarning("플레이어 화면 캡처 실패: " + ex.Message); }
+                finally { if (frame != null) Destroy(frame); }
+            }
+        }
+    }
+}
+#endif

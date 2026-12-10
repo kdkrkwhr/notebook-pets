@@ -1,0 +1,331 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using UnityEngine;
+using static NoteBuddy.UnityGame.BookInk;
+
+namespace NoteBuddy.UnityGame
+{
+    public sealed partial class BirthScreen : MonoBehaviour
+    {
+        private static BirthScreen current;
+        private readonly Dictionary<string, Rect> controls = new Dictionary<string, Rect>();
+        private BookInk ink;
+        private SketchPage page;
+        private GameReply record;
+        private HideoutWorld world;
+        private Texture2D original, model;
+        private string previewError, failure, lastOp, working, chosenName = "", phase = "loading";
+        private int speciesIndex, elementIndex, pigment, brush = 1;
+        private bool erasing;
+        private string provider = "claude";
+        private float scale, vw, vh;
+        private Vector2 registrationOffset, scroll, errorScroll;
+        private Rect homeInfo, homeDoor, homeHint, homeSaveError;
+        private bool narrow;
+
+        public string CurrentPhase => phase;
+        public bool IsBusy => working != null;
+        public bool TryGetControlRect(string id, out Rect screenRect) => controls.TryGetValue(id, out screenRect);
+
+        // Rects and the automation API use client pixels with origin at top left.
+        public static bool PointerOverUi
+        {
+            get {
+                if (current == null) return false;
+                if (current.phase != "born" || current.failure != null) return true;
+                Vector3 mouse = Input.mousePosition;
+                Vector2 p = new Vector2(mouse.x, Screen.height - mouse.y) / Mathf.Max(current.scale, 0.01f);
+                return current.homeInfo.Contains(p) || current.homeDoor.Contains(p) || current.homeHint.Contains(p) ||
+                    current.homeSaveError.Contains(p);
+            }
+        }
+
+        private static readonly string[] Species = { "mammal", "bird", "reptile", "machine", "fairy", "monster", "dragon", "plant", "ghost" };
+        private static readonly string[] SpeciesKr = { "포유류족", "조류족", "파충류족", "기계족", "요정족", "괴수족", "용족", "식물족", "유령족" };
+        private static readonly string[] Elements = { "fire", "water", "thunder", "nature", "wind", "earth", "light", "dark" };
+        private static readonly string[] ElementsKr = { "불", "물", "번개", "자연", "바람", "땅", "빛", "어둠" };
+        private static readonly Color[] ElementColors = { Hex("D26E4D"), Hex("5784A6"), Hex("D9AE3B"), Hex("67935F"), Hex("79A59C"), Hex("94714F"), Hex("CFAB65"), Hex("786683") };
+        private static readonly Color[] Pigments = {
+            Hex("333B36"), Hex("8B6250"), Hex("CE6B58"), Hex("E49A50"), Hex("EFCA66"),
+            Hex("729354"), Hex("64A39A"), Hex("648DB7"), Hex("9180B5"), Hex("D78DA3")
+        };
+        private static readonly int[] Diameters = { 5, 12, 25 };
+
+        private void Start()
+        {
+            current = this;
+            ink = new BookInk();
+            page = new SketchPage();
+            Input.imeCompositionMode = IMECompositionMode.On;
+#if UNITY_STANDALONE_WIN
+            StartSmokeProbe();
+#endif
+            _ = Request(new GameRequest { op = "load" });
+        }
+
+        private void OnDestroy()
+        {
+            if (current == this) current = null;
+            ink?.Dispose();
+            page?.Dispose();
+            if (model != null) Destroy(model);
+            if (original != null) Destroy(original);
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused && page != null) page.End();
+        }
+
+        private async Task Request(GameRequest request)
+        {
+            if (IsBusy) return;
+            working = lastOp = request.op;
+            failure = null;
+            try
+            {
+                // Keep Unity object creation and camera rendering out of an IMGUI event.
+                await Task.Yield();
+                if (this == null) return;
+                GameReply reply = await GameBridge.CallAsync(request);
+                if (this == null) return;
+                if (reply == null || !reply.ok)
+                    throw new InvalidOperationException(string.IsNullOrWhiteSpace(reply?.error) ? "저장소에서 응답을 받지 못했어요." : reply.error);
+                if (reply.phase == "empty")
+                {
+                    if (request.op != "load") throw new InvalidOperationException("저장된 탄생 기록을 확인할 수 없어요.");
+                    phase = "empty";
+                    return;
+                }
+                if (reply.phase != "draft" && reply.phase != "born")
+                    throw new InvalidOperationException("이 버전에서 읽을 수 없는 탄생 기록이에요.");
+                bool sameDraft = record != null && record.draftId == reply.draftId;
+                if (!sameDraft || original == null)
+                {
+                    Texture2D decoded = DecodeImage(reply.image);
+                    if (original != null) Destroy(original);
+                    original = decoded;
+                    if (model != null) Destroy(model);
+                    model = null;
+                }
+                record = reply;
+                if (reply.phase == "born")
+                {
+                    lastOp = "load";
+                    if (world == null) world = gameObject.AddComponent<HideoutWorld>();
+                    world.Open(reply.recipeJson, original, reply.zone, reply.x, reply.z, GameBridge.QueuePosition);
+                    phase = "born";
+                }
+                else
+                {
+                    if (!sameDraft || phase != "draft")
+                    {
+                        chosenName = reply.name ?? "";
+                        speciesIndex = Mathf.Max(0, Array.IndexOf(Species, reply.species));
+                        elementIndex = Mathf.Max(0, Array.IndexOf(Elements, reply.element));
+                    }
+                    phase = "draft";
+                    if (model == null) RefreshPreview();
+                }
+                scroll = Vector2.zero;
+            }
+            catch (Exception ex)
+            {
+                if (this != null) { failure = ex.Message; errorScroll = Vector2.zero; }
+            }
+            finally { working = null; }
+        }
+
+        private static Texture2D DecodeImage(string base64)
+        {
+            if (string.IsNullOrWhiteSpace(base64)) throw new FormatException("저장된 원본 그림을 불러올 수 없어요.");
+            if (base64.StartsWith("data:", StringComparison.Ordinal)) base64 = base64.Substring(base64.IndexOf(',') + 1);
+            byte[] data = Convert.FromBase64String(base64);
+            var decoded = new Texture2D(2, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            if (ImageConversion.LoadImage(decoded, data)) return decoded;
+            Destroy(decoded);
+            throw new FormatException("저장된 원본 그림의 형식을 읽을 수 없어요.");
+        }
+
+        private void RefreshPreview()
+        {
+            try
+            {
+                previewError = null;
+                model = HideoutWorld.CreatePreview(record.recipeJson, original);
+                if (model == null) throw new InvalidOperationException("미리보기 이미지를 만들지 못했어요.");
+            }
+            catch (Exception ex) { previewError = ex.Message; }
+        }
+
+        private async Task RetryPreview()
+        {
+            if (IsBusy) return;
+            working = "preview";
+            try
+            {
+                await Task.Yield();
+                if (this != null) RefreshPreview();
+            }
+            finally { working = null; }
+        }
+
+        private void OnGUI()
+        {
+            if (ink == null) return;
+            narrow = Screen.width < Screen.height * 1.1f;
+            scale = narrow ? Mathf.Clamp(Screen.width / 480f, 0.35f, 2.5f) :
+                Mathf.Clamp(Mathf.Min(Screen.width / 1024f, Screen.height / 680f), 0.35f, 3f);
+            vw = Screen.width / scale;
+            vh = Screen.height / scale;
+            Matrix4x4 savedMatrix = GUI.matrix;
+            bool previousEnabled = GUI.enabled;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+            GUI.depth = -20;
+            controls.Clear();
+            registrationOffset = Vector2.zero;
+            GUI.enabled = failure == null && !IsBusy;
+            if (phase == "born") DrawHome();
+            else DrawStudio();
+            GUI.enabled = previousEnabled;
+            if (failure != null) DrawFailure();
+            GUI.matrix = savedMatrix;
+        }
+
+        private void DrawStudio()
+        {
+            Fill(new Rect(0, 0, vw, vh), Sage);
+            DrawHeader();
+            if (phase == "loading")
+            {
+                ink.Text(new Rect(0, vh*0.45f, vw, 50), failure == null ? "스케치북을 펼치는 중…" : "",
+                    24, Forest, display:true, anchor:TextAnchor.MiddleCenter);
+                return;
+            }
+            bool draft = phase == "draft";
+            float width = Mathf.Min(vw - (narrow ? 36 : 72), 1080);
+            float left = (vw - width) * 0.5f;
+            float top = narrow ? 14f : Mathf.Max(12f, (vh - 680) * 0.3f + 14);
+            const float bodyY = 65;
+            float panelY = top + 78;
+            float panelH = narrow ? 398f : Mathf.Min(vh - bodyY - panelY - 26, 580);
+            float toolsH = narrow ? 490f : panelH;
+            float boardWidth = narrow ? width : width * 0.584f;
+            if (narrow)
+            {
+                float contentH = panelY + panelH + 15f + toolsH + 26;
+                scroll = GUI.BeginScrollView(new Rect(0, bodyY, vw, vh - bodyY), scroll,
+                    new Rect(0, 0, vw - 16, contentH), false, true);
+                registrationOffset = new Vector2(-scroll.x, bodyY - scroll.y);
+                width -= 14;
+                boardWidth = width;
+            }
+            else
+            {
+                top += bodyY;
+                panelY += bodyY;
+            }
+            ink.Text(new Rect(left, top, width, 45), draft ? "동료의 탄생 기록" : "동료를 그려요", 33, Forest, true, true);
+            if (!draft && Action("import", new Rect(left + width - 110, top + 4, 110, 35), "그림 열기"))
+            {
+                Texture2D imported = null;
+                try
+                {
+                    imported = ImportDrawing.Pick();
+                    if (imported != null) page.Import(imported);
+                }
+                catch (Exception e) { failure = e.Message; lastOp = "import"; }
+                finally { if (imported != null) Destroy(imported); }
+            }
+            ink.Text(new Rect(left + 1, top + 47, width, 23), draft ? "그림에서 태어난 모습을 살펴보고 이름을 지어 주세요." :
+                "형태와 색을 마음껏 담아 보세요. 이 그림이 동료의 원본이 돼요.", 14, Dim);
+            Rect board = new Rect(left, panelY, boardWidth, panelH);
+            Rect tools = narrow ? new Rect(left, board.yMax + 15, width, toolsH) :
+                new Rect(board.xMax + 20, panelY, width - boardWidth - 20, toolsH);
+            if (draft) { DrawPreview(board); DrawReview(tools); }
+            else { DrawCanvas(board); DrawTools(tools); }
+            if (narrow) GUI.EndScrollView();
+            registrationOffset = Vector2.zero;
+        }
+
+        private void DrawHeader()
+        {
+            Fill(new Rect(0, 0, vw, 64), Forest);
+            Fill(new Rect(0, 64, vw, 2), Amber);
+            float pad = narrow ? 18 : Mathf.Max(36, (vw - 1080) * 0.5f);
+            Frame(new Rect(pad, 13, 38, 38), Amber, Forest, 9f);
+            Mark(pad + 8, 20, 1.55f, Amber);
+            ink.Text(new Rect(pad + 48, 12, 109, 38), "노트버디", 22, Paper, true, true);
+            if (!narrow)
+            {
+                Fill(new Rect(pad + 155, 23, 1, 17), Hex("607264"));
+                ink.Text(new Rect(pad + 172, 17, 100, 30), "그림 공방", 15, Hex("D4DFCE"));
+            }
+            float start = vw - pad - 221;
+            string[] steps = { "그리기", "탄생 기록", "은신처" };
+            int active = phase == "draft" ? 1 : 0;
+            for (int i = 0; i < steps.Length; i++)
+            {
+                float x = start + i * 76;
+                Color c = active == i ? Amber : Hex("B3C5B2");
+                Dot(x + 4, 32, active == i ? 3.5f : 2f, c);
+                ink.Text(new Rect(x + 13, 19, 64, 26), steps[i], 13, c, active == i);
+            }
+        }
+
+        private void Register(string id, Rect r)
+        {
+            if (failure != null && !id.StartsWith("error.", StringComparison.Ordinal)) return;
+            controls[id] = new Rect((r.x + registrationOffset.x) * scale, (r.y + registrationOffset.y) * scale,
+                r.width * scale, r.height * scale);
+        }
+
+        private bool Action(string id, Rect r, string label, bool available = true, bool selected = false, bool primary = false)
+        {
+            Register(id, r);
+            bool enabled = GUI.enabled && available;
+            bool hover = enabled && r.Contains(Event.current.mousePosition);
+            Color background = primary ? (enabled ? (hover ? Forest : Green) : Hex("D3DBCE")) :
+                (selected ? Mint : (hover ? Hex("F2F4E8") : Paper));
+            Color edge = primary ? background : (selected ? Green : Line);
+            Frame(r, edge, background, primary ? 8 : 6, selected ? 1.5f : 1);
+            Color foreground = primary && enabled ? Paper : (enabled ? Ink : Hex("738170"));
+            ink.Text(r, label, primary ? 16 : 14, foreground, selected || primary, anchor:TextAnchor.MiddleCenter);
+            bool before = GUI.enabled;
+            GUI.enabled = enabled;
+            GUI.SetNextControlName(id);
+            bool pressed = GUI.Button(r, GUIContent.none, GUIStyle.none);
+            GUI.enabled = before;
+            return pressed;
+        }
+
+        private void DrawFailure()
+        {
+            Fill(new Rect(0, 0, vw, vh), new Color(0.08f, 0.15f, 0.12f, 0.60f));
+            float width = Mathf.Min(vw - 40, 526);
+            Rect dialog = new Rect((vw - width)/2, (vh - 275)/2, width, 275);
+            Frame(dialog, DarkLine, Paper, 12);
+            float x = dialog.x + 24, w = dialog.width - 48;
+            ink.Text(new Rect(x, dialog.y + 15, w, 42), lastOp == "birth" ? "탄생 기록을 저장하지 못했어요" :
+                lastOp == "analyze" ? "그림 분석을 마치지 못했어요" : "스케치북을 열지 못했어요", 22, Ink, true);
+            Rect viewport = new Rect(x, dialog.y + 69, w, 116);
+            GUIStyle textStyle = ink.Style(14, anchor:TextAnchor.UpperLeft, wrap:true);
+            float contentH = Mathf.Max(viewport.height, textStyle.CalcHeight(new GUIContent(failure), w - 20) + 5);
+            errorScroll = GUI.BeginScrollView(viewport, errorScroll, new Rect(0, 0, w - 18, contentH));
+            ink.Text(new Rect(0, 0, w - 20, contentH), failure, 14, Dim, anchor:TextAnchor.UpperLeft, wrap:true);
+            GUI.EndScrollView();
+            bool reload = lastOp == "load";
+            float leftWidth = reload ? w : (w - 8) * 0.57f;
+            if (Action("error.dismiss", new Rect(x, dialog.yMax - 66, leftWidth, 45), reload ? "다시 불러오기" :
+                lastOp == "birth" ? "탄생 기록으로 돌아가기" : "그림으로 돌아가기", primary:true))
+            {
+                failure = null;
+                if (reload) _ = Request(new GameRequest { op = "load" });
+            }
+            if (!reload && Action("error.reload", new Rect(x + leftWidth + 8, dialog.yMax - 66, w - leftWidth - 8, 45),
+                    "저장 상태 확인"))
+                _ = Request(new GameRequest { op = "load" });
+        }
+    }
+}

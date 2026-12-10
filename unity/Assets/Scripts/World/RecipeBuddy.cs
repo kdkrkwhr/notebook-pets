@@ -1,0 +1,189 @@
+using System;
+using System.Collections.Generic;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace NoteBuddy.UnityGame
+{
+    internal sealed class RecipeBuddy : MonoBehaviour
+    {
+        private sealed class Joint
+        {
+            public Transform Bone;
+            public Vector3 Pivot, Foot;
+            public bool Leg, Arm, Crest, Tail, Body;
+            public int Side, Diagonal;
+        }
+
+        private readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
+        private readonly Dictionary<string,Joint> joints = new Dictionary<string,Joint>();
+        private readonly Dictionary<string,Mesh> solids = new Dictionary<string,Mesh>();
+        private readonly Dictionary<string,Material> paints = new Dictionary<string,Material>();
+        private Transform motion;
+        private bool hover;
+        private float stride, scale, restHeight, phase, effort;
+        public float Speed { get; private set; }
+        private static readonly HashSet<string> ValidJoints = new HashSet<string> {
+            "body", "crest", "tail", "armL", "armR", "legFL", "legFR", "legBL", "legBR"
+        };
+        private static readonly HashSet<string> ValidShapes = new HashSet<string> {
+            "oval", "box", "cone", "leaf", "drop", "stroke"
+        };
+
+        private static FormatException Invalid() => new FormatException("버디의 3D 도안을 읽을 수 없습니다.");
+
+        private static Vector3 ReadVector(JToken value, float limit, bool positive = false)
+        {
+            if (!(value is JArray array) || array.Count != 3) throw Invalid();
+            var result = new Vector3();
+            for (int i = 0; i < 3; i++)
+            {
+                if (array[i].Type != JTokenType.Float && array[i].Type != JTokenType.Integer) throw Invalid();
+                float x = (float)array[i];
+                if (!(Mathf.Abs(x) <= limit) || (positive && x <= 0)) throw Invalid();
+                result[i] = x;
+            }
+            return result;
+        }
+
+        private static Vector3 Mirror(Vector3 xyz) => new Vector3(xyz.x,xyz.y,-xyz.z);
+
+        public void Build(string json, int layer)
+        {
+            JObject document;
+            try { document = JObject.Parse(json ?? ""); }
+            catch (JsonException e) { throw new FormatException("버디의 3D 도안을 읽을 수 없습니다.",e); }
+            var recipe = document["recipe"] ?? document;
+            var parts = recipe["parts"] as JArray;
+            string gait = (string)recipe["gait"];
+            if (parts == null || parts.Count < 1 || parts.Count > 60 ||
+                (gait != "hover" && gait != "biped" && gait != "quadruped")) throw Invalid();
+            hover = gait == "hover";
+            motion = new GameObject("보행").transform;
+            motion.SetParent(transform,false);
+            foreach (JToken part in parts) BuildPart(part,layer);
+
+            var all = new Bounds();
+            bool firstJoint = true;
+            float shortest = 10;
+            foreach (var entry in joints)
+            {
+                var joint = entry.Value;
+                bool firstPoint = true;
+                var bounds = new Bounds();
+                foreach (Transform piece in joint.Bone)
+                {
+                    foreach (var vertex in piece.GetComponent<MeshFilter>().sharedMesh.vertices)
+                    {
+                        Vector3 p = piece.localPosition + piece.localRotation * Vector3.Scale(piece.localScale,vertex);
+                        if (firstPoint) { bounds = new Bounds(p,Vector3.zero); joint.Foot = p; firstPoint = false; }
+                        else bounds.Encapsulate(p);
+                        if (p.y < joint.Foot.y) joint.Foot = p;
+                    }
+                }
+                if (firstJoint) { all = bounds; firstJoint = false; } else all.Encapsulate(bounds);
+                joint.Pivot = bounds.center;
+                if (joint.Leg || joint.Arm) joint.Pivot.y = bounds.max.y;
+                if (joint.Crest) joint.Pivot.y = bounds.min.y;
+                if (joint.Leg) shortest = Mathf.Min(shortest, joint.Pivot.y - joint.Foot.y);
+                joint.Bone.localPosition = joint.Pivot;
+                foreach (Transform piece in joint.Bone) piece.localPosition -= joint.Pivot;
+            }
+            scale = 1.36f / Mathf.Max(.02f,all.size.y);
+            restHeight = -all.min.y + (hover ? .13f/scale : 0);
+            motion.localScale = Vector3.one * scale;
+            stride = Mathf.Clamp(1.5f*shortest,.34f,1);
+            Speed = hover || shortest >= 10 ? 1.6f : stride * scale / .84f * 2.35f;
+            Pose(0,0);
+        }
+
+        private void BuildPart(JToken part, int layer)
+        {
+            if (!(part is JObject)) throw Invalid();
+            string boneName = (string)part["joint"], kind = (string)part["shape"], hex = (string)part["color"];
+            if (!ValidJoints.Contains(boneName) || !ValidShapes.Contains(kind) || hex == null || hex.Length != 7 ||
+                hex[0] != '#' || !ColorUtility.TryParseHtmlString(hex,out var color)) throw Invalid();
+            if (!joints.TryGetValue(boneName,out var joint))
+            {
+                var bone = new GameObject(boneName).transform;
+                bone.SetParent(motion,false);
+                int side = boneName.EndsWith("L",StringComparison.Ordinal) ? -1 : 1;
+                joint = new Joint { Bone = bone, Leg = boneName.StartsWith("leg",StringComparison.Ordinal),
+                    Arm = boneName.StartsWith("arm",StringComparison.Ordinal), Side = side,
+                    Diagonal = boneName.Contains("B") ? -side : side,
+                    Crest = boneName == "crest", Tail = boneName == "tail", Body = boneName == "body" };
+                joints.Add(boneName,joint);
+            }
+            var obj = new GameObject((string)part["name"] ?? kind) { layer = layer };
+            obj.transform.SetParent(joint.Bone,false);
+            if (!paints.TryGetValue(hex,out var paint))
+            {
+                paint = Scenery.Paint();
+                paint.SetColor("_Tint",color);
+                paints.Add(hex,paint); owned.Add(paint);
+            }
+            Mesh mesh;
+            if (kind == "stroke")
+            {
+                if (!(part["points"] is JArray coords) || coords.Count < 2 || coords.Count > 12) throw Invalid();
+                var points = new Vector3[coords.Count];
+                for (int i = 0; i < points.Length; i++) points[i] = Mirror(ReadVector(coords[i],5));
+                float radius = (float?)part["radius"] ?? 0;
+                if (!(radius > 0 && radius <= 1)) throw Invalid();
+                mesh = BuddyGeometry.Stroke(points,radius); owned.Add(mesh);
+            }
+            else
+            {
+                if (!solids.TryGetValue(kind,out mesh))
+                {
+                    mesh = BuddyGeometry.Solid(kind);
+                    solids.Add(kind,mesh); owned.Add(mesh);
+                }
+                obj.transform.localPosition = Mirror(ReadVector(part["p"],5));
+                obj.transform.localScale = ReadVector(part["s"],5,true);
+                Vector3 rot = part["r"] == null ? Vector3.zero : ReadVector(part["r"],360);
+                obj.transform.localRotation = Quaternion.AngleAxis(-rot.x,Vector3.right) *
+                    Quaternion.AngleAxis(-rot.y,Vector3.up) * Quaternion.AngleAxis(rot.z,Vector3.forward);
+            }
+            obj.AddComponent<MeshFilter>().sharedMesh = mesh;
+            obj.AddComponent<MeshRenderer>().sharedMaterial = paint;
+        }
+
+        public void Pose(float dt, float velocity)
+        {
+            bool moving = velocity > .001f;
+            effort = Mathf.MoveTowards(effort,moving ? 1 : 0,dt*7);
+            float cycles = moving ? velocity / Mathf.Max(.05f,stride*scale) : (hover ? .56f : .38f);
+            if (hover && moving) cycles = .9f;
+            phase = Mathf.Repeat(phase + dt*cycles,1);
+            float angle = phase*2*Mathf.PI, wave = Mathf.Sin(angle);
+            float bob = hover ? (1-Mathf.Cos(angle))*.045f : (1-Mathf.Cos(2*angle))*.016f*effort;
+            motion.localPosition = Vector3.up*(restHeight+bob)*scale;
+            foreach (var joint in joints.Values)
+            {
+                float pitch = joint.Leg ? -.42f*joint.Diagonal*wave*effort : 0;
+                if (joint.Arm) pitch = Mathf.Lerp(.035f,.20f,effort)*joint.Side*wave;
+                float roll = 0;
+                if (joint.Crest) roll = Mathf.Lerp(.035f,.085f,effort)*Mathf.Sin(angle-.7f);
+                if (joint.Tail) roll = Mathf.Lerp(.065f,.13f,effort)*Mathf.Sin(angle-.4f);
+                if (hover && joint.Body) roll = .025f*wave;
+                var rotation = Quaternion.AngleAxis(pitch*Mathf.Rad2Deg,Vector3.right) *
+                               Quaternion.AngleAxis(roll*Mathf.Rad2Deg,Vector3.forward);
+                joint.Bone.localRotation = rotation;
+                if (!joint.Leg) continue;
+                float u = Mathf.Repeat(phase + (joint.Diagonal < 0 ? .5f : 0),1);
+                float swing = Mathf.Max(0,2*u-1), smooth = swing*swing*(3-2*swing);
+                float travel = stride*(.25f-u+smooth);
+                float lift = Mathf.Min(.13f,stride*.19f)*Mathf.Pow(Mathf.Sin(Mathf.PI*swing),2);
+                Vector3 foot = joint.Foot + new Vector3(0,lift-bob,-travel);
+                joint.Bone.localPosition = Vector3.Lerp(joint.Pivot,foot - rotation*(joint.Foot-joint.Pivot),effort);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var item in owned) if (item) Destroy(item);
+        }
+    }
+}

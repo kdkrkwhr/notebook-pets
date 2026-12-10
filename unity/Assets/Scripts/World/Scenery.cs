@@ -1,0 +1,146 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace NoteBuddy.UnityGame
+{
+    internal sealed class Scenery : MonoBehaviour
+    {
+        private readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
+        private Material portraitPaint;
+        private Transform portraitSurface;
+        public Bounds DoorBounds { get; private set; }
+
+        internal static Material Paint()
+        {
+            return new Material(Resources.Load<Shader>("Hideout/Painted"));
+        }
+
+        internal static void Transparent(Material material)
+        {
+            material.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            material.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+            material.SetInt("_ZWrite", 0);
+            material.renderQueue = (int)RenderQueue.Transparent;
+        }
+
+        public void Load(string zone)
+        {
+            var asset = Resources.Load<TextAsset>("Hideout/" + zone);
+            if (!asset) throw new InvalidDataException("은신처 리소스를 찾을 수 없습니다: " + zone);
+            using (var reader = new BinaryReader(new MemoryStream(asset.bytes, false)))
+            {
+                if (Encoding.ASCII.GetString(reader.ReadBytes(4)) != "NBW1")
+                    throw new InvalidDataException("은신처 메시 형식을 읽을 수 없습니다.");
+                var textures = new Texture2D[reader.ReadInt32()];
+                for (int i = 0; i < textures.Length; i++)
+                {
+                    bool repeat = reader.ReadBoolean();
+                    var texture = new Texture2D(2, 2, TextureFormat.RGBA32, true, false);
+                    owned.Add(texture);
+                    if (!texture.LoadImage(reader.ReadBytes(reader.ReadInt32()), true))
+                        throw new InvalidDataException("은신처의 그림을 읽을 수 없습니다.");
+                    texture.wrapMode = repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+                    texture.filterMode = FilterMode.Trilinear;
+                    texture.anisoLevel = 4;
+                    textures[i] = texture;
+                }
+                var materials = new Material[reader.ReadInt32()];
+                for (int i = 0; i < materials.Length; i++)
+                {
+                    int texture = reader.ReadInt32();
+                    byte alphaMode = reader.ReadByte();
+                    float cutoff = reader.ReadSingle();
+                    var material = Paint();
+                    owned.Add(material);
+                    if (texture >= 0) material.mainTexture = textures[texture];
+                    if (alphaMode == 1)
+                    {
+                        material.SetFloat("_Cutoff", cutoff);
+                        material.renderQueue = (int)RenderQueue.AlphaTest;
+                    }
+                    if (alphaMode == 2) Transparent(material);
+                    materials[i] = material;
+                }
+                int count = reader.ReadInt32();
+                for (int i = 0; i < count; i++)
+                {
+                    string path = Encoding.UTF8.GetString(reader.ReadBytes(reader.ReadInt32()));
+                    var material = materials[reader.ReadInt32()];
+                    bool portrait = reader.ReadBoolean();
+                    int vertices = reader.ReadInt32(), corners = reader.ReadInt32();
+                    var mesh = new Mesh { name = path };
+                    owned.Add(mesh);
+                    mesh.vertices = ReadVectors(reader, vertices);
+                    mesh.normals = ReadVectors(reader, vertices);
+                    var uvs = new Vector2[vertices];
+                    for (int j = 0; j < vertices; j++)
+                    {
+                        float u = reader.ReadSingle(), v = reader.ReadSingle();
+                        // The frame's authored UVs orient a glTF texture. A
+                        // player's PNG comes directly from Unity's drawing page.
+                        uvs[j] = new Vector2(u, portrait ? 1f - v : v);
+                    }
+                    mesh.uv = uvs;
+                    var bytes = reader.ReadBytes(vertices * 4);
+                    var colors = new Color32[vertices];
+                    for (int j = 0; j < vertices; j++)
+                        colors[j] = new Color32(bytes[j*4], bytes[j*4+1], bytes[j*4+2], bytes[j*4+3]);
+                    mesh.colors32 = colors;
+                    var triangles = new int[corners];
+                    for (int j = 0; j < corners; j++) triangles[j] = reader.ReadUInt16();
+                    mesh.triangles = triangles;
+                    var obj = new GameObject(path.Substring(path.LastIndexOf('/') + 1));
+                    obj.transform.SetParent(transform, false);
+                    obj.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    var renderer = obj.AddComponent<MeshRenderer>();
+                    renderer.sharedMaterial = material;
+                    if (material.renderQueue == (int)RenderQueue.Transparent)
+                        renderer.shadowCastingMode = ShadowCastingMode.Off;
+                    if (path.Contains("/현관/") || path.Contains("/현관 매트/"))
+                        DoorBounds = mesh.bounds;
+                    if (portrait)
+                    {
+                        portraitPaint = material;
+                        portraitSurface = obj.transform;
+                        Transparent(portraitPaint);
+                        renderer.shadowCastingMode = ShadowCastingMode.Off;
+                    }
+                    mesh.UploadMeshData(true);
+                }
+            }
+            Resources.UnloadAsset(asset);
+        }
+
+        public void SetPortrait(Texture2D picture)
+        {
+            if (!portraitSurface) return;
+            portraitSurface.gameObject.SetActive(picture != null);
+            if (!picture) return;
+            portraitPaint.mainTexture = picture;
+            // Vertices were baked into world coordinates. Scale the square
+            // around its center, keeping the drawing's original aspect ratio.
+            var center = portraitSurface.GetComponent<MeshFilter>().sharedMesh.bounds.center;
+            float longest = Mathf.Max(picture.width, picture.height);
+            var scale = new Vector3(picture.width / longest, picture.height / longest, 1);
+            portraitSurface.localScale = scale;
+            portraitSurface.localPosition = center - Vector3.Scale(center, scale);
+        }
+
+        private static Vector3[] ReadVectors(BinaryReader reader, int count)
+        {
+            var vectors = new Vector3[count];
+            for (int i = 0; i < count; i++)
+                vectors[i] = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            return vectors;
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var item in owned) if (item) Destroy(item);
+        }
+    }
+}

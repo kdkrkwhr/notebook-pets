@@ -1,0 +1,273 @@
+"""One JSON request on stdin, one UTF-8 JSON reply on stdout. See README.md."""
+import argparse
+import base64
+from contextlib import closing
+from functools import lru_cache
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import sqlite3
+import sys
+import uuid
+
+from appearance import MAX_IMAGE, MAX_REPLY, PROMPT, checked_png, label, number, parse_analysis, recipe_json, traits
+
+
+ROOT = Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'engine'))
+DB_NAME = 'buddy-unity-v1.sqlite3'
+APPLICATION_ID = 0x42554459
+MAX_REQUEST = 4 * ((MAX_IMAGE + 2) // 3) + 8000
+SPAWN = ('yard', -0.88, 2.46)
+BOUNDS = {'yard': (-7.05, 7.05, -4.40, 4.55), 'room': (-4.03, 4.02, -2.85, 3.02)}
+
+
+@lru_cache(maxsize=1)
+def rules():
+    return json.loads((ROOT / 'data/game_data.json').read_text('utf-8'))
+
+
+def empty():
+    return dict(ok=True, error='', phase='empty', draftId='', name='', species='', element='',
+                recipeJson='', image='', zone=SPAWN[0], x=SPAWN[1], z=SPAWN[2])
+
+
+def digest(data):
+    return sha256(data).hexdigest()
+
+
+def initialize(db):
+    application_id = db.execute('PRAGMA application_id').fetchone()[0]
+    if application_id == APPLICATION_ID:
+        if db.execute('PRAGMA user_version').fetchone()[0] != 1:
+            raise ValueError('이 저장 파일은 다른 버전에서 만들어졌습니다.')
+        return
+    # Recheck inside the lock: two first launches can see an empty directory.
+    db.execute('BEGIN IMMEDIATE')
+    if db.execute('PRAGMA application_id').fetchone()[0] == APPLICATION_ID:
+        db.commit()
+        return initialize(db)
+    if application_id or db.execute('SELECT 1 FROM sqlite_master LIMIT 1').fetchone():
+        raise ValueError('다른 형식의 저장 파일입니다. 원본을 유지했습니다.')
+    db.execute('''CREATE TABLE drawings (
+        id TEXT PRIMARY KEY, image_hash TEXT NOT NULL UNIQUE, image BLOB NOT NULL,
+        recipe TEXT NOT NULL, recipe_hash TEXT NOT NULL, species TEXT NOT NULL, element TEXT NOT NULL)''')
+    db.execute('''CREATE TABLE companion (
+        slot INTEGER PRIMARY KEY CHECK(slot = 1), draft_id TEXT REFERENCES drawings(id) NOT NULL,
+        core TEXT, zone TEXT NOT NULL, x REAL NOT NULL, z REAL NOT NULL)''')
+    db.execute(f'PRAGMA application_id={APPLICATION_ID}')
+    db.execute('PRAGMA user_version=1')
+    db.commit()
+
+
+def snapshot(db):
+    row = db.execute('''SELECT drawings.*, c.core, c.zone, c.x, c.z
+        FROM companion c LEFT JOIN drawings ON drawings.id=c.draft_id WHERE c.slot=1''').fetchone()
+    if not row:
+        return empty()
+    if (not row['image'] or digest(row['image']) != row['image_hash']
+            or digest(row['recipe'].encode('utf-8')) != row['recipe_hash']):
+        raise ValueError('저장된 그림 또는 3D 형태의 무결성을 확인할 수 없습니다.')
+    recipe = json.loads(row['recipe'])
+    if recipe_json(recipe) != row['recipe']:
+        raise ValueError('저장된 3D 형태를 읽을 수 없습니다.')
+    traits(row['species'], row['element'], rules())
+    check_position(row['zone'], row['x'], row['z'])
+    result = dict(ok=True, error='', phase='draft', draftId=row['id'], name=recipe['name'],
+                  recipeJson=row['recipe'], image=base64.b64encode(row['image']).decode('ascii'),
+                  species=row['species'], element=row['element'], zone=row['zone'], x=row['x'], z=row['z'])
+    if row['core'] is not None:
+        core = born_core(row['core'], row['id'])
+        traits(core['species'], core['element'], rules())
+        result.update(phase='born', name=core['name'], species=core['species'], element=core['element'])
+    return result
+
+
+def born_core(raw, draft_id):
+    core = json.loads(raw)
+    receipt = core['processed_requests']['birth:' + draft_id]
+    if (receipt['command'] != 'start' or receipt['arguments'] != [core['name']]
+            or receipt['result']['image']['pet_id'] != core['pet_id']
+            or receipt['result']['image']['species'] != core['species']
+            or receipt['result']['image']['element'] != core['element']):
+        raise ValueError('저장된 버디의 탄생 기록을 확인할 수 없습니다.')
+    return core
+
+
+def check_position(zone, x, z):
+    if zone not in BOUNDS:
+        raise ValueError('아지트 구역을 확인해 주세요.')
+    left, right, back, front = BOUNDS[zone]
+    # Scene collision handles furniture, banks and doors. Never store an
+    # out-of-bounds or nonfinite position even if a client sends one.
+    if not number(x, left, right) or not number(z, back, front):
+        raise ValueError('아지트 좌표가 범위를 벗어났습니다.')
+
+
+def attach_drawing(db, draft_id):
+    db.execute('''INSERT INTO companion(slot,draft_id,zone,x,z) VALUES(1,?,?,?,?)
+        ON CONFLICT(slot) DO UPDATE SET draft_id=excluded.draft_id''', (draft_id, *SPAWN))
+
+
+def insert_drawing(db, draft, image):
+    db.execute('INSERT INTO drawings VALUES(?,?,?,?,?,?,?)',
+               (draft['id'], draft['imageHash'], image, draft['recipe'], draft['recipeHash'],
+                draft['species'], draft['element']))
+    attach_drawing(db, draft['id'])
+
+
+def begin_request(db, op, pending):
+    # The local analysis journal is fsynced before changing SQLite. A lost
+    # process or failed DB write after inference can then finish entirely
+    # offline, even if the client has lost its copy of the drawing.
+    while True:
+        write = op != 'load' or pending.is_file()
+        db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
+        current = snapshot(db)
+        if not write or not pending.is_file():
+            return current
+        if pending.stat().st_size > MAX_REQUEST + MAX_REPLY * 6 + 8192:
+            raise ValueError('임시 분석 저장본의 크기를 확인할 수 없습니다.')
+        draft = json.loads(pending.read_text('utf-8'))
+        if not re.fullmatch(r'[a-f0-9]{32}', draft['id']):
+            raise ValueError('임시 분석 저장본의 ID를 확인할 수 없습니다.')
+        if (draft['id'] == current['draftId'] or current['phase'] == 'born'
+                or draft['previousId'] != current['draftId']):
+            # The corresponding commit is already visible, or another drawing
+            # owns this slot. Only the writer holding the lock may clean up.
+            pending.unlink()
+            return current
+        image, _ = checked_png(draft['image'])
+        if (digest(image) != draft['imageHash'] or digest(draft['recipe'].encode('utf-8')) != draft['recipeHash']
+                or recipe_json(json.loads(draft['recipe'])) != draft['recipe']):
+            raise ValueError('임시 분석 저장본이 손상되었습니다.')
+        traits(draft['species'], draft['element'], rules())
+        insert_drawing(db, draft, image)
+        db.commit()
+        # Keep the journal until the commit is confirmed in a new transaction.
+
+
+def analyze(db, req, previous, infer, pending):
+    provider = req.get('provider')
+    if provider not in ('claude', 'codex'):
+        raise ValueError('분석에 사용할 CLI를 선택해 주세요.')
+    image, reference = checked_png(req.get('image'))
+    image_hash = digest(image)
+    saved = db.execute('SELECT id FROM drawings WHERE image_hash=?', (image_hash,)).fetchone()
+    if saved and saved['id'] == previous['draftId']:
+        return
+    if previous['phase'] == 'born':
+        raise ValueError('이미 탄생한 버디가 있습니다.')
+    if saved:
+        attach_drawing(db, saved['id'])
+    else:
+        from runtime import atomic_write_json
+        if infer is None:
+            from vision_cli import analyze as infer
+        catalog = rules()
+        prompt = (PROMPT + '\nSpecies keys: ' + ', '.join(catalog['species'])
+                  + '\nElement keys: ' + ', '.join(catalog['elements']))
+        recipe, species, element = parse_analysis(infer(provider, reference, prompt), catalog)
+        draft = dict(id=uuid.uuid4().hex, previousId=previous['draftId'], image=req['image'],
+                     imageHash=image_hash, recipe=recipe, recipeHash=digest(recipe.encode('utf-8')),
+                     species=species, element=element)
+        atomic_write_json(pending, draft)
+        insert_drawing(db, draft, image)
+
+
+def birth(db, req, previous):
+    name = label(req.get('name'))
+    species, element = req.get('species'), req.get('element')
+    traits(species, element, rules())
+    if previous['phase'] == 'born':
+        if (name, species, element) != (previous['name'], previous['species'], previous['element']):
+            raise ValueError('이미 다른 선택으로 탄생한 버디입니다.')
+        return
+    # Reuse the exact drawing birth transition, including corrected artwork
+    # keys on the canonical start receipt. This function only handles JSON;
+    # it never opens an Anna account or any Anna save.
+    from anna.executas.notebuddy.game_worker import run
+    outcome = run(dict(command='start', state=None, name=name, birth_species=species,
+                       birth_element=element, request_id='birth:' + previous['draftId']))
+    if not outcome['result']['ok'] or not outcome['changed']:
+        raise ValueError(outcome['result'].get('msg') or '버디를 저장할 수 없습니다.')
+    db.execute('UPDATE companion SET core=? WHERE slot=1',
+               (json.dumps(outcome['state'], ensure_ascii=False, allow_nan=False),))
+
+
+def save_position(db, req):
+    zone, x, z = req.get('zone'), req.get('x'), req.get('z')
+    check_position(zone, x, z)
+    db.execute('BEGIN IMMEDIATE')
+    # The active drawing key and canonical receipt protect the target. A
+    # checkpoint does not fetch, decode, checksum or return large artwork.
+    row = db.execute('''SELECT c.draft_id, c.core FROM companion c
+        JOIN drawings d ON d.id=c.draft_id WHERE c.slot=1''').fetchone()
+    if not row or row['draft_id'] != req.get('draftId'):
+        raise ValueError('현재 버디와 요청의 그림이 다릅니다. 저장된 버디를 다시 열어 주세요.')
+    if row['core'] is None:
+        raise ValueError('버디의 탄생을 먼저 확정해 주세요.')
+    core = born_core(row['core'], row['draft_id'])
+    db.execute('UPDATE companion SET zone=?, x=?, z=? WHERE slot=1', (zone, x, z))
+    db.commit()
+    result = empty()
+    result.update(phase='born', draftId=row['draft_id'], name=core['name'], species=core['species'],
+                  element=core['element'], zone=zone, x=x, z=z)
+    return result
+
+
+def handle(store, req, infer=None):
+    op = req.get('op') if isinstance(req, dict) else None
+    if op not in ('load', 'analyze', 'birth', 'position'):
+        raise ValueError('알 수 없는 게임 요청입니다.')
+    store = Path(store)
+    store.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(store / DB_NAME, timeout=3, isolation_level=None)) as db:
+        db.row_factory = sqlite3.Row
+        db.execute('PRAGMA foreign_keys=ON')
+        initialize(db)
+        if op == 'position':
+            return save_position(db, req)
+        # One writer owns admission through commit, including analysis. A
+        # competing process cannot start a second inference for the same PNG.
+        pending = store / 'buddy-pending-analysis-v1.json'
+        previous = begin_request(db, op, pending)
+        if op == 'load':
+            return previous
+        if op == 'analyze':
+            analyze(db, req, previous, infer, pending)
+        else:
+            if previous['phase'] == 'empty' or previous['draftId'] != req.get('draftId'):
+                raise ValueError('현재 버디와 요청의 그림이 다릅니다. 저장된 버디를 다시 열어 주세요.')
+            birth(db, req, previous)
+        result = snapshot(db)
+        db.commit()
+        return result
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--store', required=True, type=Path)
+    args = parser.parse_args()
+    result = empty()
+    try:
+        data = sys.stdin.buffer.read(MAX_REQUEST + 1)
+        if len(data) > MAX_REQUEST:
+            raise ValueError('게임 요청이 너무 큽니다.')
+        result = handle(args.store, json.loads(data.decode('utf-8-sig')))
+    except sqlite3.OperationalError as exc:
+        busy = getattr(exc, 'sqlite_errorcode', 0) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+        result.update(ok=False, error='다른 게임 요청을 처리 중입니다.' if busy else '게임 저장소를 열거나 기록할 수 없습니다.')
+    except (ValueError, UnicodeError, json.JSONDecodeError) as exc:
+        result.update(ok=False, error=str(exc)[:300] or '그림 또는 게임 요청 형식을 확인해 주세요.')
+    except (OSError, sqlite3.Error, TypeError, KeyError, RecursionError):
+        result.update(ok=False, error='그림 분석 또는 저장 기록을 확인할 수 없습니다. 원본은 보존됩니다.')
+    except Exception:
+        result.update(ok=False, error='요청을 완료하지 못했습니다. 원본 저장을 보존했습니다.')
+    sys.stdout.buffer.write((json.dumps(result, ensure_ascii=False, allow_nan=False) + '\n').encode('utf-8'))
+
+
+if __name__ == '__main__':
+    main()

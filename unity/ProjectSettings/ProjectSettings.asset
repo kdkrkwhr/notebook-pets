@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!129 &1
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 28
+  productGUID: 0b738c35e917407fa7b39bd261eb4fd3
+  companyName: NotebookPets
+  productName: NoteBuddy Atelier
+  bundleVersion: 0.1.0
+  defaultScreenWidth: 1280
+  defaultScreenHeight: 800
+  defaultIsNativeResolution: 0
+  fullscreenMode: 3
+  resizableWindow: 1
+  runInBackground: 1
+  m_ActiveColorSpace: 1
+  activeInputHandler: 0
+  usePlayerLog: 1
+  allowFullscreenSwitch: 1
+  displayResolutionDialog: 0
+  applicationIdentifier:
+    Standalone: dev.notebookpets.atelier
+  scriptingBackend:
+    Standalone: 0
