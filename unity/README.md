@@ -18,6 +18,16 @@ Windows용 Unity 3D 게임입니다. 공책에 그린 버디를 탄생시키고,
 
 ## 실제 플레이 화면
 
+버디를 클릭하면 제자리에서 기뻐하며 두 번 뛰어오릅니다. 호흡, 걸음, 눈 깜빡임과 접촉 그림자는 로컬에서 재생됩니다. 개발자는 [RecipeBuddy 프리팹](Assets/Resources/RecipeBuddy.prefab)의 Inspector에서 호흡 주기, 부유 모션, 도약 높이, 착지 탄성, 진행 방향 기울기와 그림자 농도를 조절할 수 있습니다.
+
+| 컴포넌트 | 프리팹 기본값 |
+| --- | --- |
+| [PetProceduralAnimator](Assets/Scripts/World/PetProceduralAnimator.cs) | 호흡 초당 0.48회, Y축 ±4.5%. 걸음 높이 0.11, 접지 압축 11%, 정점 신장 9%, 전방 기울기 12°. 부유형의 기본 높이 0.13, 대기 진폭 0.035. 기쁨은 1.1초 동안 높이 0.42로 두 번, 놀람은 0.75초 동안 웅크렸다 흔들립니다. |
+| [PetBlinkController](Assets/Scripts/World/PetBlinkController.cs) | 2.5~5초 간격에 0.12초 동안 눈을 감았다 뜹니다. 감았을 때 높이는 원래 눈 높이의 10%입니다. |
+| [PetVisualEnhancer](Assets/Scripts/World/PetVisualEnhancer.cs) | 광택 0.20, 그림자는 지면 위 0.01에 표시합니다. 높이 0.45에서 그림자 폭과 농도가 착지 때의 70%, 40%에 이릅니다. |
+
+현재 Windows판은 Built-in 렌더러를 사용합니다. 캐릭터에는 전용 Lit 재질을 적용하고 URP 프로젝트에서는 URP Lit를 사용합니다. 급식·대화·피격 이벤트를 연결하려면 버디 루트의 `PetProceduralAnimator`에서 `PlayHappyBounce()` 또는 `PlaySurprisedShake()`를 호출합니다.
+
 | 그림 공방 | 탄생 미리보기 |
 | --- | --- |
 | ![그린 버디와 공책](Captures/drawing.png) | ![원본 그림과 3D 버디의 모습](Captures/birth.png) |
@@ -25,6 +35,8 @@ Windows용 Unity 3D 게임입니다. 공책에 그린 버디를 탄생시키고,
 | ![이미지 파일로 버디 만들기](Captures/upload.png) | ![AI 연결과 모델 설정](Captures/settings.png) |
 | **책마당** | **오두막 실내** |
 | ![책 지붕 집 앞의 버디](Captures/yard.png) | ![원본 그림이 걸린 방의 버디](Captures/room.png) |
+| **실내 보행과 도약** | **새 버디 만들기** |
+| ![러그 위에서 뛰고 방향을 바꾸는 버디](Captures/movement.gif) | ![초기화 전 백업 보관 한도를 보여 주는 확인창](Captures/reset.png) |
 
 ## 빌드
 
