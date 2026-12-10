@@ -12,7 +12,7 @@ import sys
 import tempfile
 from threading import Event
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from PIL import Image
 
@@ -63,6 +63,137 @@ class BuddyTests(unittest.TestCase):
 
     def confirm(self, draft):
         return dict(op='birth', draftId=draft['draftId'], name='별콩', species='plant', element='nature')
+
+    def reset_request(self, saved):
+        return dict(op='reset', notebookId=saved['notebookId'], draftId=saved['draftId'], expectedPhase=saved['phase'])
+
+    def test_reset_archives_entire_born_notebook_and_regenerates_original(self):
+        self.call(dict(op='set-ai', provider='claude', model='old-model'))
+        settings = self.call(dict(op='set-ai', provider='codex', model='chosen-model'))['settings']
+        self.call(dict(self.request, image=drawing('green')))
+        draft = self.call(self.request)
+        self.call(self.confirm(draft))
+        move = dict(op='position', draftId=draft['draftId'], zone='room', x=1.25, z=0.5)
+        self.call(move)
+        before = self.call(dict(op='load'))
+        reset = self.reset_request(before)
+        # A stale screen that saw only the draft cannot reset an established buddy.
+        self.assertFalse(self.child(self.reset_request(draft))['ok'])
+        with closing(sqlite3.connect(self.root / service.DB_NAME)) as db:
+            old_core = db.execute('SELECT core FROM companion').fetchone()
+        empty = self.child(reset)
+        self.assertTrue(empty['ok'], empty['error'])
+        self.assertEqual(empty['phase'], 'empty')
+        self.assertEqual(empty['settings'], settings)
+        self.assertEqual(empty, self.child(dict(op='load')))
+        for stale in (reset, move, self.confirm(draft), self.request):
+            self.assertFalse(self.child(stale)['ok'])
+        self.assertEqual(1, len(list((self.root / 'backups').iterdir())))
+
+        recovered = self.root / 'restore'
+        recovered.mkdir()
+        shutil.copyfile(self.root / 'backups' / empty['backupName'], recovered / service.DB_NAME)
+        self.assertEqual(before, service.handle(recovered, dict(op='load')))
+        with closing(sqlite3.connect(recovered / service.DB_NAME)) as db:
+            self.assertEqual(db.execute('SELECT core FROM companion').fetchone(), old_core)
+            self.assertEqual(db.execute('SELECT count(*) FROM drawings').fetchone()[0], 2)
+        with closing(sqlite3.connect(self.root / service.DB_NAME)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM drawings').fetchone()[0], 0)
+        fresh = self.call(dict(self.request, notebookId=empty['notebookId']))
+        self.assertNotEqual(fresh['draftId'], draft['draftId'])
+        self.assertEqual(fresh['settings'], settings)
+        self.assertEqual(self.infer.call_count, 3)
+        self.assertFalse(self.child(reset)['ok'])
+        self.assertEqual(fresh, self.call(dict(op='load')))
+
+    def test_reset_keeps_three_latest_draft_backups_and_manual_files(self):
+        folder = self.root / 'backups'
+        folder.mkdir()
+        manual = folder / 'my-copy.sqlite3'
+        manual.write_bytes(b'manual')
+        drafts, archives = [], []
+        token = ''
+        for i in range(5):
+            draft = self.call(dict(self.request, notebookId=token))
+            reset = self.child(self.reset_request(draft))
+            self.assertTrue(reset['ok'], reset['error'])
+            drafts.append(draft)
+            archives.append(reset['backupName'])
+            token = reset['notebookId']
+            self.assertEqual(sorted(path.name for path in folder.iterdir() if path != manual), archives[-3:])
+        self.assertEqual(manual.read_bytes(), b'manual')
+        self.assertEqual(self.infer.call_count, 5)
+        for i in range(2, 5):
+            restored = self.root / str(i)
+            restored.mkdir()
+            shutil.copyfile(folder / archives[i], restored / service.DB_NAME)
+            self.assertEqual(drafts[i], service.handle(restored, dict(op='load')))
+
+    def test_reset_backup_failure_and_rotation_rollback_leave_notebook_intact(self):
+        draft = self.call(self.request)
+        folder = self.root / 'backups'
+        folder.write_text('unrelated', 'utf-8')
+        self.assertFalse(self.child(self.reset_request(draft))['ok'])
+        self.assertEqual(self.call(dict(op='load')), draft)
+        self.assertEqual(folder.read_text('utf-8'), 'unrelated')
+        folder.unlink()
+        for i in range(3):
+            cleared = self.call(self.reset_request(draft))
+            draft = self.call(dict(self.request, notebookId=cleared['notebookId']))
+        before = {p.name: p.read_bytes() for p in folder.iterdir()}
+        oldest = folder / min(before)
+        rename = os.replace
+
+        def locked(src, dest):
+            if Path(src) == oldest:
+                raise PermissionError('simulated open backup file')
+            return rename(src, dest)
+
+        with patch.object(os, 'replace', side_effect=locked), self.assertRaises(ValueError):
+            self.call(self.reset_request(draft))
+        self.assertEqual(self.call(dict(op='load')), draft)
+        self.assertEqual(before, {p.name: p.read_bytes() for p in folder.iterdir()})
+
+        with closing(sqlite3.connect(self.root / service.DB_NAME, isolation_level=None)) as db:
+            db.execute("CREATE TRIGGER disk_fault BEFORE DELETE ON drawings "
+                       "BEGIN SELECT RAISE(ABORT, 'simulated save failure'); END")
+        self.assertFalse(self.child(self.reset_request(draft))['ok'])
+        self.assertEqual(self.call(dict(op='load')), draft)
+        self.assertEqual(before, {p.name: p.read_bytes() for p in folder.iterdir()})
+
+    def test_interrupted_reset_rotation_recovers_on_load(self):
+        token = ''
+        for i in range(4):
+            draft = self.call(dict(self.request, notebookId=token))
+            cleared = self.call(self.reset_request(draft))
+            token = cleared['notebookId']
+        folder = self.root / 'backups'
+        names = sorted(p.name for p in folder.iterdir())
+        oldest = folder / names[0]
+        retired = folder / (oldest.name + '.retiring')
+        journal = folder / '.notebuddy-reset.json'
+        # Interruption after publishing a backup and before the SQLite reset commits.
+        orphan = folder / cleared['backupName'].replace('000000000004', '000000000005')
+        shutil.copyfile(folder / cleared['backupName'], orphan)
+        oldest.rename(retired)
+        journal.write_text(json.dumps(dict(new=orphan.name, older=[oldest.name])), 'utf-8')
+        self.assertEqual(cleared, self.child(dict(op='load')))
+        self.assertEqual(names, sorted(p.name for p in folder.iterdir()))
+        # Interruption after the receipt commits and before a retired archive is unlinked.
+        retired_name = oldest.name.replace('000000000002', '000000000001')
+        shutil.copyfile(oldest, folder / (retired_name + '.retiring'))
+        journal.write_text(json.dumps(dict(new=cleared['backupName'], older=[retired_name])), 'utf-8')
+        self.assertEqual(cleared, self.child(dict(op='load')))
+        self.assertEqual(names, sorted(p.name for p in folder.iterdir()))
+
+    def test_simultaneous_reset_confirmations_create_one_backup(self):
+        draft = self.call(self.request)
+        with ThreadPoolExecutor(2) as pool:
+            replies = list(pool.map(self.child, [self.reset_request(draft)] * 2))
+        self.assertEqual(sum(r['ok'] for r in replies), 1)
+        self.assertEqual(len(list((self.root / 'backups').iterdir())), 1)
+        self.assertEqual(self.child(dict(op='load'))['phase'], 'empty')
+        self.infer.assert_called_once()
 
     def test_restart_and_lost_birth_response(self):
         self.assertEqual(self.child({'op': 'load'})['phase'], 'empty')
@@ -237,7 +368,13 @@ if (args.includes('--help')) {
             self.assertTrue(draft['ok'], draft['error'])
             self.assertEqual(draft['phase'], 'draft')
             self.assertEqual(self.child(req, path), draft)
-        self.assertEqual(calls.read_text('utf-8').splitlines(), ['one', 'one'])
+        cleared = self.child(self.reset_request(draft), path)
+        self.assertTrue(cleared['ok'], cleared['error'])
+        fresh = self.child(dict(req, notebookId=cleared['notebookId']), path)
+        self.assertTrue(fresh['ok'], fresh['error'])
+        self.assertNotEqual(fresh['draftId'], draft['draftId'])
+        self.assertEqual(self.child(dict(req, notebookId=cleared['notebookId']), path), fresh)
+        self.assertEqual(calls.read_text('utf-8').splitlines(), ['one', 'one', 'one'])
 
     def test_settings_survive_restart_and_do_not_replace_existing_buddy(self):
         draft = self.call(self.request)

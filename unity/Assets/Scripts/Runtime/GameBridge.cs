@@ -10,7 +10,7 @@ namespace NoteBuddy.UnityGame
     [Serializable]
     public sealed class GameRequest
     {
-        public string op, image, provider, cliPath, model, name, species, element, draftId, zone;
+        public string op, image, provider, cliPath, model, name, species, element, draftId, zone, notebookId, expectedPhase;
         public float x, z;
     }
 
@@ -33,7 +33,7 @@ namespace NoteBuddy.UnityGame
     {
         public bool ok;
         public AiSettings settings;
-        public string error, phase, name, species, element, recipeJson, image, zone, draftId;
+        public string error, phase, name, species, element, recipeJson, image, zone, draftId, notebookId, backupName;
         public float x, z;
     }
 
@@ -65,10 +65,35 @@ namespace NoteBuddy.UnityGame
         public static async Task<GameReply> CallAsync(GameRequest request)
         {
             Configure();
+            if (request.op == "reset")
+            {
+                await PendingPositions();
+                if (positionError != null) return Failed(positionError);
+            }
             var json = JsonUtility.ToJson(request);
             var result = await Task.Run(() => Invoke(json, request.op == "analyze" ? 360000 : 90000));
-            if (result.ok && result.phase == "born") identity = result.draftId;
+            if (result.ok && !string.IsNullOrEmpty(result.phase))
+            {
+                string nextIdentity = result.phase == "born" ? result.draftId : null;
+                lock (PositionLock)
+                {
+                    if (identity != nextIdentity)
+                    {
+                        identity = nextIdentity;
+                        queued = null;
+                        positionError = null;
+                    }
+                }
+            }
             return result;
+        }
+
+        public static void ShowBackup(string name)
+        {
+            Configure();
+            string path = Path.Combine(storePath, "backups", Path.GetFileName(name));
+            if (!File.Exists(path)) throw new FileNotFoundException("백업 폴더에서 해당 공책을 찾을 수 없어요.");
+            Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + path + "\"") { UseShellExecute = true })?.Dispose();
         }
 
         private static GameReply Failed(string text) => new GameReply { ok = false, error = text };
@@ -111,13 +136,13 @@ namespace NoteBuddy.UnityGame
             }
         }
 
-        public static void QueuePosition(string zone, float x, float z)
+        public static void QueuePosition(string draftId, string zone, float x, float z)
         {
             Configure();
-            if (string.IsNullOrEmpty(identity)) return;
             lock (PositionLock)
             {
-                queued = new GameRequest { op = "position", zone = zone, x = x, z = z, draftId = identity };
+                if (string.IsNullOrEmpty(identity) || identity != draftId) return;
+                queued = new GameRequest { op = "position", zone = zone, x = x, z = z, draftId = draftId };
                 if (writer.IsCompleted) writer = Task.Run(WritePositions);
             }
         }
@@ -136,6 +161,7 @@ namespace NoteBuddy.UnityGame
                 var result = Invoke(JsonUtility.ToJson(next), 20000);
                 lock (PositionLock)
                 {
+                    if (next.draftId != identity) continue;
                     positionError = result.ok ? null : result.error;
                     if (!result.ok && queued == null)
                     {
@@ -147,17 +173,15 @@ namespace NoteBuddy.UnityGame
             }
         }
 
-        public static void FlushPositions()
+        private static Task PendingPositions()
         {
-            Task pending;
             lock (PositionLock)
             {
                 if (queued != null && writer.IsCompleted) writer = Task.Run(WritePositions);
-                pending = writer;
+                return writer;
             }
-            // At most one in-flight checkpoint and one newer final position remain.
-            // Each service invocation already enforces its own timeout.
-            pending.Wait();
         }
+
+        public static void FlushPositions() => PendingPositions().Wait();
     }
 }
