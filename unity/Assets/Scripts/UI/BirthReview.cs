@@ -115,6 +115,8 @@ namespace NoteBuddy.UnityGame
                     13, Dim, wrap:true);
             }
             homeDoor = new Rect(vw - pad - 139, pad, 139, 43);
+            homeSettings = new Rect(homeDoor.x, homeDoor.yMax + 6, homeDoor.width, 33);
+            if (Action("settings.open", homeSettings, "활성 AI 설정")) OpenSettings();
             if (Action("door", homeDoor, inside ? "마당으로 나가기" : "현관으로 가기", primary:true) && world != null)
                 world.UseDoor();
             float hintW = Mathf.Min(355, vw - pad * 2);

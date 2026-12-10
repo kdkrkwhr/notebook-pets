@@ -11,7 +11,7 @@ import sqlite3
 import sys
 import uuid
 
-from appearance import MAX_IMAGE, MAX_REPLY, PROMPT, checked_png, label, number, parse_analysis, recipe_json, traits
+from appearance import MAX_IMAGE, MAX_UPLOAD, MAX_REPLY, PROMPT, checked_png, label, number, parse_analysis, prepare_upload, recipe_json, traits
 
 
 ROOT = Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).resolve().parents[2]
@@ -36,6 +36,41 @@ def empty():
 
 def digest(data):
     return sha256(data).hexdigest()
+
+
+def ai_settings(db):
+    profiles = dict(active='claude', configured=False, claude=dict(path='', model=''), codex=dict(path='', model=''))
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_profiles'").fetchone():
+        for provider, path, model, active in db.execute('SELECT provider, path, model, active FROM ai_profiles'):
+            profiles[provider] = dict(path=path, model=model)
+            if active:
+                profiles.update(active=provider, configured=True)
+    return profiles
+
+
+def ai_profile(req):
+    provider = req.get('provider')
+    path, model = req.get('cliPath') or '', req.get('model') or ''
+    if provider not in ('claude', 'codex') or not isinstance(path, str) or not isinstance(model, str):
+        raise ValueError('AI 연결 설정을 확인해 주세요.')
+    path, model = path.strip(), model.strip()
+    if path and (len(path) > 2000 or not Path(path).is_absolute() or not Path(path).is_file()):
+        raise ValueError('설치된 CLI의 전체 파일 경로를 입력하거나 자동 탐색을 위해 비워 주세요.')
+    if model and not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9._:-]{0,99}', model):
+        raise ValueError('모델 ID에는 영문, 숫자, 마침표, 콜론, 밑줄, 하이픈을 사용할 수 있어요.')
+    return provider, path, model
+
+
+def save_ai(db, req):
+    provider, path, model = ai_profile(req)
+    db.execute('BEGIN IMMEDIATE')
+    db.execute('''CREATE TABLE IF NOT EXISTS ai_profiles(
+        provider TEXT PRIMARY KEY, path TEXT NOT NULL, model TEXT NOT NULL, active INTEGER NOT NULL)''')
+    db.execute('UPDATE ai_profiles SET active=0 WHERE active=1')
+    db.execute('INSERT OR REPLACE INTO ai_profiles VALUES(?,?,?,1)', (provider, path, model))
+    result = dict(ok=True, settings=ai_settings(db))
+    db.commit()
+    return result
 
 
 def initialize(db):
@@ -150,9 +185,12 @@ def begin_request(db, op, pending):
 
 
 def analyze(db, req, previous, infer, pending):
-    provider = req.get('provider')
-    if provider not in ('claude', 'codex'):
-        raise ValueError('분석에 사용할 CLI를 선택해 주세요.')
+    settings = ai_settings(db)
+    legacy = req.get('provider')
+    if legacy and legacy not in ('claude', 'codex'):
+        raise ValueError('활성 AI 설정을 확인해 주세요.')
+    provider = settings['active'] if settings['configured'] else (legacy or settings['active'])
+    profile = settings[provider]
     image, reference = checked_png(req.get('image'))
     image_hash = digest(image)
     saved = db.execute('SELECT id FROM drawings WHERE image_hash=?', (image_hash,)).fetchone()
@@ -169,7 +207,7 @@ def analyze(db, req, previous, infer, pending):
         catalog = rules()
         prompt = (PROMPT + '\nSpecies keys: ' + ', '.join(catalog['species'])
                   + '\nElement keys: ' + ', '.join(catalog['elements']))
-        recipe, species, element = parse_analysis(infer(provider, reference, prompt), catalog)
+        recipe, species, element = parse_analysis(infer(provider, reference, prompt, profile['path'], profile['model']), catalog)
         draft = dict(id=uuid.uuid4().hex, previousId=previous['draftId'], image=req['image'],
                      imageHash=image_hash, recipe=recipe, recipeHash=digest(recipe.encode('utf-8')),
                      species=species, element=element)
@@ -220,7 +258,16 @@ def save_position(db, req):
 
 def handle(store, req, infer=None):
     op = req.get('op') if isinstance(req, dict) else None
-    if op not in ('load', 'analyze', 'birth', 'position'):
+    if op == 'prepare-image':
+        return dict(ok=True, image=prepare_upload(req.get('image')))
+    if op == 'check-ai':
+        import tempfile
+        import vision_cli
+        provider, path, _ = ai_profile(req)
+        with tempfile.TemporaryDirectory(prefix='buddy-check-') as work:
+            vision_cli.signed_in(provider, vision_cli.command(provider, path), work)
+        return dict(ok=True)
+    if op not in ('load', 'analyze', 'birth', 'position', 'set-ai'):
         raise ValueError('알 수 없는 게임 요청입니다.')
     store = Path(store)
     store.mkdir(parents=True, exist_ok=True)
@@ -228,6 +275,8 @@ def handle(store, req, infer=None):
         db.row_factory = sqlite3.Row
         db.execute('PRAGMA foreign_keys=ON')
         initialize(db)
+        if op == 'set-ai':
+            return save_ai(db, req)
         if op == 'position':
             return save_position(db, req)
         # One writer owns admission through commit, including analysis. A
@@ -235,14 +284,14 @@ def handle(store, req, infer=None):
         pending = store / 'buddy-pending-analysis-v1.json'
         previous = begin_request(db, op, pending)
         if op == 'load':
-            return previous
+            return dict(previous, settings=ai_settings(db))
         if op == 'analyze':
             analyze(db, req, previous, infer, pending)
         else:
             if previous['phase'] == 'empty' or previous['draftId'] != req.get('draftId'):
                 raise ValueError('현재 버디와 요청의 그림이 다릅니다. 저장된 버디를 다시 열어 주세요.')
             birth(db, req, previous)
-        result = snapshot(db)
+        result = dict(snapshot(db), settings=ai_settings(db))
         db.commit()
         return result
 
@@ -253,8 +302,9 @@ def main():
     args = parser.parse_args()
     result = empty()
     try:
-        data = sys.stdin.buffer.read(MAX_REQUEST + 1)
-        if len(data) > MAX_REQUEST:
+        limit = 4 * ((MAX_UPLOAD + 2) // 3) + 8000
+        data = sys.stdin.buffer.read(limit + 1)
+        if len(data) > limit:
             raise ValueError('게임 요청이 너무 큽니다.')
         result = handle(args.store, json.loads(data.decode('utf-8-sig')))
     except sqlite3.OperationalError as exc:

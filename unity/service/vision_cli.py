@@ -16,8 +16,8 @@ import tempfile
 from appearance import MAX_REPLY
 
 
-def command(provider):
-    found = shutil.which(provider)
+def command(provider, executable=''):
+    found = executable or shutil.which(provider)
     if not found and provider == 'claude':
         native = Path.home() / '.local/bin' / ('claude.exe' if os.name == 'nt' else 'claude')
         if native.is_file():
@@ -25,6 +25,8 @@ def command(provider):
     if not found:
         raise ValueError(f'{provider} CLI를 설치하고 로그인해 주세요.')
     path = Path(found).resolve()
+    if not path.is_file():
+        raise ValueError('설정한 CLI 실행 파일을 찾을 수 없어요.')
     if path.suffix.lower() not in ('.cmd', '.bat', '.ps1'):
         return [str(path)]
     js = {'claude': '@anthropic-ai/claude-code/cli.js', 'codex': '@openai/codex/bin/codex.js'}
@@ -67,12 +69,12 @@ def signed_in(provider, cmd, work):
             raise ValueError('codex login 명령으로 ChatGPT 계정에 로그인해 주세요.')
 
 
-def analyze(provider, png, prompt):
+def analyze(provider, png, prompt, executable='', model=''):
     if provider not in ('claude', 'codex'):
         raise ValueError('분석에 사용할 CLI를 선택해 주세요.')
     with tempfile.TemporaryDirectory(prefix='buddy-vision-') as directory:
         work = Path(directory)
-        cmd = command(provider)
+        cmd = command(provider, executable)
         signed_in(provider, cmd, work)
         output = work / 'reply.txt'
         if provider == 'claude':
@@ -103,6 +105,10 @@ def analyze(provider, png, prompt):
                 args += ['--disable', feature]
             args += ['--image', str(image), '-']
             request = prompt.encode('utf-8')
+        if model:
+            # Put options before the Codex stdin marker, or after Claude's options.
+            offset = len(args) - 1 if provider == 'codex' else len(args)
+            args[offset:offset] = ['--model', model]
         opts = dict(cwd=work, env=environment(), stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
         if os.name == 'nt':
             opts['creationflags'] = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP

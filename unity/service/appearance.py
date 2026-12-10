@@ -5,6 +5,7 @@ import json
 import re
 
 MAX_IMAGE = 4 * 1024 * 1024
+MAX_UPLOAD = 16 * 1024 * 1024
 MAX_REPLY = 100_000
 JOINTS = ('body', 'crest', 'tail', 'armL', 'armR', 'legFL', 'legFR', 'legBL', 'legBR')
 SOLIDS = ('oval', 'box', 'cone', 'leaf', 'drop')
@@ -26,6 +27,30 @@ A curved marking uses {"name":"label","shape":"stroke","joint":"body","points":[
 armL, armR, legFL, legFR, legBL, legBR. Facial features belong to body. Left is negative X.
 Assign each walking limb and paw to its own joint: biped legFL/legFR, quadruped all four legs
 on two distinct Z planes. Keep dominant colors recognizable in daylight. No markdown or commentary."""
+
+
+def prepare_upload(encoded):
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
+    if not isinstance(encoded, str) or len(encoded) > 4 * ((MAX_UPLOAD + 2) // 3):
+        raise ValueError('16MB 이하의 이미지 파일을 골라 주세요.')
+    try:
+        data = base64.b64decode(encoded, validate=True)
+        if not 0 < len(data) <= MAX_UPLOAD:
+            raise ValueError('16MB 이하의 이미지 파일을 골라 주세요.')
+        with Image.open(BytesIO(data), formats=['PNG', 'JPEG', 'WEBP']) as source:
+            if max(source.size) > 4096 or getattr(source, 'is_animated', False):
+                raise ValueError('한 변이 4096픽셀 이하인 정지 이미지를 골라 주세요.')
+            image = ImageOps.exif_transpose(source).convert('RGBA')
+        image.thumbnail((2048, 2048), Image.Resampling.LANCZOS)
+        while True:
+            output = BytesIO()
+            image.save(output, format='PNG')
+            if output.tell() <= MAX_IMAGE:
+                return base64.b64encode(output.getvalue()).decode('ascii')
+            image.thumbnail((max(1, image.width * 3 // 4), max(1, image.height * 3 // 4)), Image.Resampling.LANCZOS)
+    except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise ValueError('PNG, JPG 또는 WebP 이미지 파일을 확인해 주세요.') from exc
 
 
 def checked_png(encoded):

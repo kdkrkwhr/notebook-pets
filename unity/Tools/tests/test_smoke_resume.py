@@ -1,5 +1,7 @@
 """Regression checks for the smoke driver's read-only resume entry point."""
 import base64
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 from pathlib import Path
 import runpy
@@ -24,6 +26,7 @@ class RecordedDesktop(Smoke):
         self.analyze_clicks = self.launches = 0
         self.actions = []
         self.data = dict(phase=phase, draftId='saved-draft', name='보리', species='mammal', element='fire',
+                         settingsOpen=False, settingsProvider='claude', provider='claude',
                          preview=True, x=1, z=1, zone='room' if phase == 'born' else 'yard',
                          recipeJson='saved recipe', image=base64.b64encode(PNG).decode())
         self.desktop = SimpleNamespace(replace_text=lambda value: self.data.update(name=value))
@@ -52,6 +55,8 @@ class RecordedDesktop(Smoke):
         self.actions.append(control)
         if control == 'analyze':
             raise AssertionError('Resume must never click Analyze.')
+        if control in ('settings.open', 'settings.close'):
+            self.data['settingsOpen'] = control == 'settings.open'
         if control == 'species.next':
             self.data['species'] = 'bird'
         if control == 'element.next':
@@ -86,7 +91,8 @@ class SmokeResumeTests(unittest.TestCase):
                 (root/'frames').mkdir()
                 old_frame = root/'frames'/'04-preview.png'
                 old_frame.write_bytes(b'original captured frame')
-                smoke.run()
+                with redirect_stdout(StringIO()):
+                    smoke.run()
                 report = json.loads((smoke.run_dir/'report.json').read_text('utf-8'))
                 self.assertEqual(report['analyzeClicksThisRun'], 0)
                 self.assertEqual(report['resumedFrom'], phase)

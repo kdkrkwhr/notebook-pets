@@ -5,8 +5,8 @@ Windows용 Unity 3D 게임입니다. 공책에 그린 버디를 탄생시키고,
 ## 처음 플레이하기
 
 1. `NoteBuddy-Atelier-Setup.exe`를 실행하고 시작 메뉴에서 **NoteBuddy Atelier**를 엽니다.
-2. 펜 색과 굵기를 골라 하얀 종이에 버디를 그립니다. **그림 열기**로 PNG·JPEG를 불러와 덧그릴 수도 있습니다. 가져온 그림은 비율을 유지해 512×512 공책에 맞추며 지우개와 실행 취소를 사용할 수 있습니다.
-3. 이 PC에서 로그인한 **Claude Code** 또는 **Codex CLI**를 선택해 그림을 분석합니다. 설치형 CLI가 모델 서비스에 그림을 보내므로 이 단계에는 인터넷과 해당 계정의 사용량이 필요합니다.
+2. **직접 그리기**로 512×512 공책에 버디를 그리거나 **이미지 업로드 → 이미지 선택**에서 PNG·JPEG·WebP 한 장을 엽니다. 파일 미리보기를 확인하고 그대로 생성할 수 있습니다. **공책에 덧그리기**를 누르면 편집용 복사본을 만듭니다.
+3. **활성 AI 설정**에서 설치된 Claude Code 또는 Codex, 모델 ID와 실행 경로를 저장합니다. 모델과 경로를 비우면 CLI 기본 모델과 자동 탐색을 사용합니다. **연결 확인**은 설치와 로그인을 검사합니다. 공방에서 **이 그림으로 버디 만들기**를 누르면 저장된 활성 AI로 분석합니다. 이 단계에 인터넷과 해당 계정의 사용량이 필요합니다.
 4. 원본과 3D 미리보기를 보고 이름, 종족, 속성을 확정합니다. 분석 결과는 먼저 공책에 저장되어 다음 실행에서 이어갈 수 있습니다.
 5. 바닥을 클릭해 걷고 드래그로 시점을 돌립니다. 휠은 확대·축소, 방향키는 직접 이동입니다. 현관을 클릭하거나 오른쪽 위 버튼을 누르면 버디가 문으로 걸어가 방과 마당을 오갑니다. 방 액자에서 처음 그린 그림을 볼 수 있습니다.
 
@@ -14,11 +14,15 @@ Windows용 Unity 3D 게임입니다. 공책에 그린 버디를 탄생시키고,
 
 게임은 개인 Windows 계정의 `%USERPROFILE%\AppData\LocalLow\NotebookPets\NoteBuddy Atelier\notebook`에 원본 그림, 3D 구성, 탄생 기록, 구역과 위치를 저장합니다. 개발·테스트에서는 `NOTEBUDDY_UNITY_STORE`로 별도 폴더를 지정할 수 있습니다.
 
+이미지 업로드는 최대 16MiB, 한 변 4096픽셀 이하의 정지 이미지를 지원합니다. 사진의 회전 방향, 가로세로 비율과 투명도를 반영해 최대 2048픽셀·4MiB PNG를 만들고 이 이미지를 분석과 액자에 사용합니다. 활성 AI와 도구별 모델·경로도 같은 공책에 저장하며, 공방과 아지트에서 변경할 수 있습니다.
+
 ## 실제 플레이 화면
 
 | 그림 공방 | 탄생 미리보기 |
 | --- | --- |
 | ![그린 버디와 공책](Captures/drawing.png) | ![원본 그림과 3D 버디의 모습](Captures/birth.png) |
+| **이미지 업로드** | **활성 AI 설정** |
+| ![이미지 파일로 버디 만들기](Captures/upload.png) | ![AI 연결과 모델 설정](Captures/settings.png) |
 | **책마당** | **오두막 실내** |
 | ![책 지붕 집 앞의 버디](Captures/yard.png) | ![원본 그림이 걸린 방의 버디](Captures/room.png) |
 
@@ -39,5 +43,7 @@ Unity 에디터에서 작업할 때는 `unity`를 프로젝트로 열고 `Assets
 ```powershell
 python unity/Tools/Smoke-Player.py --player "$env:LOCALAPPDATA/Programs/NoteBuddy Atelier/NoteBuddy.exe" --out .local/atelier-smoke --provider codex
 ```
+
+파일 입력을 검사할 때는 Pillow가 있는 Python으로 같은 명령에 `--upload <이미지 경로>`를 추가합니다. 검증 도구가 파일 선택 창을 열고, 펜 입력 없이 활성 AI로 생성한 뒤 저장된 이미지 픽셀을 비교합니다.
 
 마당과 방은 이 프로젝트의 책 오두막 원본 3D 모델을 변환한 리소스입니다. 에셋을 다시 만들려면 원본의 GLB 내보내기를 실행한 뒤 `python unity/Tools/World/convert_hideout.py <GLB 폴더>`를 실행합니다. [오두막 원본과 내보내기 도구](https://github.com/kdkrkwhr/notebook-pets/tree/ac1eb74/prototypes/buddy-3d/hideout)

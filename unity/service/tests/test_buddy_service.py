@@ -214,6 +214,7 @@ if (args.includes('--help')) {
 } else if (args.includes('login')) {
   console.log('Logged in using ChatGPT');
 } else {
+  if (args[args.indexOf('--model') + 1] !== 'test-vision') process.exit(4);
   const input = fs.readFileSync(0, 'utf8');
   let png, prompt;
   if (args.includes('--image')) {
@@ -228,12 +229,57 @@ if (args.includes('--help')) {
   fs.appendFileSync(calls, 'one\n');
 }
 """, 'utf-8')
-            req = dict(op='analyze', provider=provider, image=drawing(color))
+            profile = dict(provider=provider, cliPath=str(folder / (provider + '.cmd')), model='test-vision')
+            self.assertTrue(self.child(dict(op='check-ai', **profile), path)['ok'])
+            self.assertTrue(self.child(dict(op='set-ai', **profile), path)['ok'])
+            req = dict(op='analyze', image=drawing(color))
             draft = self.child(req, path)
             self.assertTrue(draft['ok'], draft['error'])
             self.assertEqual(draft['phase'], 'draft')
             self.assertEqual(self.child(req, path), draft)
         self.assertEqual(calls.read_text('utf-8').splitlines(), ['one', 'one'])
+
+    def test_settings_survive_restart_and_do_not_replace_existing_buddy(self):
+        draft = self.call(self.request)
+        born = self.child(self.confirm(draft))
+        self.assertTrue(self.child(dict(op='set-ai', provider='codex', model='model-01'))['ok'])
+        self.assertFalse(self.child(dict(op='set-ai', provider='claude', model='--bad'))['ok'])
+        self.assertFalse(self.child(dict(op='set-ai', provider='claude', cliPath='missing.exe'))['ok'])
+        saved = self.child(dict(op='load'))
+        self.assertEqual(saved['settings']['codex']['model'], 'model-01')
+        self.assertEqual(saved['settings']['active'], 'codex')
+        self.assertEqual(saved['image'], born['image'])
+        self.assertEqual(saved['draftId'], born['draftId'])
+        self.assertEqual(saved['phase'], 'born')
+        swapped = self.child(dict(op='set-ai', provider='claude', model='sonnet'))
+        self.assertEqual(swapped['settings']['active'], 'claude')
+        self.assertEqual(swapped['settings']['codex']['model'], 'model-01')
+        self.assertEqual(self.infer.call_count, 1)
+
+    def test_upload_orientation_alpha_and_size_without_analysis(self):
+        for fmt in ('PNG', 'JPEG', 'WEBP'):
+            with self.subTest(fmt=fmt):
+                src = Image.new('RGBA', (3000, 600), (150, 180, 45, 0))
+                src.paste((12, 32, 233, 255), (200, 100, 900, 400))
+                data = BytesIO()
+                if fmt == 'JPEG':
+                    exif = Image.Exif()
+                    exif[274] = 6
+                    src.convert('RGB').save(data, format=fmt, exif=exif)
+                else:
+                    src.save(data, format=fmt)
+                prepared = self.child(dict(op='prepare-image', image=base64.b64encode(data.getvalue()).decode()))
+                self.assertTrue(prepared['ok'], prepared)
+                png = base64.b64decode(prepared['image'])
+                with Image.open(BytesIO(png)) as img:
+                    self.assertEqual(img.format, 'PNG')
+                    self.assertLessEqual(len(png), 4 * 1024 * 1024)
+                    self.assertEqual(img.size, (410, 2048) if fmt == 'JPEG' else (2048, 410))
+                    if fmt != 'JPEG':
+                        self.assertEqual(img.getpixel((0, 0))[3], 0)
+        self.assertFalse(self.child(dict(op='prepare-image', image='!!!!'))['ok'])
+        self.assertEqual(self.child(dict(op='load'))['phase'], 'empty')
+        self.infer.assert_not_called()
 
     def test_checksums_and_foreign_save(self):
         self.call(self.request)

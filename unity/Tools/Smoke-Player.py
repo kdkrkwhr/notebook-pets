@@ -4,10 +4,12 @@ import base64
 import ctypes as C
 from ctypes import wintypes as W
 import hashlib
+from io import BytesIO
 import json
 import math
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import time
@@ -38,6 +40,9 @@ class Desktop:
         self.callback = C.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
         for name, result, args in [
             ('EnumWindows', W.BOOL, [self.callback, W.LPARAM]),
+            ('EnumChildWindows', W.BOOL, [W.HWND, self.callback, W.LPARAM]),
+            ('GetDlgItem', W.HWND, [W.HWND, C.c_int]),
+            ('SendMessageW', W.LPARAM, [W.HWND, W.UINT, W.WPARAM, W.LPARAM]),
             ('GetWindowThreadProcessId', W.DWORD, [W.HWND, C.POINTER(W.DWORD)]),
             ('IsWindowVisible', W.BOOL, [W.HWND]), ('GetForegroundWindow', W.HWND, []),
             ('SetForegroundWindow', W.BOOL, [W.HWND]), ('ShowWindow', W.BOOL, [W.HWND, C.c_int]),
@@ -149,6 +154,10 @@ class Desktop:
         finally:
             self.key(0x11, up=True)
         time.sleep(0.1)
+        if not value:
+            self.key(0x08)
+            self.key(0x08, up=True)
+            return
         utf16 = value.encode('utf-16-le')
         for i in range(0, len(utf16), 2):
             unit = int.from_bytes(utf16[i:i+2], 'little')
@@ -156,10 +165,79 @@ class Desktop:
             self.key(0, up=True, char=unit)
             time.sleep(0.05)
 
+    def file_dialog(self, pid):
+        hwnd = self.u.GetForegroundWindow()
+        owner = W.DWORD()
+        name = C.create_unicode_buffer(128)
+        self.u.GetWindowThreadProcessId(hwnd, C.byref(owner))
+        self.u.GetClassNameW(hwnd, name, len(name))
+        return hwnd if owner.value == pid and name.value == '#32770' else None
+
+    def file_edit(self, hwnd):
+        edits = []
+        @self.callback
+        def collect(child, _):
+            cls = C.create_unicode_buffer(64)
+            self.u.GetClassNameW(child, cls, len(cls))
+            if cls.value == 'Edit' and self.u.IsWindowVisible(child):
+                edits.append(child)
+            return True
+        self.u.EnumChildWindows(hwnd, collect, 0)
+        return edits[-1] if edits else None
+
+    def select_file(self, pid, path, wait):
+        dialog = wait(lambda: self.file_dialog(pid), 'owned native file chooser', 20)
+        edit = wait(lambda: self.file_edit(dialog), 'native filename field', 10)
+        if self.file_dialog(pid) != dialog:
+            raise RuntimeError('The file chooser changed before selection.')
+        filename = C.create_unicode_buffer(str(path))
+        self.u.SendMessageW(edit, 0x000C, 0, C.addressof(filename))
+        actual = C.create_unicode_buffer(len(filename) + 1)
+        self.u.SendMessageW(edit, 0x000D, len(actual), C.addressof(actual))
+        if actual.value != str(path):
+            raise RuntimeError('The native chooser did not accept the exact fixture path.')
+        button = self.u.GetDlgItem(dialog, 1)
+        bounds = W.RECT()
+        if not button or not self.u.GetWindowRect(button, C.byref(bounds)):
+            raise RuntimeError('The native Open button is unavailable.')
+        point = W.POINT((bounds.left + bounds.right)//2, (bounds.top + bounds.bottom)//2)
+        if self.file_dialog(pid) != dialog or self.u.WindowFromPoint(point) != button:
+            raise RuntimeError('Another window covers the file chooser.')
+        self.u.SetCursorPos(point.x, point.y)
+        time.sleep(.06)
+        self.mouse(True)
+        try:
+            time.sleep(.08)
+        finally:
+            self.mouse(False)
+
+
+def upload_evidence(path):
+    """Compute the prepared orientation, size and RGBA pixels independently of the player."""
+    from PIL import Image, ImageOps
+    content = path.read_bytes()
+    if len(content) > 16 * 1024 * 1024:
+        raise ValueError('Upload fixture exceeds 16 MiB.')
+    with Image.open(BytesIO(content), formats=('PNG', 'JPEG', 'WEBP')) as src:
+        if max(src.size) > 4096 or getattr(src, 'is_animated', False):
+            raise ValueError('Use a still upload fixture of at most 4096 pixels per side.')
+        source_size = list(src.size)
+        rgba = ImageOps.exif_transpose(src).convert('RGBA')
+    rgba.thumbnail((2048, 2048), Image.Resampling.LANCZOS)
+    while True:
+        buf = BytesIO()
+        rgba.save(buf, format='PNG')
+        if buf.tell() <= 4 * 1024 * 1024:
+            break
+        rgba.thumbnail(tuple(max(1, n * 3 // 4) for n in rgba.size), Image.Resampling.LANCZOS)
+    return dict(kind='upload', file=path.name, sourceSize=source_size, size=list(rgba.size),
+                sourceSha256=hashlib.sha256(content).hexdigest(), rgbaSha256=hashlib.sha256(rgba.tobytes()).hexdigest())
+
 
 class Smoke:
     def __init__(self, args):
         self.args = args
+        self.upload = args.upload.resolve(strict=True) if getattr(args, 'upload', None) else None
         self.player = args.player.resolve(strict=True)
         self.out = args.out.resolve()
         self.profile = self.out / 'profile'
@@ -263,7 +341,7 @@ class Smoke:
         time.sleep(0.1)
 
     def click(self, control):
-        state = self.state()
+        state = self.observe(lambda s:any(b['id'] == control for b in s['controls']), 'visible control ' + control, 10)
         box = self.hit(state, control)
         self.click_at(state, box['x'] + box['w']/2, box['y'] + box['h']/2)
 
@@ -358,14 +436,129 @@ class Smoke:
         tmp.write_text(json.dumps(self.checkpoint, ensure_ascii=False, indent=2), encoding='utf-8')
         tmp.replace(self.checkpoint_file)
 
+    def open_settings(self):
+        self.click('settings.open')
+        return self.observe(lambda s:s['settingsOpen'], 'open AI settings')
+
+    def close_settings(self):
+        self.click('settings.close')
+        return self.observe(lambda s:not s['settingsOpen'], 'closed AI settings')
+
+    def type_setting(self, control, field, value):
+        self.click(control)
+        self.desktop.replace_text(value)
+        self.observe(lambda s:s[field] == value, 'text in ' + control, 8)
+
+    def edit_profile(self, key, path, model):
+        self.click('settings.' + key)
+        self.observe(lambda s:s['settingsProvider'] == key, 'editing ' + key)
+        self.type_setting('settings.path', 'settingsPath', path)
+        self.type_setting('settings.model', 'settingsModel', model)
+
+    def save_profile(self, key, path, model):
+        self.click('settings.save')
+        self.observe(lambda s:not s['settingsOpen'] and not s['working'] and s['provider'] == key, 'saved ' + key)
+        settings = self.persisted()['settings']
+        self.require(settings['active'] == key and settings['configured'] and settings[key] == dict(path=path, model=model),
+                     'Saved provider profile differs from the edited fields.')
+        return settings
+
+    def configure(self):
+        initial = self.persisted()['settings']
+        previous = initial['active']
+        other = 'codex' if previous == 'claude' else 'claude'
+        self.open_settings()
+        self.capture('01-settings')
+        self.edit_profile(other, str(self.out/'cancel-only.exe'), 'cancel-only-model')
+        self.require(self.state()['provider'] == previous, 'Unsaved selection changed the active provider.')
+        self.capture('01a-settings-unsaved')
+        closed = self.close_settings()
+        self.require(closed['provider'] == previous and self.persisted()['settings'] == initial,
+                     'Closing AI settings saved a discarded edit.')
+
+        self.open_settings()
+        self.edit_profile(other, '', 'qa-stored-model')
+        changed = self.save_profile(other, '', 'qa-stored-model')
+        self.stop()
+        restored = self.launch('empty')
+        self.require(restored['provider'] == other and self.persisted()['settings'] == changed,
+                     'The alternate profile did not persist after restarting the player.')
+
+        desired = self.args.provider
+        cli = getattr(self.args, 'cli_path', None)
+        if cli:
+            cli = str(Path(cli).resolve(strict=True))
+        else:
+            candidate = shutil.which(desired)
+            native = Path.home()/'.local'/'bin'/f'{desired}.exe'
+            cli = str(Path(candidate).resolve()) if candidate else (str(native) if native.is_file() else '')
+        model = getattr(self.args, 'model', '')
+        self.open_settings()
+        self.edit_profile(desired, cli, model)
+        self.click('settings.check')
+        checked = self.observe(lambda s:not s['working'] and '로그인 확인 완료' in s['settingsStatus'],
+                               'non-inference CLI login check', 95)
+        self.require(checked['provider'] == other and self.persisted()['settings'] == changed and self.analyze_clicks == 0,
+                     'Connection check changed the saved selection or requested analysis.')
+        self.capture('01b-settings-checked')
+        active = self.save_profile(desired, cli, model)
+        self.stop()
+        restored = self.launch('empty')
+        self.require(restored['provider'] == desired and self.persisted()['settings'] == active,
+                     'Chosen profile did not survive player restart.')
+        dialog = self.open_settings()
+        self.require(dialog['settingsPath'] == cli and dialog['settingsModel'] == model and dialog['settingsProvider'] == desired,
+                     'Reopened settings do not contain the saved CLI path and model.')
+        self.capture('01c-settings-restored')
+        self.close_settings()
+        self.remember(settingsChecks=dict(cancel=True, change=True, loginWithoutGeneration=True,
+                                          restart=True, active=desired, model=model, cli=Path(cli).name if cli else 'auto'))
+
+    def settings_access(self, phase, frame):
+        before = self.open_settings()
+        self.require(before['phase'] == phase and before['settingsProvider'] == before['provider'],
+                     'Settings did not open on the active provider during ' + phase)
+        self.capture(frame)
+        after = self.close_settings()
+        self.require(after['phase'] == phase and before['provider'] == after['provider'],
+                     'Closing settings changed the current companion or provider.')
+
+    def prepare_upload(self):
+        self.click('mode.upload')
+        self.observe(lambda s:s['uploadMode'] and not s['uploadReady'] and not s['hasInk'], 'empty upload mode')
+        self.click('import')
+        self.desktop.select_file(self.proc.pid, self.upload, self.wait)
+        self.observe(lambda s:s['uploadMode'] and s['uploadReady'] and not s['hasInk'] and not s['working'],
+                     'selected fixture, with a blank drawing canvas', 100)
+        self.capture('02a-upload-selected')
+        self.click('upload.edit')
+        self.observe(lambda s:not s['uploadMode'] and s['hasInk'] and s['canUndo'], 'editable upload copy')
+        self.capture('02b-upload-edit-copy')
+        self.click('undo')
+        self.observe(lambda s:not s['hasInk'], 'undo imported working copy')
+        self.click('mode.upload')
+        self.observe(lambda s:s['uploadMode'] and s['uploadReady'] and not s['hasInk'], 'original upload ready for generation')
+        self.capture('02c-upload-for-analysis')
+
     def analyze_once(self):
         self.require(not self.args.resume, 'Resumed runs cannot request analysis.')
         self.launch('empty')
         self.capture('01-studio')
-        self.draw()
-        self.click('provider.' + self.args.provider)
-        self.observe(lambda s:s['provider'] == self.args.provider and s['hasInk'], 'provider and drawing')
-        self.capture('02-drawing')
+        evidence = upload_evidence(self.upload) if self.upload else dict(kind='drawing', size=[512, 512])
+        self.remember(input=evidence)
+        self.configure()
+        self.click('mode.draw')
+        self.observe(lambda s:not s['uploadMode'] and not s['hasInk'], 'blank drawing mode')
+        if self.upload:
+            self.prepare_upload()
+        else:
+            self.draw()
+            self.observe(lambda s:not s['uploadMode'] and s['hasInk'], 'finished drawing')
+            self.capture('02-drawing')
+        ready = self.state()
+        self.require(ready['provider'] == self.args.provider, 'The analysis control uses the wrong profile.')
+        self.remember(analysisInput=dict(provider=ready['provider'], uploadMode=ready['uploadMode'],
+                                         uploadReady=ready['uploadReady'], canvasHasInk=ready['hasInk']))
         print('Sending one analysis request via ' + self.args.provider, flush=True)
         self.click('analyze')
         self.analyze_clicks += 1
@@ -382,9 +575,20 @@ class Smoke:
 
     def verify_drawing(self, raw):
         original = base64.b64decode(raw['image'], validate=True)
-        self.require(original[:8] == b'\x89PNG\r\n\x1a\n' and
-                     int.from_bytes(original[16:20], 'big') == 512 and int.from_bytes(original[20:24], 'big') == 512,
-                     'Archived drawing is not the original 512 × 512 PNG.')
+        evidence = self.checkpoint.get('input')
+        if getattr(self, 'upload', None):
+            current = upload_evidence(self.upload)
+            self.require(not evidence or current == evidence, 'Upload fixture differs from the evidence recorded before analysis.')
+            evidence = current
+        evidence = evidence or dict(kind='drawing', size=[512, 512])
+        size = [int.from_bytes(original[16:20], 'big'), int.from_bytes(original[20:24], 'big')]
+        self.require(original[:8] == b'\x89PNG\r\n\x1a\n' and size == evidence['size'],
+                     f'Archived PNG dimensions {size} do not match the expected {evidence["size"]}.')
+        if evidence['kind'] == 'upload':
+            from PIL import Image
+            with Image.open(BytesIO(original)) as decoded:
+                rgba_hash = hashlib.sha256(decoded.convert('RGBA').tobytes()).hexdigest()
+            self.require(rgba_hash == evidence['rgbaSha256'], 'Archived RGBA pixels differ from the selected upload.')
         archive = self.out/'drawing.png'
         if archive.exists():
             self.require(archive.read_bytes() == original, 'Archived drawing changed. Existing evidence was preserved.')
@@ -395,13 +599,14 @@ class Smoke:
                            'recipeSha256':hashlib.sha256(raw['recipeJson'].encode()).hexdigest()}.items():
             self.require(key not in self.checkpoint or self.checkpoint[key] == value, 'Saved evidence mismatch: ' + key)
             self.checkpoint[key] = value
-        self.remember()
+        self.remember(input=evidence)
 
     def review(self, raw):
         draft = self.launch('draft')
         self.require(draft['draftId'] == raw['draftId'] and draft['preview'], 'Saved preview did not reopen.')
         self.remember(suggested={k:draft[k] for k in ('name', 'species', 'element')})
         self.capture('05-reopened-draft')
+        self.settings_access('draft', '05a-draft-settings')
         self.click('species.next')
         self.click('element.next')
         self.click('name')
@@ -452,6 +657,7 @@ class Smoke:
             self.capture('00-resumed-existing')
         confirmed = self.checkpoint.get('confirmed') or {k:raw[k] for k in ('name', 'species', 'element')}
         self.require(all(born[k] == v for k, v in confirmed.items()), 'Saved companion differs from reviewed choices.')
+        self.settings_access('born', '07a-home-settings')
         if born['zone'] == 'room' and 'yardPosition' not in self.checkpoint:
             self.click('door')
             born = self.observe(lambda s:s['zone'] == 'yard', 'return to yard', 50)
@@ -481,6 +687,8 @@ class Smoke:
             'launches': self.launches, 'draftId': raw['draftId'], 'pngSha256': self.checkpoint['pngSha256'],
             'suggested': self.checkpoint.get('suggested'), 'confirmedReviewRecorded': 'confirmed' in self.checkpoint,
             'confirmed': {k:saved[k] for k in ('name', 'species', 'element')},
+            'input': self.checkpoint.get('input'), 'analysisInput': self.checkpoint.get('analysisInput'),
+            'settingsChecks': self.checkpoint.get('settingsChecks'),
             'yardPosition': self.checkpoint['yardPosition'], 'resumedRoomPosition': [resumed['x'], resumed['z']],
             'frames': [p.name for p in sorted(self.frames.glob('*.png'))],
         }
@@ -494,6 +702,9 @@ def main():
     parser.add_argument('--out', type=Path, required=True, help='QA directory for the profile, frames and report')
     parser.add_argument('--resume', action='store_true', help='Continue from a saved QA draft or companion; no AI requests')
     parser.add_argument('--provider', choices=('claude', 'codex'), default='claude')
+    parser.add_argument('--upload', type=Path, help='Select this PNG, JPEG or WebP in the native picker; requires Pillow for pixel verification')
+    parser.add_argument('--cli-path', type=Path, help='Explicit executable for the provider profile; defaults to the detected installation')
+    parser.add_argument('--model', default='', help='Provider model ID; the empty default uses the CLI default')
     parser.add_argument('--name', default='잉크별', help='Name typed into the real review form')
     parser.add_argument('--timeout', type=int, default=350, help='Seconds to wait for the one explicit AI analysis')
     args = parser.parse_args()

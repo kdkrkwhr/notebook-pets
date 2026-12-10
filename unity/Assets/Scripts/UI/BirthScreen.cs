@@ -18,7 +18,11 @@ namespace NoteBuddy.UnityGame
         private string previewError, failure, lastOp, working, chosenName = "", phase = "loading";
         private int speciesIndex, elementIndex, pigment, brush = 1;
         private bool erasing;
-        private string provider = "claude";
+        private AiSettings settings = new AiSettings();
+        private bool settingsOpen, uploadMode;
+        private string settingsProvider, settingsPath, settingsModel, settingsStatus, uploadName, uploadPng;
+        private Texture2D uploaded;
+        private Rect homeSettings;
         private float scale, vw, vh;
         private Vector2 registrationOffset, scroll, errorScroll;
         private Rect homeInfo, homeDoor, homeHint, homeSaveError;
@@ -33,11 +37,11 @@ namespace NoteBuddy.UnityGame
         {
             get {
                 if (current == null) return false;
-                if (current.phase != "born" || current.failure != null) return true;
+                if (current.phase != "born" || current.failure != null || current.settingsOpen) return true;
                 Vector3 mouse = Input.mousePosition;
                 Vector2 p = new Vector2(mouse.x, Screen.height - mouse.y) / Mathf.Max(current.scale, 0.01f);
                 return current.homeInfo.Contains(p) || current.homeDoor.Contains(p) || current.homeHint.Contains(p) ||
-                    current.homeSaveError.Contains(p);
+                    current.homeSaveError.Contains(p) || current.homeSettings.Contains(p);
             }
         }
 
@@ -71,6 +75,7 @@ namespace NoteBuddy.UnityGame
             page?.Dispose();
             if (model != null) Destroy(model);
             if (original != null) Destroy(original);
+            if (uploaded != null) Destroy(uploaded);
         }
 
         private void OnApplicationFocus(bool focused)
@@ -92,6 +97,7 @@ namespace NoteBuddy.UnityGame
                 if (this == null) return;
                 if (reply == null || !reply.ok)
                     throw new InvalidOperationException(string.IsNullOrWhiteSpace(reply?.error) ? "저장소에서 응답을 받지 못했어요." : reply.error);
+                if (reply.settings != null) settings = reply.settings;
                 if (reply.phase == "empty")
                 {
                     if (request.op != "load") throw new InvalidOperationException("저장된 탄생 기록을 확인할 수 없어요.");
@@ -185,10 +191,11 @@ namespace NoteBuddy.UnityGame
             GUI.depth = -20;
             controls.Clear();
             registrationOffset = Vector2.zero;
-            GUI.enabled = failure == null && !IsBusy;
+            GUI.enabled = failure == null && !IsBusy && !settingsOpen;
             if (phase == "born") DrawHome();
             else DrawStudio();
             GUI.enabled = previousEnabled;
+            if (settingsOpen) DrawAiSettings();
             if (failure != null) DrawFailure();
             GUI.matrix = savedMatrix;
         }
@@ -226,25 +233,19 @@ namespace NoteBuddy.UnityGame
                 top += bodyY;
                 panelY += bodyY;
             }
-            ink.Text(new Rect(left, top, width, 45), draft ? "동료의 탄생 기록" : "동료를 그려요", 33, Forest, true, true);
-            if (!draft && Action("import", new Rect(left + width - 110, top + 4, 110, 35), "그림 열기"))
+            ink.Text(new Rect(left, top, width, 45), draft ? "동료의 탄생 기록" : "버디 만들기", 33, Forest, true, true);
+            if (!draft)
             {
-                Texture2D imported = null;
-                try
-                {
-                    imported = ImportDrawing.Pick();
-                    if (imported != null) page.Import(imported);
-                }
-                catch (Exception e) { failure = e.Message; lastOp = "import"; }
-                finally { if (imported != null) Destroy(imported); }
+                if (Action("mode.draw", new Rect(left + width - 205, top + 5, 94, 35), "직접 그리기", selected:!uploadMode)) uploadMode = false;
+                if (Action("mode.upload", new Rect(left + width - 106, top + 5, 106, 35), "이미지 업로드", selected:uploadMode)) uploadMode = true;
             }
             ink.Text(new Rect(left + 1, top + 47, width, 23), draft ? "그림에서 태어난 모습을 살펴보고 이름을 지어 주세요." :
-                "형태와 색을 마음껏 담아 보세요. 이 그림이 동료의 원본이 돼요.", 14, Dim);
+                uploadMode ? "준비한 이미지를 골라 3D 버디로 만들어 보세요." : "공책에 버디의 모습과 색을 담아 주세요.", 14, Dim);
             Rect board = new Rect(left, panelY, boardWidth, panelH);
             Rect tools = narrow ? new Rect(left, board.yMax + 15, width, toolsH) :
                 new Rect(board.xMax + 20, panelY, width - boardWidth - 20, toolsH);
             if (draft) { DrawPreview(board); DrawReview(tools); }
-            else { DrawCanvas(board); DrawTools(tools); }
+            else { if (uploadMode) DrawUpload(board); else DrawCanvas(board); DrawTools(tools); }
             if (narrow) GUI.EndScrollView();
             registrationOffset = Vector2.zero;
         }
@@ -262,7 +263,9 @@ namespace NoteBuddy.UnityGame
                 Fill(new Rect(pad + 155, 23, 1, 17), Hex("607264"));
                 ink.Text(new Rect(pad + 172, 17, 100, 30), "그림 공방", 15, Hex("D4DFCE"));
             }
-            float start = vw - pad - 221;
+            if (Action("settings.open", new Rect(vw - pad - 104, 14, 104, 34), "활성 AI 설정", phase != "loading")) OpenSettings();
+            if (narrow) return;
+            float start = vw - pad - 339;
             string[] steps = { "그리기", "탄생 기록", "은신처" };
             int active = phase == "draft" ? 1 : 0;
             for (int i = 0; i < steps.Length; i++)
@@ -276,6 +279,7 @@ namespace NoteBuddy.UnityGame
 
         private void Register(string id, Rect r)
         {
+            if (settingsOpen && !id.StartsWith("settings.", StringComparison.Ordinal)) return;
             if (failure != null && !id.StartsWith("error.", StringComparison.Ordinal)) return;
             controls[id] = new Rect((r.x + registrationOffset.x) * scale, (r.y + registrationOffset.y) * scale,
                 r.width * scale, r.height * scale);
@@ -308,7 +312,7 @@ namespace NoteBuddy.UnityGame
             Frame(dialog, DarkLine, Paper, 12);
             float x = dialog.x + 24, w = dialog.width - 48;
             ink.Text(new Rect(x, dialog.y + 15, w, 42), lastOp == "birth" ? "탄생 기록을 저장하지 못했어요" :
-                lastOp == "analyze" ? "그림 분석을 마치지 못했어요" : "스케치북을 열지 못했어요", 22, Ink, true);
+                lastOp == "analyze" ? "그림 분석을 마치지 못했어요" : lastOp == "import" ? "이미지를 열지 못했어요" : "스케치북을 열지 못했어요", 22, Ink, true);
             Rect viewport = new Rect(x, dialog.y + 69, w, 116);
             GUIStyle textStyle = ink.Style(14, anchor:TextAnchor.UpperLeft, wrap:true);
             float contentH = Mathf.Max(viewport.height, textStyle.CalcHeight(new GUIContent(failure), w - 20) + 5);

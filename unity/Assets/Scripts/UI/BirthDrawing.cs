@@ -95,7 +95,13 @@ namespace NoteBuddy.UnityGame
             Rect second = new Rect(area.x, first.yMax + 12, area.width, area.height - firstHeight - 12);
             Frame(first, Line, Paper, 12);
             Frame(second, Line, Paper, 12);
-            float x = area.x + 21, width = area.width - 42;
+            if (uploadMode) DrawUploadInfo(first); else DrawPenTools(first);
+            DrawCreate(second);
+        }
+
+        private void DrawPenTools(Rect first)
+        {
+            float x = first.x + 21, width = first.width - 42;
             ink.Text(new Rect(x, first.y + 12, width, 31), "그리기 도구", 20, Forest, true);
             float third = (width - 12)/3;
             float rowY = first.y + 53;
@@ -132,23 +138,27 @@ namespace NoteBuddy.UnityGame
                 ink.Text(new Rect(cx + 11, chip.y, chip.width - 26, chip.height), sizes[i], 13, Ink, i == brush);
             }
 
-            ink.Text(new Rect(x, second.y + 11, width, 32), "그림 분석", 20, Forest, true);
-            ink.Text(new Rect(x, second.y + 46, width, 26), "사용할 로컬 CLI", 13, Dim, true);
-            float half = (width - 8)/2;
-            if (Action("provider.claude", new Rect(x, second.y + 78, half, 37), "Claude Code", selected:provider == "claude"))
-                provider = "claude";
-            if (Action("provider.codex", new Rect(x + half + 8, second.y + 78, half, 37), "Codex", selected:provider == "codex"))
-                provider = "codex";
-            string hint = working == "analyze" ? "완료되면 동료의 3D 모습이 열려요." : page.HasInk ?
-                "선택한 CLI에 그림을 한 번 보내 3D 모습을 만들어요." : "종이에 한 획을 그리면 분석할 수 있어요.";
+        }
+
+        private void DrawCreate(Rect second)
+        {
+            float x = second.x + 21, width = second.width - 42;
+            bool ready = uploadMode ? uploaded != null : page.HasInk;
+            ink.Text(new Rect(x, second.y + 11, width, 32), "3D 버디 생성", 20, Forest, true);
+            ink.Text(new Rect(x, second.y + 52, width, 23), "활성 AI", 13, Dim);
+            string modelName = settings.Profile(settings.active).model;
+            ink.Text(new Rect(x, second.y + 77, width, 35), AiLabel(settings.active) +
+                (string.IsNullOrEmpty(modelName) ? "" : " · " + modelName), 18, Forest, true);
+            string hint = working == "analyze" ? "버디의 모습을 만드는 중이에요." : ready ?
+                "생성을 누르면 활성 AI에 이 그림을 한 번 보냅니다." : uploadMode ? "사용할 이미지 파일을 골라 주세요." : "공책에 버디를 그려 주세요.";
             ink.Text(new Rect(x, second.y + 118, width, Mathf.Max(32, second.height - 187)), hint,
                 13, Dim, wrap:true);
             Rect submit = new Rect(x, second.yMax - 63, width, 45);
-            if (Action("analyze", submit, working == "analyze" ? "그림 분석 중…" : "그림 분석하기", page.HasInk, primary:true))
+            if (Action("analyze", submit, working == "analyze" ? "버디 생성 중…" : "이 그림으로 버디 만들기", ready, primary:true))
             {
                 page.End();
-                _ = Request(new GameRequest { op = "analyze", provider = provider,
-                    image = Convert.ToBase64String(ImageConversion.EncodeToPNG(page.Texture)) });
+                _ = Request(new GameRequest { op = "analyze",
+                    image = uploadMode ? uploadPng : Convert.ToBase64String(ImageConversion.EncodeToPNG(page.Texture)) });
             }
         }
     }
