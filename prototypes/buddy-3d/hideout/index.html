@@ -1,0 +1,43 @@
+<!doctype html><html lang="ko"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>책갈피 오두막 · 노트버디</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:light;--ink:#283f38;--line:#253a322a;--paper:#fffaea;--fern:#2d5147}body{margin:0;background:#eae3ce;color:var(--ink);font-family:"Malgun Gothic",system-ui,sans-serif}
+main{position:relative;height:100svh;min-height:350px;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 40% 30%,#fbf3db 0%,#ece5cc 57%,#d3d1ba 100%)}
+main[data-place=room]{background:radial-gradient(ellipse at 39% 26%,#fff1d4 0%,#eee1c8 55%,#d4c4ab 100%)}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+header{position:absolute;top:clamp(16px,3.5vh,42px);left:clamp(16px,3.8vw,70px);pointer-events:none}
+header p{font-size:12px;letter-spacing:.12em;color:#556b59;font-weight:700;margin:0 0 6px;display:flex;align-items:center;gap:8px}
+header p:before{content:"";display:block;background:#ad654d;width:8px;height:14px;clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%)}
+h1{font-family:"Malgun Gothic",serif;font-size:clamp(24px,3.4vw,52px);letter-spacing:-.09em;font-weight:750;line-height:1.1;margin:0;text-shadow:0 1px #faf0d7}
+#place-label{display:flex;align-items:center;gap:7px;color:#526654;font-weight:600;font-size:13px;margin-top:9px}
+#place-label:before{content:"";width:16px;height:1px;background:currentColor}
+.tools{position:absolute;right:clamp(14px,3vw,55px);top:clamp(14px,3.4vh,40px);display:flex;align-items:center;gap:7px}
+select,button{font:inherit;color:inherit}button,select{cursor:pointer}
+.pet{position:relative;background:#fffbebed;border:1px solid var(--line);border-radius:25px;display:flex;align-items:center;padding:4px 8px 4px 4px;box-shadow:0 3px 12px #61543813;max-width:185px}
+.pet img{width:33px;height:33px;object-fit:contain;border-radius:50%;background:#fff;border:1px solid #d7d9bd}
+select{font-size:13px;font-weight:700;border:0;margin-left:3px;padding:3px;max-width:125px;background:transparent}
+button{border:1px solid var(--line);background:var(--paper);border-radius:50px;font-weight:650;padding:11px 19px;font-size:14px;box-shadow:0 2px 7px #775c3b15}
+button:hover{filter:brightness(1.04)}button:focus-visible,select:focus-visible,canvas:focus-visible{outline:3px solid #609a89;outline-offset:-3px}
+#homeview{height:42px;width:42px;padding:0;font-size:23px;line-height:1}
+footer{position:absolute;bottom:clamp(12px,3vh,28px);left:0;right:0;display:flex;align-items:center;flex-direction:column;pointer-events:none;gap:7px}
+footer .actions{display:flex;gap:7px;pointer-events:auto}#door{background:var(--fern);color:#fff3d7;border:1px solid #224136}
+#hint{font-size:12px;color:#536052;text-align:center;margin:0;background:#f6efdacc;border-radius:12px;padding:3px 11px}
+#message{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);border-radius:8px;padding:6px 12px;font-size:13px;margin:0;background:#fdf6e3ed;white-space:nowrap}
+#message:empty{display:none}dialog{padding:20px;background:var(--paper);border:1px solid #b9ac8e;border-radius:15px;color:var(--ink);max-width:min(390px,90vw);text-align:center;box-shadow:0 12px 70px #25382f38}
+dialog::backdrop{background:#33483b64}dialog h2{font-size:20px;margin:4px 0 14px}dialog img{display:block;width:min(280px,60vw);aspect-ratio:1;object-fit:contain;margin:0 auto 16px;background:#fff;border:8px solid #ba976e}
+[hidden]{display:none!important}@media(max-width:650px){header{top:14px;left:14px}.tools{right:10px;top:12px;gap:3px}header p{font-size:10px}h1{font-size:25px}#homeview{height:34px;width:34px;font-size:19px}.pet img{width:26px;height:26px}.pet select{max-width:98px;font-size:12px}#hint{font-size:10px}button{font-size:13px;padding:9px 15px}}
+</style>
+<style>
+.zoom{position:absolute;bottom:clamp(15px,4vh,44px);right:clamp(12px,3vw,55px);display:flex;flex-direction:column;background:#fffbeced;border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.zoom button{box-shadow:none;background:transparent;border:0;border-radius:0;padding:4px 9px;font-size:18px}.zoom button+button{border-top:1px solid var(--line)}
+</style>
+<main data-place="yard"><canvas tabindex="0" aria-label="책갈피 오두막. 바닥을 클릭하거나 방향키로 버디를 이동하세요."></canvas>
+<header><p>노트버디 · 나의 아지트</p><h1>책갈피 오두막</h1><div id="place-label">개울가 마당</div></header>
+<div class="tools"><label class="pet"><img id="thumb" alt=""><select id="buddy" aria-label="함께 있는 버디"></select></label><button id="homeview" title="기본 시점" aria-label="기본 시점">⟲</button></div>
+<p id="message" role="status">집을 여는 중…</p>
+<div class="zoom"><button id="closer" aria-label="확대" title="확대">+</button><button id="wider" aria-label="축소" title="축소">−</button></div>
+<footer><div class="actions"><button id="door">현관으로 가기</button><button id="art" hidden>내 그림 보기</button></div>
+<p id="hint">바닥 클릭 · 이동　 드래그 · 회전　 휠 · 확대</p></footer>
+<dialog id="portrait"><h2>나의 첫 그림</h2><img id="original" alt="선택한 버디의 원본 그림"><form method="dialog"><button>닫기</button></form></dialog>
+</main><script id="drawings" type="application/json">__DRAWINGS__</script><script>__BUNDLE__</script></html>
