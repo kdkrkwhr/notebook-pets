@@ -10,6 +10,7 @@ namespace NoteBuddy.UnityGame
     internal sealed class Scenery : MonoBehaviour
     {
         private readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
+        private readonly List<MeshCollider> floors = new List<MeshCollider>();
         private Material portraitPaint;
         private Transform portraitSurface;
         public Bounds DoorBounds { get; private set; }
@@ -98,6 +99,13 @@ namespace NoteBuddy.UnityGame
                     obj.AddComponent<MeshFilter>().sharedMesh = mesh;
                     var renderer = obj.AddComponent<MeshRenderer>();
                     renderer.sharedMaterial = material;
+                    if (path.Contains("/디딤돌/") || path.Contains("/물가와 돌다리/") ||
+                        path.Contains("/현관 매트/") || path.EndsWith("/직조 러그", StringComparison.Ordinal))
+                    {
+                        var floor = obj.AddComponent<MeshCollider>();
+                        floor.sharedMesh = mesh;
+                        floors.Add(floor);
+                    }
                     if (material.renderQueue == (int)RenderQueue.Transparent)
                         renderer.shadowCastingMode = ShadowCastingMode.Off;
                     if (path.Contains("/현관/") || path.Contains("/현관 매트/"))
@@ -113,6 +121,24 @@ namespace NoteBuddy.UnityGame
                 }
             }
             Resources.UnloadAsset(asset);
+        }
+
+        // The route supplies the nominal floor and bridge height. Sample just the
+        // walkable dressing so a foot or blob lands on top of a stone, mat or plank.
+        public Vector3 SampleFloor(Vector3 nominal, out Vector3 normal)
+        {
+            normal = Vector3.up;
+            var ray = new Ray(transform.TransformPoint(nominal + Vector3.up * .16f), -transform.up);
+            float nearest = .26f;
+            var floor = nominal;
+            foreach (var surface in floors)
+            {
+                if (!surface.Raycast(ray, out var hit, nearest) || Vector3.Dot(hit.normal, transform.up) < .65f) continue;
+                nearest = hit.distance;
+                floor.y = transform.InverseTransformPoint(hit.point).y;
+                normal = transform.InverseTransformDirection(hit.normal);
+            }
+            return floor;
         }
 
         public void SetPortrait(Texture2D picture)
