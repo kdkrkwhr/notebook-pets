@@ -10,7 +10,7 @@ Open **Decorate** to place and rotate room or garden furniture. The portrait on 
 
 ## Language
 
-Starting with 0.5.1, the game opens in Korean on Korean Windows and in English on other systems. Choose **English** or **한국어** in the sketchbook or AI settings to switch. Your choice carries over to the next launch. Both languages use the same drawings, buddy, and notebook. Existing names and conversations keep their original wording. The 0.5.0 public release has a Korean interface.
+Starting with 0.5.1, the game opens in Korean on Korean Windows and in English on other systems. Choose **English** or **한국어** in the sketchbook or AI settings to switch. Your choice carries over to the next launch. Both languages use the same drawings, buddy, and notebook. Existing names and conversations keep their original wording.
 
 [English sketchbook](unity/Captures/english-sketchbook.png) · [Item catalog](unity/Captures/english-catalog.png) · [Walk story](unity/Captures/english-walk.png)
 
