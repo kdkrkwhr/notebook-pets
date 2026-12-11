@@ -162,6 +162,27 @@ namespace NoteBuddy.UnityGame
             }
         }
 
+        internal void Smoke(Vector3 floor, float phase, float height)
+        {
+            if (phase <= 0f || phase >= 1f) return;
+            float spread = Mathf.Sqrt(phase);
+            for (int i=0;i<7;i++)
+            {
+                var p = floor + Radial(i*2.39996f)*((.11f+.16f*spread)*height);
+                p.y += (.13f+spread*(.23f+.073f*(i%3)))*height;
+                float radius = (.065f+.065f*spread)*height;
+                Color haze = Opacity(i%2 == 0 ? new Color(.31f,.27f,.31f) : new Color(.52f,.43f,.44f),
+                    Mathf.Sin(phase*Mathf.PI)*.42f);
+                for(int j=0;j<8;j++)
+                {
+                    float a=j*Mathf.PI*.25f, b=a+Mathf.PI*.25f;
+                    var u=(right*Mathf.Cos(a)+up*Mathf.Sin(a))*radius;
+                    var v=(right*Mathf.Cos(b)+up*Mathf.Sin(b))*radius;
+                    Quad(p,p+u,p+v,p,haze);
+                }
+            }
+        }
+
         public void Treasure(Vector3 p, float t, bool rare)
         {
             var color = rare ? new Color(.79f, .62f, 1f) : new Color(1f, .77f, .31f);

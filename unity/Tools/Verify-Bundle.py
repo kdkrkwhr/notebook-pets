@@ -92,6 +92,10 @@ def verify(service, player=None):
         moved = call(move, True)
         if not moved['accepted'] or call(request, True)['housing'] != moved['housing']:
             raise ValueError('The installed service did not persist the room')
+        call(dict(op='position', zone='yard', x=25.6, z=2.4, **identity), True)
+        village = call(request, True)
+        if (village['zone'], village['x'], village['z']) != ('yard', 25.6, 2.4) or village['housing'] != moved['housing']:
+            raise ValueError('Village coordinates and original furniture failed the installed-service round trip')
         if not call(dict(op='memories', action='status', **identity), True)['memories']['milestones']:
             raise ValueError('The meeting is missing from the memory notebook')
         # Damage only this disposable lab database. The next launch must restore the same buddy and room.

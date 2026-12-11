@@ -37,7 +37,9 @@ DB_NAME = 'buddy-unity-v1.sqlite3'
 APPLICATION_ID = 0x42554459
 MAX_REQUEST = 4 * ((MAX_IMAGE + 2) // 3) + 8000
 SPAWN = ('yard', -0.88, 2.46)
-BOUNDS = {'yard': (-7.05, 7.05, -4.40, 4.55), 'room': (-4.03, 4.02, -2.85, 3.02)}
+# The causeway and village extend the existing yard coordinate system.
+BOUNDS = {'yard': ((-7.05, 7.051, -4.401, 4.551), (7.05, 10, .15, 2.75), (9.999, 30, -6, 7)),
+          'room': ((-4.03, 4.02, -2.85, 3.02),)}
 AUTO_BACKUP = buddy_guard.RESET
 BACKUP_LIMIT = buddy_guard.LIMIT
 
@@ -185,10 +187,9 @@ def born_core(raw, draft_id):
 def check_position(zone, x, z):
     if zone not in BOUNDS:
         raise ValueError('아지트 구역을 확인해 주세요.')
-    left, right, back, front = BOUNDS[zone]
     # Scene collision handles furniture, banks and doors. Never store an
     # out-of-bounds or nonfinite position even if a client sends one.
-    if not number(x, left, right) or not number(z, back, front):
+    if not any(number(x, left, right) and number(z, back, front) for left, right, back, front in BOUNDS[zone]):
         raise ValueError('아지트 좌표가 범위를 벗어났습니다.')
 
 

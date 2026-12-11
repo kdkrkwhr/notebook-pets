@@ -185,10 +185,124 @@ namespace NoteBuddy.UnityGame
                 if (Action("story.walk", new Rect(left, y, width - 36, 36), label,
                     !AdventureBusy && (otherEncounter || (state?.energy?.charges ?? 0) > 0), primary:true))
                 {
-                    if (otherEncounter) ShowAdventurePanel("growth");
+                    if (walk?.kind == "wild") OpenWildEncounter(walk, "story");
+                    else if (otherEncounter) ShowAdventurePanel("growth");
                     else RunAdventure("walk");
                 }
             }
+        }
+
+        private WalkEncounterPresenter walkEncounter;
+        private WalkEvent shownWild;
+        private string wildReturnPanel = "growth";
+
+        private void OpenWildEncounter(WalkEvent walk, string source)
+        {
+            if (walk?.kind != "wild" || !world || (walkEncounter && walkEncounter.ChoiceId == walk.choiceId)) return;
+            CloseWildEncounter();
+            wildReturnPanel = source == "story" ? "story" : "growth";
+            try
+            {
+                walkEncounter = WalkEncounterPresenter.Open(transform,world.ViewCamera,record,walk);
+                shownWild = walk;
+                ShowAdventurePanel("wild");
+            }
+            catch (System.Exception ex)
+            {
+                ShowAdventurePanel("growth");
+                adventureNotice = ex.Message;
+                Debug.LogException(ex);
+            }
+        }
+
+        private void CloseWildEncounter()
+        {
+            if (walkEncounter) walkEncounter.Close();
+            walkEncounter = null;
+            shownWild = null;
+        }
+
+        private void HandleWildReply(GameReply reply)
+        {
+            if (!walkEncounter || adventurePanel != "wild") return;
+            var result = reply.adventure.lastWild;
+            if (result != null && result.choiceId == walkEncounter.ChoiceId)
+                walkEncounter.Resolve(result);
+            else if (reply.adventure.walk?.choiceId != walkEncounter.ChoiceId)
+            {
+                ShowAdventurePanel(wildReturnPanel);
+                adventureNotice = reply.line;
+            }
+        }
+
+        private static string WildSummary(WildOutcome result)
+        {
+            switch (result.outcome)
+            {
+                case "win": return GameLanguage.Text("우리 버디가 이겼어요!", "Your buddy won!");
+                case "lose": return GameLanguage.Text("이번 대결은 야생 친구가 이겼어요.", "The wild buddy won this battle.");
+                case "draw": return GameLanguage.Text("무승부로 대결을 마쳤어요.", "The battle ended in a draw.");
+                case "greet": return GameLanguage.Text("서로 인사를 나누고 헤어졌어요.", "You exchanged greetings and went your separate ways.");
+                default: return GameLanguage.Text("대결을 피해 산책길로 돌아왔어요.", "You left the encounter and returned to the trail.");
+            }
+        }
+
+        private void DrawWildEncounter()
+        {
+            if (!walkEncounter || shownWild == null) { ShowAdventurePanel("growth"); return; }
+            var result = walkEncounter.Result;
+            bool choosing = result == null;
+            float w = Mathf.Min(696,vw-28), x=(vw-w)/2f;
+            Frame(new Rect(x,12,w,54),DarkLine,Paper,9);
+            ink.Text(new Rect(x+13,16,w-144,43),GameLanguage.Text("산책길의 만남", "Trail Encounter"),21,Forest,true);
+            if (Action("wild.journal",new Rect(x+w-119,21,106,36),GameLanguage.Text("수첩으로", "Journal"),!AdventureBusy))
+            {
+                ShowAdventurePanel("growth");
+                return;
+            }
+            if (walkEncounter.Playing)
+            {
+                string progress = result.turns != null && result.turns.Length > 0
+                    ? GameLanguage.Text("대결 중…", "Battling…") : GameLanguage.Text("헤어지는 중…", "Parting ways…");
+                Fill(new Rect(vw/2-79,vh-51,158,34),Forest,8);
+                ink.Text(new Rect(vw/2-79,vh-51,158,34),progress,15,Paper,true,anchor:TextAnchor.MiddleCenter);
+                return;
+            }
+            var card = new Rect(x,vh-151,w,138);
+            Frame(card,DarkLine,Paper,10);
+            float left=x+14, inside=w-28;
+            string name=WildMonsterCatalog.NameOf(WildMonsterCatalog.FormFor(shownWild.species));
+            string title=choosing ? name+" · "+shownWild.description : WildSummary(result);
+            ink.Text(new Rect(left,card.y+7,inside,34),title,19,Forest,true,wrap:true);
+            string detail;
+            if(choosing)
+            {
+                string attack = shownWild.attackMultiplier.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);
+                string incoming = shownWild.enemyMultiplier.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);
+                detail = GameLanguage.Text($"속성 상성   우리 버디의 공격 ×{attack}   ·   상대 공격 ×{incoming}",
+                    $"Element matchup    Your attack ×{attack}   ·   Their attack ×{incoming}");
+                if (!string.IsNullOrWhiteSpace(adventureNotice)) detail += "\n"+adventureNotice;
+            }
+            else
+            {
+                detail=WalkEncounterPresenter.Rewards(result);
+            }
+            ink.Text(new Rect(left,card.y+40,inside,47),detail,15,Dim,wrap:true);
+            float by=card.yMax-47;
+            if(choosing)
+            {
+                bool ready = walkEncounter.Ready && !AdventureBusy;
+                float b=(inside-14)/3f;
+                if(Action("walk.first",new Rect(left,by,b,36),GameLanguage.Text("대결하기","Battle"),ready,primary:true))
+                    RunAdventure("battle",shownWild.choiceId);
+                if(Action("wild.greet",new Rect(left+b+7,by,b,36),GameLanguage.Text("인사하기","Say hello"),ready))
+                    RunAdventure("greet",shownWild.choiceId);
+                if(Action("walk.second",new Rect(left+2*(b+7),by,b,36),GameLanguage.Text("도망치기","Flee"),ready))
+                    RunAdventure("flee",shownWild.choiceId);
+            }
+            else if(Action("wild.return",new Rect(left,by,inside,36),wildReturnPanel=="story" ?
+                    GameLanguage.Text("산책 이야기로","Walk stories") : GameLanguage.Text("수첩으로 돌아가기","Return to journal"),primary:true))
+                ShowAdventurePanel(wildReturnPanel);
         }
     }
 }

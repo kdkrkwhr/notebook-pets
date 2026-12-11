@@ -58,6 +58,7 @@ namespace NoteBuddy.UnityGame
             pendingInteraction = request;
             retryInteraction = null;
             interactionError = "";
+            world.StartChatPresentation();
             bubble.Thinking();
             _ = CommitInteraction(request);
         }
@@ -114,7 +115,7 @@ namespace NoteBuddy.UnityGame
             DrawChatInput(new Rect(x, y + 37, inner, 33));
             string caption = interactionError.Length > 0 ? GameLanguage.Text("다시 시도하려면 같은 동작을 눌러 주세요. ", "Try the action again. ") + interactionError :
                 pendingInteraction?.op == "chat" ? GameLanguage.Text("버디가 답장을 쓰고 있어요…", "Your buddy is writing back…") :
-                pendingInteraction != null ? GameLanguage.Text("버디를 돌보는 중…", "Caring for your buddy…") : GameLanguage.Text("WASD·방향키·클릭 이동  /  드래그 회전  /  휠 확대", "WASD, arrows or click to move · Drag to rotate · Scroll to zoom");
+                pendingInteraction != null ? GameLanguage.Text("버디를 돌보는 중…", "Caring for your buddy…") : world.InVillage ? GameLanguage.Text("NPC 근처에서 F 또는 클릭 · 돌다리로 귀가","F or click to talk · Cross the bridge to go home") : GameLanguage.Text("WASD·방향키·클릭 이동  /  드래그 회전  /  휠 확대", "WASD, arrows or click to move · Drag to rotate · Scroll to zoom");
             ink.Text(new Rect(x + 2, y + 74, inner - 98, 20), caption, 12, Dim);
             if (Action("chat.history", new Rect(x + inner - 91, y + 72, 91, 25), GameLanguage.Text("대화 기록", "Chat History"), InteractionFree))
                 OpenMemoryPage(3, true);

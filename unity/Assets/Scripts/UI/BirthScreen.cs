@@ -36,7 +36,7 @@ namespace NoteBuddy.UnityGame
         private bool narrow;
         private bool textFocused;
         private bool HomeKeysAvailable => phase == "born" && !textFocused && InteractionFree && !IsBusy &&
-            !settingsOpen && !resetOpen && !AdventureOpen && recoveryNotice == null && failure == null;
+            !settingsOpen && !resetOpen && !AdventureOpen && !villageShop && recoveryNotice == null && failure == null;
 
         public string CurrentPhase => phase;
         public bool IsBusy => working != null;
@@ -48,7 +48,7 @@ namespace NoteBuddy.UnityGame
             get {
                 if (current == null) return false;
                 if (current.phase != "born" || current.failure != null || current.settingsOpen || current.resetOpen ||
-                    current.IsBusy || current.AdventureOpen || current.recoveryNotice != null) return true;
+                    current.IsBusy || current.AdventureOpen || current.villageShop || current.recoveryNotice != null) return true;
                 Vector3 mouse = Input.mousePosition;
                 Vector2 p = new Vector2(mouse.x, Screen.height - mouse.y) / Mathf.Max(current.scale, 0.01f);
                 return current.tutorialPanel.Contains(p) || current.housingButton.Contains(p) ||
@@ -81,6 +81,7 @@ namespace NoteBuddy.UnityGame
             Input.imeCompositionMode = IMECompositionMode.Off;
 #if UNITY_STANDALONE_WIN
             StartSmokeProbe();
+            VerifyVillagePlayer();
 #endif
             _ = Request(new GameRequest { op = "load" });
         }
@@ -164,6 +165,7 @@ namespace NoteBuddy.UnityGame
                         bubble.Spoke += world.Greet;
                         world.CareRequested += StartCare;
                         world.MemoryRequested += OpenMemoryNotebook;
+                        world.VillageRequested += OpenVillageService;
                         world.HousingPointerOverUI = HousingUiAt;
                         world.HousingHint += value => housingMessage = value;
                         world.CareCancelled += CancelPresentation;
@@ -301,7 +303,7 @@ namespace NoteBuddy.UnityGame
             GUI.enabled = failure == null && !IsBusy && !settingsOpen && !resetOpen && recoveryNotice == null;
             if (phase == "born" && desktop && desktop.Active) DrawDesktop();
             else if (phase == "born" && AdventureOpen) DrawAdventure();
-            else if (phase == "born" && world && world.HousingEditing) DrawHousingEditor();
+            else if (phase == "born" && world && (world.HousingEditing || villageShop)) DrawHousingEditor();
             else if (phase == "born") DrawHome();
             else DrawStudio();
             GUI.enabled = previousEnabled;

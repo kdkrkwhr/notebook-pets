@@ -8,20 +8,21 @@ namespace NoteBuddy.UnityGame
     {
         private const int Layer = 28;
         private const float TurnLength = 1.08f;
+        private const float Contact = .64f;
         private readonly List<Vector3> path = new List<Vector3>();
         private GameObject scene;
         private DungeonGenerator3D dungeon;
         private DungeonBattleEffects effects;
         private Camera view;
         private RecipeBuddy buddy;
-        private Transform enemy;
-        private Vector3 enemyRest, enemyScale, heroRest, followDirection;
-        private Quaternion enemyRotation;
+        private DungeonEnemyActor actor;
+        private Transform enemy => actor ? actor.transform : null;
+        private Vector3 enemyRest, heroRest, followDirection, cameraRest;
         private Action onFinished;
         private string element;
         private int roomCount, room, waypoint, playbackSpeed = 1;
         private DungeonRun run;
-        private float elapsed, shake;
+        private float elapsed, shake, heroFlash, enemyFlash;
         private bool hopped;
         public bool Paused { get; set; }
         public int PlaybackSpeed { get => playbackSpeed; set => playbackSpeed = value >= 3 ? 3 : 1; }
@@ -41,7 +42,6 @@ namespace NoteBuddy.UnityGame
             try
             {
                 dungeon = scene.AddComponent<DungeonGenerator3D>();
-                dungeon.Build(dungeonId, this.roomCount, seed, Layer);
                 view = new GameObject("탐사 카메라").AddComponent<Camera>();
                 view.transform.SetParent(scene.transform, false);
                 view.cullingMask = 1 << Layer;
@@ -54,6 +54,7 @@ namespace NoteBuddy.UnityGame
                 view.depth = 1f;
                 buddy = RecipeBuddy.Spawn(scene.transform, recipe, species, Layer, true, stage, element);
                 buddy.Equipment.Apply(equippedIds, Layer);
+                dungeon.Build(dungeonId, this.roomCount, seed, Layer, buddy.VisibleBounds().size.y);
                 buddy.GetComponent<PetBlinkController>().enabled = false;
                 room = Mathf.Clamp(initialRoom, 0, this.roomCount - 1);
                 Ground(room == 0 ? dungeon.Entrance : dungeon.RoomCenter(room - 1));
@@ -92,9 +93,11 @@ namespace NoteBuddy.UnityGame
             if (!scene) return;
             ResetEnemy();
             if (enemy) enemy.gameObject.SetActive(false);
-            enemy = null;
+            actor = null;
             room = Mathf.Clamp(roomIndex, 0, roomCount - 1);
             if (!string.IsNullOrEmpty(roomEvent)) dungeon.ShowRoomEvent(room, roomEvent);
+            var preview = dungeon.RoomEnemy(room);
+            if (preview && preview.gameObject.activeSelf) TrackEnemy(preview);
             path.Clear();
             if ((buddy.transform.position - dungeon.RoomCenter(room)).sqrMagnitude > .04f)
                 path.AddRange(dungeon.RouteToRoom(room));
@@ -116,33 +119,54 @@ namespace NoteBuddy.UnityGame
             heroRest = dungeon.RoomCenter(room);
             Ground(heroRest);
             string occupant = result.roomKind == "rest" ? "rest" : result.roomKind == "boss" ? "guardian" : result.enemy;
-            enemy = dungeon.SetRoomEnemy(room, occupant);
-            if (enemy)
-            {
-                enemy.gameObject.SetActive(true);
-                enemyRest = enemy.position;
-                enemyScale = enemy.localScale;
-                enemyRotation = enemy.rotation;
-            }
-            elapsed = shake = 0f;
+            TrackEnemy(dungeon.SetRoomEnemy(room, occupant));
+            elapsed = shake = heroFlash = enemyFlash = 0f;
             hopped = false;
             PlayerHp = result.startHp + result.trapDamage;
             EnemyHp = result.maxEnemyHp;
+            UpdateHealth(result);
             Phase = "event";
         }
 
-        private void Update()
+        private void TrackEnemy(Transform target)
+        {
+            actor = target ? target.GetComponent<DungeonEnemyActor>() : null;
+            if (!actor) return;
+            enemyRest = target.position;
+            actor.ResetPose();
+            actor.Hud.Face(view);
+        }
+
+        private void UpdateHealth(DungeonRun result)
+        {
+            if (actor) actor.Hud.SetHealth(result.maxEnemyHp > 0f ? EnemyHp/result.maxEnemyHp : -1f);
+        }
+
+        private void Update() => Advance(Time.unscaledDeltaTime);
+
+        internal void Advance(float frameTime)
         {
             if (!scene || Paused) return;
-            float dt = Mathf.Min(Time.unscaledDeltaTime, .12f) * PlaybackSpeed;
+            float realDt = Mathf.Min(frameTime, .12f);
+            float dt = realDt * PlaybackSpeed;
+            heroFlash = Mathf.Max(0f,heroFlash-realDt);
+            enemyFlash = Mathf.Max(0f,enemyFlash-realDt);
+            if (actor && actor.gameObject.activeSelf) actor.Step(dt);
             dungeon.StepEffects(dt);
             effects.BeginFrame(view);
             if (Phase == "travel") StepTravel(dt);
             else if (run != null) StepResult(dt);
             else buddy.Pose(dt, Vector3.zero, view);
             if (!scene) return; // A completion callback can return directly to the home.
+            EncounterStyle.Flash(buddy.transform, heroFlash>0f ? 1f : 0f);
+            if (actor)
+            {
+                EncounterStyle.Flash(actor.Model, enemyFlash>0f ? 1f : 0f);
+                if(run!=null) UpdateHealth(run);
+            }
             effects.EndFrame();
             FrameCamera(dt);
+            if(actor && actor.gameObject.activeSelf) actor.Hud.Face(view);
         }
 
         private void StepTravel(float dt)
@@ -195,6 +219,7 @@ namespace NoteBuddy.UnityGame
                     effects.Trap(heroRest, p, red);
                     if (p >= .46f)
                     {
+                        if (elapsed-dt < intro*.46f) heroFlash=InteractionJuiceController.HitDuration;
                         PlayerHp = run.startHp;
                         shake = .12f * (1f - Mathf.InverseLerp(.46f, .85f, p));
                     }
@@ -205,12 +230,23 @@ namespace NoteBuddy.UnityGame
                     bool rest = run.roomKind == "rest";
                     effects.Aura(heroRest, p, rest ? new Color(.41f, 1f, .72f) :
                         run.choice == "safe" ? new Color(.54f, .83f, 1f) : new Color(1f, .75f, .30f));
+                    if (actor) actor.Pose(.42f*Mathf.Sin(p*Mathf.PI),0f,0f);
                     if (rest) PlayerHp = Mathf.Lerp(run.startHp, run.hp, Mathf.SmoothStep(0f, 1f, p));
                 }
                 return;
             }
             buddy.SetPresentation(0f, 0f);
             int turnIndex = Mathf.FloorToInt(fightTime / TurnLength);
+            // A slow 3x frame can cross a hit in the previous turn and land in the next one.
+            for (int i=Mathf.Max(0,Mathf.FloorToInt((fightTime-dt)/TurnLength)); i<=turnIndex && i<turns; i++)
+            {
+                var turn = run.turns[i];
+                float outgoingHit = (i+Contact*.5f)*TurnLength, incomingHit = outgoingHit+TurnLength*.5f;
+                if (turn.enemyDamage>0f && !turn.enemyDodged && fightTime-dt<outgoingHit && fightTime>=outgoingHit)
+                    enemyFlash = InteractionJuiceController.HitDuration;
+                if (turn.damage>0f && !turn.dodged && fightTime-dt<incomingHit && fightTime>=incomingHit)
+                    heroFlash = InteractionJuiceController.HitDuration;
+            }
             if (turnIndex < turns)
             {
                 Phase = "combat";
@@ -230,10 +266,13 @@ namespace NoteBuddy.UnityGame
             }
             if (run.outcome == "win" && enemy)
             {
-                float fade = Mathf.SmoothStep(0f, 1f, outro / .48f);
-                enemy.localScale = enemyScale * (1f - fade);
-                effects.Burst(enemyRest + Vector3.up * .50f, fade, RecipeBuddy.ElementTint(run.bossElement));
+                enemy.position = enemyRest;
+                actor.Fall(outro);
+                effects.Smoke(enemyRest, Mathf.InverseLerp(.26f,.85f,outro), actor.Height);
+                if (!run.complete && run.coins>0)
+                    effects.Treasure(enemyRest+Vector3.up*.24f, Mathf.Clamp01(outro/.88f),false);
             }
+            shake = 0f;
             if (run.complete)
             {
                 float p = Mathf.Clamp01(outro / 1.34f);
@@ -256,31 +295,39 @@ namespace NoteBuddy.UnityGame
             bool projectile = index % 2 == 0;
             float attack = Mathf.Sin(outgoing * Mathf.PI);
             float counter = Mathf.Sin(incoming * Mathf.PI);
-            float recoilEnemy = Mathf.Sin(outgoing * 37f) * Mathf.Sin(Mathf.InverseLerp(.54f, 1f, outgoing) * Mathf.PI);
-            float recoilHero = Mathf.Sin(incoming * 37f) * Mathf.Sin(Mathf.InverseLerp(.54f, 1f, incoming) * Mathf.PI);
-            Vector3 hero = heroRest + axis * attack * (projectile ? .13f : .58f) +
-                side * (turn.dodged ? -.46f * counter : recoilHero * (turn.damage > 0 ? .10f : 0f));
-            Vector3 foePosition = foe - axis * counter * (projectile ? .51f : .14f) +
-                side * (turn.enemyDodged ? .42f * attack : recoilEnemy * (turn.enemyDamage > 0 ? .11f : 0f));
+            bool hitEnemy = turn.enemyDamage > 0f && !turn.enemyDodged;
+            bool hitHero = turn.damage > 0f && !turn.dodged;
+            float recoilEnemy = hitEnemy ? Knockback(outgoing) : 0f;
+            float recoilHero = hitHero ? Knockback(incoming) : 0f;
+            bool boss = actor && actor.Guardian;
+            Vector3 hero = heroRest + axis*(attack*(projectile ? .13f : .58f)-recoilHero*(boss ? .34f : .22f));
+            if(turn.dodged) hero -= side*.46f*counter;
+            Vector3 foePosition = foe + axis*(recoilEnemy*(boss ? .19f : .32f)-counter*(projectile ? .58f : .16f));
+            if(turn.enemyDodged) foePosition += side*.42f*attack;
             Ground(hero);
             buddy.Animator.Face(axis, dt);
             buddy.Pose(dt, Vector3.zero);
-            buddy.SetPresentation(attack * .15f + (turn.dodged ? counter * .19f : 0f), attack * -9f);
-            if (enemy)
+            buddy.SetPresentation(attack*.15f + (turn.dodged ? counter*.19f : 0f), attack*-9f+recoilHero*14f);
+            if (actor)
             {
-                enemy.position = foePosition + Vector3.up * (.14f * counter + (turn.enemyDodged ? .11f * attack : 0f));
-                enemy.rotation = enemyRotation * Quaternion.Euler(counter * -12f, 0f, recoilEnemy * 9f);
+                enemy.position = foePosition;
+                actor.Pose(counter,recoilEnemy,turn.enemyDodged ? attack : 0f);
             }
             var from = hero + Vector3.up * (buddy.FaceHeight * .78f);
-            var to = foePosition + Vector3.up * (run.roomKind == "boss" ? 1.05f : .63f);
+            var to = foePosition + Vector3.up * (actor ? actor.Height*.54f : .65f);
             if (projectile) effects.Shot(from, to, outgoing, element);
             else effects.Shot(to, from, incoming, run.bossElement);
-            if (turn.enemyDamage > 0f && outgoing > .54f) effects.Burst(to, (outgoing - .54f) / .46f, RecipeBuddy.ElementTint(element));
-            if (turn.damage > 0f && incoming > .54f) effects.Burst(from, (incoming - .54f) / .46f, RecipeBuddy.ElementTint(run.bossElement));
-            EnemyHp = outgoing >= .58f ? turn.enemyHp : index == 0 ? run.maxEnemyHp : run.turns[index - 1].enemyHp;
-            PlayerHp = incoming >= .58f ? turn.hp : index == 0 ? run.startHp : run.turns[index - 1].hp;
-            shake = Mathf.Max(Mathf.Abs(recoilEnemy) * (turn.enemyDamage > 0f ? .060f : 0f),
-                Mathf.Abs(recoilHero) * (turn.damage > 0f ? .075f : 0f));
+            if (hitEnemy) effects.Burst(to,Mathf.InverseLerp(Contact,1f,outgoing),RecipeBuddy.ElementTint(element));
+            if (hitHero) effects.Burst(from,Mathf.InverseLerp(Contact,1f,incoming),RecipeBuddy.ElementTint(run.bossElement));
+            EnemyHp = outgoing >= Contact ? turn.enemyHp : index == 0 ? run.maxEnemyHp : run.turns[index-1].enemyHp;
+            PlayerHp = incoming >= Contact ? turn.hp : index == 0 ? run.startHp : run.turns[index-1].hp;
+            shake = Mathf.Max(recoilEnemy,recoilHero)*(boss ? .13f : .032f);
+        }
+
+        private static float Knockback(float phase)
+        {
+            float t = Mathf.InverseLerp(Contact,1f,phase);
+            return t<=0f ? 0f : Mathf.Min(1f,t/.16f)*(1f-Mathf.SmoothStep(0f,1f,t));
         }
 
         private void FrameCamera(float dt, bool instant = false)
@@ -292,9 +339,10 @@ namespace NoteBuddy.UnityGame
             if (staging)
             {
                 var center = dungeon.RoomCenter(room);
-                focus = center + new Vector3(.10f, .89f, .65f);
+                float height = actor ? actor.Height : buddy.BodyHeight;
+                focus = center + new Vector3(.10f,Mathf.Max(.89f,height*.48f),actor && actor.Guardian ? 1.02f : .65f);
                 if (Phase == "reward") focus += new Vector3(.32f, -.10f, .08f);
-                offset = new Vector3(3.9f, 2.25f, -3.2f);
+                offset = new Vector3(3.9f,2.25f,-3.2f) * Mathf.Max(1f,(height+.70f)/2.65f);
             }
             else
             {
@@ -306,8 +354,9 @@ namespace NoteBuddy.UnityGame
             // Keep the foreground fighter and both sides of the arena in frame on a narrow window.
             offset *= Mathf.Max(1f, 1.22f / Mathf.Max(.42f, view.aspect));
             var target = focus + offset;
-            if (run != null) target += view.transform.right * (shake * Mathf.Sin(elapsed * 91f));
-            view.transform.position = Vector3.Lerp(view.transform.position, target, response);
+            cameraRest = Vector3.Lerp(cameraRest,target,response);
+            view.transform.position = cameraRest + view.transform.right*(shake*Mathf.Sin(elapsed*91f)) +
+                view.transform.up*(shake*.31f*Mathf.Cos(elapsed*78f));
             view.transform.rotation = Quaternion.Slerp(view.transform.rotation,
                 Quaternion.LookRotation(focus - target, Vector3.up), response);
         }
@@ -328,6 +377,7 @@ namespace NoteBuddy.UnityGame
             Ground(heroRest);
             buddy.SetPresentation(0f, 0f);
             ResetEnemy();
+            UpdateHealth(result);
             if (enemy && result.outcome == "win") enemy.gameObject.SetActive(false);
             if (result.complete) dungeon.OpenChest(1f);
             Phase = result.complete ? "reward" : "result";
@@ -337,10 +387,11 @@ namespace NoteBuddy.UnityGame
 
         private void ResetEnemy()
         {
-            if (!enemy) return;
+            heroFlash = enemyFlash = shake = 0f;
+            if (buddy) EncounterStyle.Flash(buddy.transform,0f);
+            if (!actor) return;
             enemy.position = enemyRest;
-            enemy.rotation = enemyRotation;
-            enemy.localScale = enemyScale;
+            actor.ResetPose();
         }
 
         private void DeliverCallback()
@@ -354,7 +405,7 @@ namespace NoteBuddy.UnityGame
         {
             onFinished = null;
             run = null;
-            enemy = null;
+            actor = null;
             path.Clear();
             if (scene) { scene.SetActive(false); Destroy(scene); scene = null; }
         }

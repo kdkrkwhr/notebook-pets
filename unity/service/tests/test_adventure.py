@@ -249,6 +249,40 @@ class AdventureTests(unittest.TestCase):
             self.act(buddy, 'enter', dungeonId=key, accepted=False)
             self.now += 601
 
+    def test_wild_choice_restores_and_replays_engine_results_once(self):
+        buddy = self.born()
+        for action, odds, expected in [('battle', (0, .99), 'lose'), ('battle', (.99, 0), 'win'),
+                                       ('battle', (0, 0), 'draw'), ('greet', (0, 0), 'greet'),
+                                       ('flee', (0, 0), 'flee')]:
+            self.now += 86400
+            self.dice.script = [.1, .99]
+            element = 'water' if expected == 'win' else 'fire'
+            with patch.object(self.dice, 'choice', side_effect=lambda options: element if 'fire' in options else options[0]):
+                walk = self.act(buddy, 'walk')['adventure']['walk']
+            restored = self.child(self.real, dict(op='load', language='en'))['adventure']['walk']
+            self.assertEqual(restored['choiceId'], walk['choiceId'])
+            self.assertEqual((walk['species'], walk['element']), ('mammal', element))
+            self.assertEqual((walk['attackMultiplier'], walk['enemyMultiplier']), (1.5, .67) if element == 'water' else (.67, 1.5))
+            self.assertIn(f"Level {walk['level']}", restored['description'])
+            self.dice.call, self.dice.combat = 0, odds
+            req = self.request(buddy, action, choiceId=walk['choiceId'])
+            with ThreadPoolExecutor(2) as pool:
+                a, b = pool.map(lambda _: service.handle(self.real, req), range(2))
+            self.assertEqual(a, b)
+            result = a['adventure']['lastWild']
+            self.assertEqual((a['adventure']['walk']['kind'], result['outcome'], result['choiceId']),
+                             ('none', expected, walk['choiceId']))
+            self.assertEqual(self.child(self.real, dict(op='load'))['adventure']['lastWild'], result)
+            self.act(buddy, action, choiceId=walk['choiceId'], accepted=False)
+            if action == 'battle':
+                self.assertTrue(result['turns'])
+                self.assertGreater(result['xp'], 0)
+                last = result['turns'][-1]
+                ratio = last['hp'] / result['maxHp'] - last['enemyHp'] / result['maxEnemyHp']
+                self.assertEqual(expected, 'lose' if ratio < 0 else 'win' if ratio > 0 else 'draw')
+            else:
+                self.assertEqual((result['turns'], result['xp'], result['food'], result['rareFood']), ([], 0, 0, 0))
+
     def test_defeat_draw_and_failed_receipt_do_not_award_loot(self):
         buddy = self.open_lab()
         for outcome, odds in [('lose', (0, .2)), ('draw', (0, 0))]:

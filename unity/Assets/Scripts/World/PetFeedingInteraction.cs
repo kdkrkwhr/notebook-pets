@@ -60,10 +60,14 @@ namespace NoteBuddy.UnityGame
             return dish;
         }
 
-        public void TakeBites(float progress)
+        private int bites;
+        public bool TakeBites(float progress)
         {
-            float scale = Mathf.Lerp(1f, .22f, Mathf.Floor(Mathf.Clamp01(progress) * 5) / 5);
-            portions.localScale = Vector3.one * scale;
+            int next=InteractionJuiceController.BiteStage(progress);
+            if(next<=bites) return false;
+            bites=next;
+            portions.localScale=Vector3.one*(next==3?0:next==2?.48f:.76f);
+            return true;
         }
 
         private void Part(Transform parent, string label, Mesh mesh, Vector3 pos, Vector3 scale, Color color)

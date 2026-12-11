@@ -4,6 +4,8 @@ Windows용 Unity 3D 게임입니다. 공책에 그린 버디를 탄생시키고,
 
 0.5.1부터 공방·마이홈 또는 AI 설정의 **English / 한국어** 버튼으로 게임 언어를 바꿀 수 있습니다. 처음에는 Windows 표시 언어를 따르며, 이후에는 마지막 선택을 기억합니다. 버디 이름과 저장한 대화는 작성한 언어로 유지됩니다. [English game guide](../README.md)
 
+[마을 지도와 던전·산책 몬스터 도감](VILLAGE-AND-ENCOUNTERS.md)
+
 ## 처음 플레이하기
 
 1. `NoteBuddy-Atelier-Setup.exe`를 실행하고 시작 메뉴에서 **NoteBuddy Atelier**를 엽니다.

@@ -4,6 +4,8 @@ Shader "NoteBuddy/Buddy Toon"
     {
         [MainColor] _BaseColor ("Recipe color", Color) = (1,1,1,1)
         _CoatAccent ("Coat marking color", Color) = (1,1,1,1)
+        _VertexPigment ("Mesh pigment", Float) = 0
+        _HitFlash ("Impact flash", Range(0,1)) = 0
         _CoatPattern ("Coat marking", Float) = 0
         _ReferenceCoat ("Reference markings", Float) = 0
         _CoiledCoat ("Coiled body markings", Float) = 0
@@ -22,18 +24,24 @@ Shader "NoteBuddy/Buddy Toon"
             float _OutlinePixels;
             half4 _CoatAccent;
             float _CoatPattern;
+            float _VertexPigment;
+            float _HitFlash;
             float _ReferenceCoat;
             float _CoiledCoat;
             float _MuzzleHeight;
         CBUFFER_END
-        struct Attributes { float3 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
-        struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1; float2 uv : TEXCOORD2; };
+        struct Attributes { float3 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; half4 paint : COLOR; };
+        struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1; float2 uv : TEXCOORD2; half3 pigment : TEXCOORD3; };
         Varyings Vertex(Attributes input)
         {
             Varyings output;
             output.positionWS = TransformObjectToWorld(input.positionOS);
             output.positionCS = TransformWorldToHClip(output.positionWS);
             output.uv = input.uv;
+            output.pigment=input.paint.rgb;
+            #ifndef UNITY_COLORSPACE_GAMMA
+                output.pigment=SRGBToLinear(output.pigment);
+            #endif
             output.normalWS = TransformObjectToWorldNormal(input.normalOS);
             return output;
         }
@@ -68,7 +76,7 @@ Shader "NoteBuddy/Buddy Toon"
                 half3 view = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 half rim = pow(1.h - saturate(dot(view, n)), 3.h) * saturate(.4h + facing);
                 // A little warm paper lifts saturated pigment while preserving ink and white catchlights.
-                half3 pigment = _BaseColor.rgb;
+                half3 pigment = _BaseColor.rgb * lerp(half3(1,1,1),input.pigment,_VertexPigment);
                 if (_CoatPattern > .5)
                 {
                     float2 p = float2(abs(input.uv.x-.5)*2., input.uv.y);
@@ -122,7 +130,7 @@ Shader "NoteBuddy/Buddy Toon"
                 half softness = lerp(.14h,.035h,saturate(_ReferenceCoat)) * smoothstep(.12h, .52h, value) * saturate(chroma * 3.h);
                 half3 color = lerp(pigment, half3(1.h, .92h, .84h), softness) * light;
                 color += rim * (.025h + .06h * _BaseColor.rgb);
-                return half4(color, 1);
+                return half4(lerp(color,half3(1,1,1),saturate(_HitFlash)), 1);
             }
             ENDHLSL
         }

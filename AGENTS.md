@@ -22,3 +22,7 @@
 - Anna, 웹, Android, 기존 데스크톱 및 Python 배포는 각 플랫폼 브랜치의 절차를 따른다. Unity 변경에 대한 요청이 다른 플랫폼으로의 배포, 심사 제출 또는 스토어 공개 권한까지 부여하지 않는다. Anna 개발·배포 이력은 [해당 브랜치의 지침](https://github.com/kdkrkwhr/notebook-pets/blob/release/AGENTS.md)에서 확인한다.
 
 - For Unity reference likeness changes, compare the original, previous build and real turntable views of both a drawing and a photograph. Keep older confirmed appearances stable and upgrade older drafts only on an explicit redraw.
+
+- The village uses the existing yard save coordinates. Preserve the original room, yard, housing mask and bridge. Before a Windows release, check the gate, village routes and the elevated portal with an isolated notebook. Combat actors and encounter effects replay authoritative Python outcomes.
+
+- For the village, dungeon and wild encounters, run the four batch play-mode checks and the Korean/English packaged-player smoke test listed in the [village and encounter guide](unity/VILLAGE-AND-ENCOUNTERS.md#checking-a-windows-build). Use an isolated notebook.

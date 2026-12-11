@@ -200,6 +200,7 @@ namespace NoteBuddy.UnityGame
             bool inside = world != null && world.Zone == "room";
             var state = record.care;
             string place = inside ? GameLanguage.Text("책 속의 방", "Book Room") : GameLanguage.Text("책마당", "Bookyard");
+            if (world && world.InVillage) place=GameLanguage.Text("아틀리에 마을","Atelier Village");
             string status = state == null ? place : GameLanguage.Text($"{place}   ·   포만 {state.fullness}   친밀 {state.bond}", $"{place} · Fullness {state.fullness} · Bond {state.bond}");
             ink.Text(new Rect(homeInfo.x + 49, homeInfo.y + 33, infoWidth - 59, 20), status,
                 13, Hex("D4DFCE"));

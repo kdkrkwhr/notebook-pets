@@ -146,6 +146,8 @@ namespace NoteBuddy.UnityGame
             Resources.UnloadAsset(asset);
         }
 
+        internal void AddFloor(MeshCollider surface) => floors.Add(surface);
+
         internal void IgnoreSampledFloors(CharacterController controller)
         {
             // SampleFloor already includes these meshes in the target height. Their vertical
