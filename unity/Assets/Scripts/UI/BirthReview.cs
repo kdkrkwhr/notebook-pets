@@ -90,6 +90,9 @@ namespace NoteBuddy.UnityGame
             Frame(area, Line, Paper, 12);
             float x = area.x + 22, w = area.width - 44;
             ink.Text(new Rect(x, area.y + 14, w, 32), GameLanguage.Text("동료 정보", "Buddy Details"), 20, Forest, true);
+            if (record.canRemap && Action("draft.redraw", new Rect(area.xMax-160,area.y+12,138,33),
+                    GameLanguage.Text("AI로 SD 만들기", "Create SD with AI"), !IsBusy))
+                _ = Request(new GameRequest { op="refresh-design", draftId=record.draftId });
             ink.Text(new Rect(x, area.y + 61, w, 25), GameLanguage.Text("이름", "Name"), 14, Ink, true);
             Rect box = new Rect(x, area.y + 90, w, 46);
             bool focused = GUI.GetNameOfFocusedControl() == "name";
@@ -104,7 +107,7 @@ namespace NoteBuddy.UnityGame
             if (!focused && chosenName.Length == 0) ink.Text(fieldArea, GameLanguage.Text("동료의 이름", "Your buddy's name"), 16, Dim);
             Fill(new Rect(x, area.y + 159, w, 1), Line);
             ink.Text(new Rect(x, area.y + 171, w, 30), GameLanguage.Text("그림에서 읽은 특징", "Traits from Your Drawing"), 16, Ink, true);
-            ink.Text(new Rect(x, area.y + 202, w, 24), GameLanguage.Text("화살표로 종족과 속성을 바꿀 수 있어요.", "Use the arrows to change species and element."), 13, Dim);
+            ink.Text(new Rect(x, area.y + 202, w, 24), GameLanguage.Text("화살표로 종족과 속성을 선택하세요.", "Use the arrows to change species and element."), 13, Dim);
             speciesIndex = Selector("species", GameLanguage.Text("종족", "Species"), SpeciesNames, speciesIndex, new Rect(x, area.y + 238, w, 44));
             elementIndex = Selector("element", GameLanguage.Text("속성", "Element"), ElementNames, elementIndex, new Rect(x, area.y + 292, w, 44));
 

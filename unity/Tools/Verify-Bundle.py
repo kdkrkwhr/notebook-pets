@@ -30,7 +30,7 @@ def verify(service, player=None):
             raise FileNotFoundError(managers)
     verify_x64(service)
     runtime = service.parent / 'BuddyRuntime'
-    for asset in ('HousingGrid.json', 'catalog_ko.json', 'catalog_en.json', 'data/game_data.json', 'data/image_prompts.json'):
+    for asset in ('ModularBuddyCatalog.json', 'HousingGrid.json', 'catalog_ko.json', 'catalog_en.json', 'data/game_data.json', 'data/image_prompts.json'):
         if not (runtime / asset).is_file():
             raise FileNotFoundError(runtime / asset)
     assets = player.parent / 'NoteBuddy Atelier_Data' if player else runtime

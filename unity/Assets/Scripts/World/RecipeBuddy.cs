@@ -31,6 +31,7 @@ namespace NoteBuddy.UnityGame
         private string recipeJson, speciesKey, elementKey;
         private int growthStage;
         private bool aiDesign;
+        private ModularBuddyCatalog modular;
         private float presentationLift;
         public float BodyHeight { get; private set; }
         public float FaceHeight { get; private set; }
@@ -75,7 +76,7 @@ namespace NoteBuddy.UnityGame
 
         internal bool Matches(string recipe, string species, int stage, string element) =>
             recipeJson == recipe && speciesKey == species && growthStage == Mathf.Clamp(stage, 1, 4) &&
-            (growthStage == 1 || elementKey == element);
+            ((growthStage == 1 && modular == null) || elementKey == element);
 
         public static RecipeBuddy Spawn(Transform parent, string json, string species, int layer, bool showShadow,
                                         int stage, string element)
@@ -119,8 +120,13 @@ namespace NoteBuddy.UnityGame
                 (gait != "hover" && gait != "biped" && gait != "quadruped")) throw Invalid();
             // Preserve the appearance of older notebooks. New designs already contain the AI's baby geometry.
             aiDesign = (string)recipe["designSource"] == "ai-reference-v1";
-            bool legacyFigurine = growthStage == 1 && !aiDesign;
-            hover = gait == "hover" || legacyFigurine && (species == "ghost" || species == "fairy");
+            if ((string)recipe["designSource"] == "modular-v1")
+            {
+                modular = new ModularBuddyCatalog(recipe["modular"], species);
+                if (string.IsNullOrEmpty(elementKey)) elementKey = (string)recipe["modular"]["sourceElement"];
+            }
+            bool legacyFigurine = growthStage == 1 && !aiDesign && modular == null;
+            hover = modular != null ? modular.Hovers : gait == "hover" || legacyFigurine && (species == "ghost" || species == "fairy");
             presentation = new GameObject("Presentation").transform;
             presentation.SetParent(transform, false);
             var visual = new GameObject("Visual Root").transform;
@@ -131,11 +137,12 @@ namespace NoteBuddy.UnityGame
             Animator = GetComponent<PetProceduralAnimator>();
             var drawing = new List<RecipePiece>(parts.Count);
             foreach (JToken part in parts) drawing.Add(ReadPiece(part));
-            if (legacyFigurine) BuildJuvenile(drawing, species, layer);
+            if (modular != null) BuildModular(layer);
+            else if (legacyFigurine) BuildJuvenile(drawing, species, layer);
             else foreach (var part in drawing) BuildPart(part, layer);
             joints.TryGetValue("body", out var body);
             joints.TryGetValue("tail", out var tail);
-            var rig = legacyFigurine ? new PetSegmentRig() :
+            var rig = legacyFigurine || modular != null ? new PetSegmentRig() :
                 new PetSegmentRig(motion, body?.Bone, tail?.Bone, motion.GetComponentsInChildren<MeshFilter>());
 
             var all = new Bounds();
@@ -172,6 +179,7 @@ namespace NoteBuddy.UnityGame
             FaceHeight = Mathf.Clamp((torso.RestBounds.center.y + torso.RestBounds.extents.y * .36f - all.min.y) * scale,
                 BodyHeight * .3f, BodyHeight * .93f);
             if (legacyFigurine) FaceHeight = (JuvenileEyeHeight - all.min.y) * scale;
+            if (modular != null) FaceHeight = (modular.EyeY-all.min.y)*scale;
             if (growthStage > 1) Grow(torso, all.size.y, layer);
             FeedingReach = Mathf.Clamp(all.extents.z * scale + .16f, .55f, 1.5f);
             motion.localPosition = new Vector3(-all.center.x, -all.min.y, -all.center.z) * scale;
@@ -210,10 +218,15 @@ namespace NoteBuddy.UnityGame
                 GroupJuvenileEyes(body.Bone);
                 if (tail != null) rig.BindJuvenileTail(motion, tail.Bone);
             }
+            else if (modular != null)
+            {
+                GroupJuvenileEyes(body.Bone);
+                BindModuleSockets();
+            }
             else rig.BindLinks(motion, body?.Bone, tail?.Bone);
             foreach (var joint in joints.Values)
             {
-                if (!legacyFigurine && (joint.Leg || joint.Arm || joint.Crest))
+                if (modular == null && !legacyFigurine && (joint.Leg || joint.Arm || joint.Crest))
                     rig.Attach(motion, joint.Bone, joint.Crest);
                 joint.RestLocalPosition = joint.Bone.localPosition;
             }
@@ -306,6 +319,7 @@ namespace NoteBuddy.UnityGame
         private sealed class RecipePiece
         {
             public string Name, Bone, Shape;
+            public Mesh Geometry;
             public Color Color;
             public Vector3 Position, Size;
             public Quaternion Rotation;
@@ -358,7 +372,8 @@ namespace NoteBuddy.UnityGame
             string hex = ColorUtility.ToHtmlStringRGB(piece.Color);
             if (!paints.TryGetValue(hex, out var paint))
             {
-                paint = enhancer.CreatePetMaterial(piece.Color, growthStage == 1);
+                paint = enhancer.CreatePetMaterial(piece.Color, growthStage == 1 || modular != null);
+                if (modular != null) paint.SetFloat("_OutlinePixels", .72f);
                 paints.Add(hex, paint);
                 owned.Add(paint);
             }
@@ -370,7 +385,12 @@ namespace NoteBuddy.UnityGame
             }
             else
             {
-                if (!solids.TryGetValue(kind, out mesh))
+                if (piece.Geometry != null)
+                {
+                    mesh = piece.Geometry;
+                    owned.Add(mesh);
+                }
+                else if (!solids.TryGetValue(kind, out mesh))
                 {
                     mesh = BuddyGeometry.Solid(kind);
                     solids.Add(kind, mesh);

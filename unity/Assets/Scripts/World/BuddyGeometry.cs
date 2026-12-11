@@ -74,6 +74,8 @@ namespace NoteBuddy.UnityGame
                 // The cheeks and egg carry their width below the equator.
                 float y = -.5f * Mathf.Cos(Mathf.PI * t);
                 float r = .5f * Mathf.Sin(Mathf.PI * t);
+                if (kind == "Chibi paw")
+                    return new Vector2(.5f*Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Mathf.PI*t)),.70f)*(1f-.38f*y),y);
                 float taper = kind == "Chibi egg" ? .48f : kind == "Chibi cheek" ? .23f :
                     kind == "Chibi petal" ? .96f : 0f;
                 return new Vector2(r * (1f - taper * y), y);
@@ -103,7 +105,7 @@ namespace NoteBuddy.UnityGame
             return (2*t3-3*t2+1)*p1 + (t3-2*t2+t)*m1 + (-2*t3+3*t2)*p2 + (t3-t2)*m2;
         }
 
-        public static Mesh Stroke(Vector3[] points, float radius, int sides = 8, bool roundEnds = false)
+        public static Mesh Stroke(Vector3[] points, float radius, int sides = 8, bool roundEnds = false, float[] widths = null)
         {
             var centers = new List<Vector3>();
             for (int i = 0; i < points.Length-1; i++)
@@ -126,13 +128,18 @@ namespace NoteBuddy.UnityGame
                 else side = Quaternion.FromToRotation(previous,direction) * side;
                 previous = direction;
                 var up = Vector3.Cross(direction,side);
+                int knot = Mathf.Min(i / 5, points.Length-2);
+                float t = (i-5*knot)/5f;
+                float width = widths == null ? radius : Mathf.Lerp(widths[knot], widths[knot+1], t);
+                float slope = widths == null ? 0f : (widths[knot+1]-widths[knot]) /
+                    Mathf.Max(.001f, Vector3.Distance(points[knot+1],points[knot]));
                 for (int j = 0; j < sides; j++)
                 {
                     float a = 2*Mathf.PI*j/sides;
                     var radial = Mathf.Cos(a)*side + Mathf.Sin(a)*up;
                     var normal = Mathf.Cos(capAngle)*radial + Mathf.Sin(capAngle)*direction;
-                    vertices.Add(centers[i] + radius*normal);
-                    normals.Add(normal);
+                    vertices.Add(centers[i] + width*normal);
+                    normals.Add((normal - slope*Mathf.Cos(capAngle)*direction).normalized);
                     if (ring == lastCenter + capRings) continue;
                     int first = (ring + capRings) * sides;
                     int a0 = first+j, a1 = first+(j+1)%sides;

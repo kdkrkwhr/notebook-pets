@@ -1,6 +1,6 @@
 # NoteBuddy Atelier
 
-**Windows x64 · Game 0.5.3 · Unity 6000.3.30f1**　[한국어](README.ko.md)
+**Windows x64 · Game 0.5.4 · Unity 6000.3.30f1**　[한국어](README.ko.md)
 
 Draw a buddy in your notebook and meet it as a 3D character. Click the yard to watch it find a path across the creek. Follow it through the book-roof cottage door to see your drawing framed on the wall.
 
@@ -20,8 +20,8 @@ Starting with 0.5.1, the game opens in Korean on Korean Windows and in English o
 
 1. [Download the Windows x64 installer](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe), run it and open **NoteBuddy Atelier** from the Windows Start menu. For a source checkout, use the build steps below.
 2. Choose **Draw** to sketch, or **Upload Image** for a still PNG, JPEG or WebP. Files can be up to 16 MiB and 4096 pixels on each side. The game preserves the aspect ratio and prepares a PNG of up to 2048 pixels per side and 4 MiB.
-3. Connect a signed-in Claude Code or Codex CLI in **AI Settings**. Choose **Bring My Drawing to Life** to send the drawing to that AI. It designs the 3D body, face, markings and colors for this particular character.
-4. Drag the 3D preview to turn the figurine. Adjust its name, species and element, then confirm. If you have an unfinished draft from an earlier version, choose **Redraw with AI** to use the original already in your notebook.
+3. Connect a signed-in Claude Code or Codex CLI in **AI Settings**. Choose **Bring My Drawing to Life** to send the drawing to that AI. It chooses one of four sculpted bodies, head ornaments, back pieces, a tail, coat markings and two pigments from the subject.
+4. Drag the 3D preview to turn the figurine. Changing species previews a different fitted set. Returning to the suggested species restores the AI selection. Changing element swaps the enamel badge. Choose a name and confirm. If you have an unfinished draft from an earlier version, use **Create SD with AI** on a 0.5.3 draft or **Redraw with AI** on an older local draft.
 
 | Drawing | Importing a picture |
 | --- | --- |

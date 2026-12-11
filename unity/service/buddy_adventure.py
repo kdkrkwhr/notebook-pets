@@ -172,7 +172,7 @@ def resolve(core, req, context, status, lab, recipe):
     if action in ('equip', 'unequip', 'buy'):
         outcome = wardrobe_transition(core, action, req.get('itemId'), context,
                                       entries=buddy_collection.catalog()['items'],
-                                      available_slots=buddy_collection.available_slots(recipe))
+                                      available_slots=buddy_collection.available_slots(recipe, core['species']))
         return outcome.state, outcome.result
     if action in ('attendance', 'claimquest') and req.get('day') != status['quest']['date']:
         return core, dict(ok=False, msg='게임 날짜가 바뀌었어요. 오늘 일과를 다시 확인해 주세요.')

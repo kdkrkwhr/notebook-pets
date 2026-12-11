@@ -30,10 +30,10 @@ def drawing(color='blue'):
 
 
 def recipe():
-    return dict(name='구름이', species='ghost', element='wind', gait='hover', parts=[
-        dict(name='몸', shape='drop', joint='body', color='#3366ff', p=[0, 1, 0], s=[1, 2, 1]),
-        dict(name='입', shape='stroke', joint='body', color='#112233', points=[
-            [-.1, 1, .45], [0, .97, .49], [.1, 1, .45]], radius=.02)])
+    return dict(name='구름이', species='ghost', element='wind', baseBody='RoundMascot',
+                headPart='None', backPart='None', tailPart='None', primaryColor='#3366FF',
+                accentColor='#112233', marking='Plain')
+
 
 
 class BuddyTests(unittest.TestCase):
@@ -79,7 +79,7 @@ class BuddyTests(unittest.TestCase):
         self.infer.side_effect = None
         draft = self.call(self.request)
         self.assertFalse(draft['needsAiDesign'])
-        self.assertEqual('ai-reference-v1', json.loads(draft['recipeJson'])['designSource'])
+        self.assertEqual('modular-v1', json.loads(draft['recipeJson'])['designSource'])
         provider, png, _, _, model = self.infer.call_args.args
         self.assertEqual((provider, model), ('codex', 'vision-model'))
         self.assertEqual(png, service.checked_png(self.request['image'])[1])
@@ -95,6 +95,7 @@ class BuddyTests(unittest.TestCase):
             raw = db.execute('SELECT recipe FROM drawings').fetchone()[0]
             self.assertNotIn('designSource', json.loads(raw))  # older players validate these exact bytes
             db.execute('DELETE FROM ai_drawing_designs')
+            db.execute('DELETE FROM modular_figurines')
         saved = self.call(dict(op='load'))
         self.assertTrue(saved['needsAiDesign'])
         with self.assertRaises(ValueError):
@@ -110,7 +111,7 @@ class BuddyTests(unittest.TestCase):
             self.call(update)
         self.assertEqual(self.call(dict(op='load')), saved)
         new = recipe()
-        new['parts'][0]['color'] = '#975632'
+        new['primaryColor'] = '#975632'
         new['species'] = 'dragon'
         self.infer.return_value = json.dumps(new)
         with closing(sqlite3.connect(self.root / service.DB_NAME, isolation_level=None)) as db:
@@ -409,8 +410,8 @@ class BuddyTests(unittest.TestCase):
         saved = self.call(self.request)
         bad = dict(self.request, image=drawing('green'))
         for item in [dict(recipe(), element='unregistered'), dict(recipe(), parts=[]),
-                     dict(recipe(), parts=[dict(recipe()['parts'][0], p=[0, float('nan'), 0])]),
-                     dict(recipe(), parts=[dict(recipe()['parts'][1], radius=-1)])]:
+                     dict(recipe(), baseBody='unknown'), dict(recipe(), headPart='DragonTail'),
+                     dict(recipe(), tailPart='Shell'), dict(recipe(), accentColor='red')]:
             self.infer.return_value = json.dumps(item)
             calls = self.infer.call_count
             with self.assertRaises(ValueError):

@@ -28,6 +28,7 @@ import buddy_housing
 import buddy_lab
 import buddy_memories
 import buddy_locale
+import modular_catalog
 import art
 from domain import GameError
 from ports import ExecutionContext
@@ -142,10 +143,16 @@ def snapshot(db):
         marked = db.execute('SELECT 1 FROM ai_drawing_designs WHERE draft_id=? AND recipe_hash=?',
                             (row['id'], row['recipe_hash'])).fetchone()
     render_recipe = row['recipe']
-    if marked:
+    model = modular_catalog.load(db, row['id'])
+    if model and not marked:
+        raise ValueError('저장된 3D 형태를 읽을 수 없습니다.')
+    if model:
+        recipe['modular'] = dict(model, sourceSpecies=row['species'], sourceElement=row['element'])
+        render_recipe = json.dumps(dict(recipe, designSource='modular-v1'), ensure_ascii=False, separators=(',', ':'))
+    elif marked:
         render_recipe = json.dumps(dict(recipe, designSource='ai-reference-v1'), ensure_ascii=False, separators=(',', ':'))
     result = dict(ok=True, error='', phase='draft', draftId=row['id'], name=recipe['name'],
-                  recipeJson=render_recipe, needsAiDesign=not marked,
+                  recipeJson=render_recipe, needsAiDesign=not marked, canRemap=bool(marked and not model and row['core'] is None),
                   image=base64.b64encode(row['image']).decode('ascii'),
                   species=row['species'], element=row['element'], zone=row['zone'], x=row['x'], z=row['z'])
     if row['core'] is not None:
@@ -196,6 +203,8 @@ def insert_drawing(db, draft, image):
                 draft['species'], draft['element']))
     if draft.get('aiDrawn'):
         mark_ai_design(db, draft)
+    if draft.get('modular'):
+        modular_catalog.save(db, draft)
     attach_drawing(db, draft['id'])
 
 
@@ -224,7 +233,7 @@ def begin_request(db, op, pending, reset_journal):
             raise ValueError('임시 분석 저장본의 ID를 확인할 수 없습니다.')
         replacing = 'replaceHash' in draft
         if replacing:
-            stale = (current['phase'] != 'draft' or not current['needsAiDesign'] or draft['id'] != current['draftId']
+            stale = (current['phase'] != 'draft' or not (current['needsAiDesign'] or current.get('canRemap')) or draft['id'] != current['draftId']
                      or draft['replaceHash'] != digest(current['recipeJson'].encode('utf-8')))
         else:
             stale = (draft['id'] == current['draftId'] or current['phase'] == 'born'
@@ -251,6 +260,8 @@ def update_drawing(db, draft):
     db.execute('UPDATE drawings SET recipe=?, recipe_hash=?, species=?, element=? WHERE id=?',
                (draft['recipe'], draft['recipeHash'], draft['species'], draft['element'], draft['id']))
     mark_ai_design(db, draft)
+    if draft.get('modular'):
+        modular_catalog.save(db, draft)
 
 
 def analyze(db, req, previous, infer, pending):
@@ -266,7 +277,7 @@ def analyze(db, req, previous, infer, pending):
     if redraw:
         if previous['phase'] != 'draft' or previous['draftId'] != req.get('draftId'):
             raise ValueError('현재 버디와 요청의 그림이 다릅니다. 저장된 버디를 다시 열어 주세요.')
-        if not previous['needsAiDesign']:
+        if not previous['needsAiDesign'] and not previous.get('canRemap'):
             return
     encoded = previous['image'] if redraw else req.get('image')
     image, reference = checked_png(encoded)
@@ -288,13 +299,15 @@ def analyze(db, req, previous, infer, pending):
         from vision_cli import analyze as infer
     catalog = rules()
     name_language = 'English' if buddy_locale.language() == 'en' else 'Korean'
-    prompt = (PROMPT + f'\nGive the companion a short {name_language} name.'
+    prompt = (PROMPT + '\nCatalog IDs: ' + modular_catalog.choices()
+              + '\nLocal pigment hints: ' + ', '.join(modular_catalog.pigment_hints(image))
+              + f'\nGive the companion a short {name_language} name.'
               + '\nSpecies keys: ' + ', '.join(catalog['species'])
               + '\nElement keys: ' + ', '.join(catalog['elements']))
     design = infer(provider, reference, prompt, profile['path'], profile['model'])
-    recipe, species, element = parse_analysis(design, catalog)
+    recipe, species, element, model = parse_analysis(design, catalog)
     draft = dict(id=previous['draftId'] if redraw else uuid.uuid4().hex,
-                 previousId=previous['draftId'], image=encoded, imageHash=image_hash, aiDrawn=True,
+                 previousId=previous['draftId'], image=encoded, imageHash=image_hash, aiDrawn=True, modular=model,
                  recipe=recipe, recipeHash=digest(recipe.encode('utf-8')), species=species, element=element)
     if redraw:
         draft['replaceHash'] = digest(previous['recipeJson'].encode('utf-8'))
