@@ -222,12 +222,12 @@ def begin_request(db, op, pending, reset_journal):
 
 
 def analyze(db, req, previous, infer, pending):
-    settings = ai_settings(db)
+    offline = req.get('offlineDesign', False)
+    if not isinstance(offline, bool) or (not offline and req.get('localDesign')):
+        raise ValueError('Invalid local drawing request.')
     legacy = req.get('provider')
-    if legacy and legacy not in ('claude', 'codex'):
+    if not offline and legacy and legacy not in ('claude', 'codex'):
         raise ValueError('활성 AI 설정을 확인해 주세요.')
-    provider = settings['active'] if settings['configured'] else (legacy or settings['active'])
-    profile = settings[provider]
     image, reference = checked_png(req.get('image'))
     image_hash = digest(image)
     saved = db.execute('SELECT id FROM drawings WHERE image_hash=?', (image_hash,)).fetchone()
@@ -239,14 +239,23 @@ def analyze(db, req, previous, infer, pending):
         attach_drawing(db, saved['id'])
     else:
         from runtime import atomic_write_json
-        if infer is None:
-            from vision_cli import analyze as infer
         catalog = rules()
-        name_language = 'English' if buddy_locale.language() == 'en' else 'Korean'
-        prompt = (PROMPT + f'\nGive the companion a short {name_language} name.'
-                  + '\nSpecies keys: ' + ', '.join(catalog['species'])
-                  + '\nElement keys: ' + ', '.join(catalog['elements']))
-        recipe, species, element = parse_analysis(infer(provider, reference, prompt, profile['path'], profile['model']), catalog)
+        if offline:
+            # The Unity client extracts pigment and silhouette directly from its readable texture.
+            # Invalid local input must never fall through to a paid provider.
+            design = req.get('localDesign')
+        else:
+            settings = ai_settings(db)
+            provider = settings['active'] if settings['configured'] else (legacy or settings['active'])
+            profile = settings[provider]
+            if infer is None:
+                from vision_cli import analyze as infer
+            name_language = 'English' if buddy_locale.language() == 'en' else 'Korean'
+            prompt = (PROMPT + f'\nGive the companion a short {name_language} name.'
+                      + '\nSpecies keys: ' + ', '.join(catalog['species'])
+                      + '\nElement keys: ' + ', '.join(catalog['elements']))
+            design = infer(provider, reference, prompt, profile['path'], profile['model'])
+        recipe, species, element = parse_analysis(design, catalog)
         draft = dict(id=uuid.uuid4().hex, previousId=previous['draftId'], image=req['image'],
                      imageHash=image_hash, recipe=recipe, recipeHash=digest(recipe.encode('utf-8')),
                      species=species, element=element)

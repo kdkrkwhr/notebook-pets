@@ -36,7 +36,8 @@ namespace NoteBuddy.UnityGame
                 }
                 return Make(kind,vertices,normals,faces);
             }
-            const int sides = 32, rings = 24;
+            int sides = kind.StartsWith("Chibi", System.StringComparison.Ordinal) ? 48 : 32;
+            int rings = sides == 48 ? 32 : 24;
             for (int i = 0; i <= rings; i++)
             {
                 float t = i / (float)rings;
@@ -68,6 +69,15 @@ namespace NoteBuddy.UnityGame
 
         private static Vector2 Profile(string kind, float t)
         {
+            if (kind.StartsWith("Chibi", System.StringComparison.Ordinal))
+            {
+                // The cheeks and egg carry their width below the equator.
+                float y = -.5f * Mathf.Cos(Mathf.PI * t);
+                float r = .5f * Mathf.Sin(Mathf.PI * t);
+                float taper = kind == "Chibi egg" ? .48f : kind == "Chibi cheek" ? .23f :
+                    kind == "Chibi petal" ? .96f : 0f;
+                return new Vector2(r * (1f - taper * y), y);
+            }
             if (kind == "oval")
                 return new Vector2(.5f*Mathf.Sin(Mathf.PI*t),-.5f*Mathf.Cos(Mathf.PI*t));
             if (kind == "cone") return new Vector2(.5f*(1-t),t-.5f);
@@ -93,9 +103,8 @@ namespace NoteBuddy.UnityGame
             return (2*t3-3*t2+1)*p1 + (t3-2*t2+t)*m1 + (-2*t3+3*t2)*p2 + (t3-t2)*m2;
         }
 
-        public static Mesh Stroke(Vector3[] points, float radius)
+        public static Mesh Stroke(Vector3[] points, float radius, int sides = 8)
         {
-            const int sides = 8;
             var centers = new List<Vector3>();
             for (int i = 0; i < points.Length-1; i++)
                 for (int j = 0; j < 5; j++) centers.Add(Curve(points,i,j/5f));

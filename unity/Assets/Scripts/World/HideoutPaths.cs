@@ -66,24 +66,31 @@ namespace NoteBuddy.UnityGame
 
         // Clip a segment to a convex obstacle, one inward-facing plane at a
         // time. The test covers thin corners and river bends between grid cells.
-        private static bool Clip(float start, float delta, ref float begin, ref float end)
+        private struct Interval
         {
-            if (Mathf.Abs(delta) < .000001f) return start >= 0;
-            float t = -start / delta;
-            if (delta > 0) begin = Mathf.Max(begin,t);
-            else end = Mathf.Min(end,t);
-            return begin <= end;
+            public float Begin, End;
+            public Vector2 Normal;
+
+            public bool Clip(float start, float delta, Vector2 outward)
+            {
+                if (Mathf.Abs(delta) < .000001f) return start >= 0;
+                float t = -start / delta;
+                if (delta < 0) End = Mathf.Min(End, t);
+                else if (t >= Begin) { Begin = t; Normal = outward; }
+                return Begin <= End;
+            }
         }
 
-        private static bool HitsRiver(Vector2 p, Vector2 d, Vector3 a, Vector3 b, float low, float high)
+        private static bool HitsRiver(Vector2 p, Vector2 d, Vector3 a, Vector3 b, float low, float high,
+                                      out Interval hit)
         {
+            hit = new Interval { End = 1 };
             if (high < low) return false;
             float leftSlope = (b.y - a.y) / (b.x - a.x), rightSlope = (b.z - a.z) / (b.x - a.x);
             float left = a.y + leftSlope * (p.y - a.x) - .17f, right = a.z + rightSlope * (p.y - a.x) + .17f;
-            float begin = 0, end = 1;
-            return Clip(p.y-low,d.y,ref begin,ref end) && Clip(high-p.y,-d.y,ref begin,ref end) &&
-                   Clip(p.x-left,d.x-leftSlope*d.y,ref begin,ref end) &&
-                   Clip(right-p.x,rightSlope*d.y-d.x,ref begin,ref end);
+            return hit.Clip(p.y-low,d.y,Vector2.down) && hit.Clip(high-p.y,-d.y,Vector2.up) &&
+                   hit.Clip(p.x-left,d.x-leftSlope*d.y,new Vector2(-1,leftSlope)) &&
+                   hit.Clip(right-p.x,rightSlope*d.y-d.x,new Vector2(1,-rightSlope));
         }
 
         internal void SetFurniture(IEnumerable<Vector4> footprints)
@@ -92,30 +99,77 @@ namespace NoteBuddy.UnityGame
             furniture.AddRange(footprints);
         }
 
-        private static bool HitsBox(Vector2 a, Vector2 d, Vector4 box)
+        private static bool HitsBox(Vector2 a, Vector2 d, Vector4 box, out Interval hit)
         {
-            float begin = 0, end = 1;
-            return Clip(a.x-box.x,d.x,ref begin,ref end) && Clip(box.y-a.x,-d.x,ref begin,ref end) &&
-                Clip(a.y-box.z,d.y,ref begin,ref end) && Clip(box.w-a.y,-d.y,ref begin,ref end);
+            hit = new Interval { End = 1 };
+            return hit.Clip(a.x-box.x,d.x,Vector2.left) && hit.Clip(box.y-a.x,-d.x,Vector2.right) &&
+                hit.Clip(a.y-box.z,d.y,Vector2.down) && hit.Clip(box.w-a.y,-d.y,Vector2.up);
         }
 
         internal bool Visible(Vector2 a, Vector2 b)
         {
             if (!(b.x >= limits.x && b.x <= limits.y && b.y >= limits.z && b.y <= limits.w)) return false;
             Vector2 d = b - a;
-            foreach (var box in blocks) if (HitsBox(a,d,box)) return false;
-            foreach (var box in furniture) if (HitsBox(a,d,box)) return false;
+            foreach (var box in blocks) if (HitsBox(a,d,box,out _)) return false;
+            foreach (var box in furniture) if (HitsBox(a,d,box,out _)) return false;
             if (outside)
                 for (int i = 1; i < Banks.Length; i++)
                 {
                     var from = Banks[i-1]; var to = Banks[i];
-                    if (HitsRiver(a,d,from,to,from.x,Mathf.Min(to.x,.96999f)) ||
-                        HitsRiver(a,d,from,to,Mathf.Max(from.x,1.57001f),to.x)) return false;
+                    if (HitsRiver(a,d,from,to,from.x,Mathf.Min(to.x,.96999f),out _) ||
+                        HitsRiver(a,d,from,to,Mathf.Max(from.x,1.57001f),to.x,out _)) return false;
                 }
             return true;
         }
 
         public bool Walkable(Vector2 point) => Visible(point, point);
+
+        // Sweep the same expanded footprints used by click routes. Spend the rest of the
+        // frame travelling along the first surface, stopping at a second surface in a corner.
+        internal Vector2 Slide(Vector2 start, Vector2 delta)
+        {
+            var position = start;
+            var firstStop = start;
+            for (int pass = 0; pass < 2 && delta.sqrMagnitude > 1e-12f; pass++)
+            {
+                Vector2 target = position + delta;
+                float first = float.PositiveInfinity;
+                Vector2 normal = Vector2.zero;
+                void Contact(float fraction, Vector2 outward)
+                {
+                    if (fraction < first) { first = fraction; normal = outward; }
+                }
+                if (target.x < limits.x) Contact((limits.x-position.x)/delta.x,Vector2.right);
+                if (target.x > limits.y) Contact((limits.y-position.x)/delta.x,Vector2.left);
+                if (target.y < limits.z) Contact((limits.z-position.y)/delta.y,Vector2.up);
+                if (target.y > limits.w) Contact((limits.w-position.y)/delta.y,Vector2.down);
+                foreach (var box in blocks)
+                    if (HitsBox(position,delta,box,out var hit)) Contact(hit.Begin,hit.Normal);
+                foreach (var box in furniture)
+                    if (HitsBox(position,delta,box,out var hit)) Contact(hit.Begin,hit.Normal);
+                if (outside)
+                    for (int i = 1; i < Banks.Length; i++)
+                    {
+                        var from = Banks[i-1]; var to = Banks[i];
+                        if (HitsRiver(position,delta,from,to,from.x,Mathf.Min(to.x,.96999f),out var hit))
+                            Contact(hit.Begin, hit.Normal);
+                        if (HitsRiver(position,delta,from,to,Mathf.Max(from.x,1.57001f),to.x,out hit))
+                            Contact(hit.Begin, hit.Normal);
+                    }
+                if (float.IsPositiveInfinity(first))
+                {
+                    // The controller receives a single straight displacement. Two legal
+                    // segments around closely spaced obstacles can have an obstructed chord.
+                    return pass == 0 || Visible(start, target) ? target : firstStop;
+                }
+                position += delta * Mathf.Max(0, first - .0005f / delta.magnitude);
+                if (pass == 0) firstStop = position;
+                normal.Normalize();
+                delta = (delta - Vector2.Dot(delta, normal) * normal) * (1f-first);
+            }
+            return Visible(start, position) ? position : firstStop;
+        }
+
         private static Vector2 Point(Vector2Int cell) => new Vector2(cell.x * Grid, cell.y * Grid);
 
         public List<Vector2> Route(Vector2 start, Vector2 end)

@@ -7,16 +7,45 @@ namespace NoteBuddy.UnityGame
     {
         private void DrawPreview(Rect board)
         {
-            Frame(board, DarkLine, Hex("D8E2CE"), 12);
+            Frame(board, DarkLine, Paper, 12);
             ink.Text(new Rect(board.x + 19, board.y + 12, board.width - 38, 31), GameLanguage.Text("3D 미리보기", "3D Preview"), 17, Forest, true);
+            ink.Text(new Rect(board.xMax - 160, board.y + 12, 140, 31),
+                GameLanguage.Text("좌우로 끌어 회전", "Drag to rotate"), 12, Dim, anchor:TextAnchor.MiddleRight);
             Rect stage = new Rect(board.x + 12, board.y + 50, board.width - 24, board.height - 62);
-            DrawGraphPaper(stage, Hex("CFDBC6"), 23);
+            if (!studioPaper) studioPaper = MakeStudioPaper();
+            GUI.DrawTexture(stage, studioPaper, ScaleMode.StretchToFill, false);
             float thumb = Mathf.Min(112, board.width * 0.20f);
             float modelSize = Mathf.Min(stage.width - thumb * 0.58f, stage.height - 6);
             Rect pose = new Rect(stage.center.x - modelSize/2 + thumb*0.21f, stage.center.y - modelSize/2 - 6,
                 modelSize, modelSize);
             if (model != null)
-                GUI.DrawTexture(pose, model, ScaleMode.ScaleToFit, true);
+            {
+                Register("preview.orbit", pose);
+                var e = Event.current;
+                int id = GUIUtility.GetControlID("preview.orbit".GetHashCode(), FocusType.Passive, pose);
+                switch (e.GetTypeForControl(id))
+                {
+                    case EventType.MouseDown when GUI.enabled && e.button == 0 && pose.Contains(e.mousePosition):
+                        GUIUtility.hotControl = previewDrag = id;
+                        previewPointerX = e.mousePosition.x;
+                        e.Use();
+                        break;
+                    case EventType.MouseDrag when GUIUtility.hotControl == id:
+                        float dx = e.mousePosition.x - previewPointerX;
+                        previewPointerX = e.mousePosition.x;
+                        previewYaw = Mathf.Repeat(previewYaw + dx * 360f / Mathf.Max(1f, pose.width), 360f);
+                        e.Use();
+                        break;
+                    case EventType.MouseUp when GUIUtility.hotControl == id:
+                        GUIUtility.hotControl = previewDrag = 0;
+                        e.Use();
+                        break;
+                    case EventType.Repaint:
+                        RefreshPreview();
+                        if (model != null) GUI.DrawTexture(pose, model, ScaleMode.ScaleToFit, true);
+                        break;
+                }
+            }
             else
             {
                 Rect retry = new Rect(stage.center.x - 109, stage.center.y - 20, 218, 40);
@@ -33,6 +62,27 @@ namespace NoteBuddy.UnityGame
             if (original != null) GUI.DrawTexture(src, original, ScaleMode.ScaleToFit, true);
             ink.Text(new Rect(card.x, src.yMax, card.width, 23), GameLanguage.Text("원본 그림", "Original"), 12, Dim, true, anchor:TextAnchor.MiddleCenter);
             Tape(card.center.x - 17, card.y - 5, 34, 10, -7);
+        }
+
+        private static Texture2D MakeStudioPaper()
+        {
+            const int width = 96, height = 80;
+            var texture = new Texture2D(width, height, TextureFormat.RGB24, false) {
+                name = "Studio paper", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
+            };
+            var colors = new Color32[width * height];
+            Color cream = Hex("FFF4DB"), edge = Hex("E6CDAF"), floor = Hex("E5C5A9");
+            for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+            {
+                float u = x / (width - 1f), v = y / (height - 1f);
+                float falloff = new Vector2((u - .48f) * 1.25f, (v - .61f) * .9f).sqrMagnitude;
+                Color wall = Color.Lerp(cream, edge, Mathf.Clamp01(falloff * 2f));
+                colors[y * width + x] = Color.Lerp(wall, floor, (1f - Mathf.SmoothStep(0f, 1f, v / .38f)) * .68f);
+            }
+            texture.SetPixels32(colors);
+            texture.Apply(false, true);
+            return texture;
         }
 
         private void DrawReview(Rect area)

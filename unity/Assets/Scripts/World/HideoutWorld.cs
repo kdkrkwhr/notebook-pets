@@ -23,6 +23,8 @@ namespace NoteBuddy.UnityGame
         private readonly List<Vector2> route = new List<Vector2>();
         private readonly PetTouchInteraction touch = new PetTouchInteraction();
         private Vector2 location, mealLocation;
+        private CharacterController manualController;
+        private Vector3 manualVelocity, manualAcceleration;
         private float yaw, elevation, zoom, initialYaw, initialElevation, checkpointTime;
         private bool entering, dirty;
         private Action<string,float,float> save;
@@ -40,15 +42,17 @@ namespace NoteBuddy.UnityGame
         public event Action CareCancelled;
         public event Action MemoryRequested;
         public Func<bool> CanWander { private get; set; }
+        public Func<bool> CanUseMovementKeys { private get; set; }
+        internal float ManualSpeed => manualVelocity.magnitude;
         public bool InteractionBusy => carePhase != CarePhase.None;
         internal void Greet() { if (pet) pet.Segments.Greet(); }
         public Camera ViewCamera => view;
         public Transform BuddyAnchor => pet ? pet.transform : null;
+        public Vector2 CurrentPosition => location;
         public Vector3 BubbleAnchorPosition => pet ? pet.transform.position + Vector3.up * (pet.BodyHeight + .1f + pet.Animator.HeightAboveGround) : transform.position;
         public bool PetUnderScreenPoint(Vector2 pixel) => pet && view && pet.HitBy(view.ScreenPointToRay(pixel), desktop);
 #if UNITY_STANDALONE_WIN
         // The isolated player smoke runner uses a projected, reachable floor point for a real mouse click.
-        public Vector2 CurrentPosition => location;
         public Vector2 PetScreenPoint => view.WorldToScreenPoint(pet.transform.position +
             Vector3.up * (.68f + pet.Animator.HeightAboveGround));
         public float PetHeight => pet.Animator.HeightAboveGround;
@@ -194,6 +198,7 @@ namespace NoteBuddy.UnityGame
 
         private void Enter(string zone,Vector2 at,bool persist)
         {
+            EndManualMovement();
             CancelCare();
             touch.Clear();
             effects.Clear();
@@ -293,6 +298,7 @@ namespace NoteBuddy.UnityGame
 
         private void StopWalking()
         {
+            EndManualMovement();
             idleSeconds = 0;
             route.Clear();
             entering = false;
@@ -387,6 +393,7 @@ namespace NoteBuddy.UnityGame
         {
             var next = Paths.Route(location,end);
             if (next == null || next.Count == 0) return;
+            EndManualMovement();
             route.Clear(); route.AddRange(next);
             entering = throughDoor;
             marker.transform.localPosition = Place(end,Paths.Height(end)+.09f);
@@ -441,13 +448,102 @@ namespace NoteBuddy.UnityGame
                 else if (floorClick) Pick(mouse);
             }
             zoom = Mathf.Clamp(zoom*Mathf.Exp(Input.mouseScrollDelta.y*.13f),.78f,1.75f);
-            Vector2 key = Vector2.zero;
-            if (Input.GetKeyDown(KeyCode.LeftArrow)) key.x--;
-            if (Input.GetKeyDown(KeyCode.RightArrow)) key.x++;
-            if (Input.GetKeyDown(KeyCode.UpArrow)) key.y--;
-            if (Input.GetKeyDown(KeyCode.DownArrow)) key.y++;
-            if (key != Vector2.zero && !InteractionBusy)
-                Go(location + .7f*new Vector2(key.x*Mathf.Cos(yaw)+key.y*Mathf.Sin(yaw),key.y*Mathf.Cos(yaw)-key.x*Mathf.Sin(yaw)),false);
+        }
+
+        private static Vector2 HeldDirection()
+        {
+            var key = Vector2.zero;
+            if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) key.x--;
+            if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) key.x++;
+            if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) key.y--;
+            if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) key.y++;
+            return key.normalized;
+        }
+
+        private void EndManualMovement()
+        {
+            manualVelocity = manualAcceleration = Vector3.zero;
+            if (!manualController || !manualController.enabled) return;
+            manualController.enabled = false;
+            SavePosition();
+        }
+
+        internal static Vector3 ManualDisplacement(ref Vector3 speed, ref Vector3 acceleration,
+                                                   Vector3 target, float maxSpeed, float dt)
+        {
+            if (dt <= 0f) return Vector3.zero;
+            bool releasing = target == Vector3.zero;
+            float smoothTime = releasing ? .10f : .08f;
+            float stopSpeed = .001f * maxSpeed;
+            float stopAcceleration = 2f * stopSpeed / smoothTime;
+            // Sample the velocity curve even on long frames, then move the controller once.
+            int samples = Mathf.Max(1, Mathf.CeilToInt(dt * 240f));
+            float step = dt / samples;
+            var distance = Vector3.zero;
+            for (int i = 0; i < samples; i++)
+            {
+                var previous = speed;
+                speed = Vector3.SmoothDamp(previous, target, ref acceleration, smoothTime, Mathf.Infinity, step);
+                distance += (previous + speed) * (.5f * step);
+                // A critically damped release approaches zero asymptotically. Check its
+                // derivative too so reversing through zero doesn't end a moving gesture.
+                if (releasing && speed.sqrMagnitude <= stopSpeed * stopSpeed &&
+                    acceleration.sqrMagnitude <= stopAcceleration * stopAcceleration)
+                {
+                    speed = acceleration = Vector3.zero;
+                    break;
+                }
+            }
+            return distance;
+        }
+
+        internal bool StepManualMovement(Vector2 keys, float dt, out Vector3 velocity)
+        {
+            velocity = Vector3.zero;
+            if (desktop || ActivityBlocked || HousingEditing || InteractionBusy || CanUseMovementKeys?.Invoke() == false)
+            {
+                EndManualMovement();
+                return false;
+            }
+            if (keys == Vector2.zero && (!manualController || !manualController.enabled)) return false;
+            var scene = Zone == "yard" ? yard : room;
+            if (!manualController || manualController.gameObject != pet.gameObject)
+            {
+                manualController = pet.gameObject.AddComponent<CharacterController>();
+                manualController.radius = BodyMargin;
+                manualController.height = .8f;
+                manualController.center = Vector3.up * .4f;
+                manualController.skinWidth = .01f;
+                manualController.stepOffset = .12f;
+                manualController.minMoveDistance = 0;
+                manualController.enabled = false;
+            }
+            if (!manualController.enabled)
+            {
+                route.Clear();
+                entering = false;
+                marker.SetActive(false);
+                manualController.enabled = true;
+                scene.IgnoreSampledFloors(manualController);
+            }
+            idleSeconds = 0;
+            float c = Mathf.Cos(yaw), s = Mathf.Sin(yaw);
+            var direction = new Vector2(c*keys.x + s*keys.y, c*keys.y - s*keys.x);
+            var delta = ManualDisplacement(ref manualVelocity, ref manualAcceleration,
+                Place(direction * pet.Speed, 0), pet.Speed, dt);
+            var target = Paths.Slide(location, new Vector2(delta.x, -delta.z));
+            var ground = scene.SampleFloor(Place(target, Paths.Height(target)), out var normal);
+            Vector2 previous = location;
+            manualController.Move(transform.TransformPoint(ground) - pet.transform.position);
+            var actual = pet.transform.localPosition;
+            location = new Vector2(actual.x, -actual.z);
+            pet.SetGroundNormal(normal);
+            if (dt > 0) velocity = Place((location - previous) / dt, 0);
+            dirty |= location != previous;
+            if (keys == Vector2.zero && manualVelocity == Vector3.zero && manualAcceleration == Vector3.zero)
+                EndManualMovement();
+            else if (Time.unscaledTime-checkpointTime >= 2) SavePosition();
+            return true;
         }
 
         private void Update()
@@ -457,13 +553,14 @@ namespace NoteBuddy.UnityGame
             float dt = Mathf.Min(Time.deltaTime,.12f);
             if (HousingEditing) { UpdateHousing(); pet.Pose(dt, Vector3.zero, view); return; }
             if (activityPaused) { pet.Pose(dt, Vector3.zero, view); return; }
+            var velocity = Vector3.zero;
             if (!desktop)
             {
                 ReadInput();
-                WanderWhenIdle(dt);
+                if (!Application.isFocused) EndManualMovement();
+                else if (!StepManualMovement(HeldDirection(), Time.deltaTime, out velocity)) WanderWhenIdle(dt);
             }
             CameraPose();
-            var velocity = Vector3.zero;
             if (desktop && !InteractionBusy && route.Count == 0)
                 velocity = Vector3.right * (desktopSpeed / DesktopPixelsPerUnit);
             if (route.Count > 0)
@@ -537,7 +634,7 @@ namespace NoteBuddy.UnityGame
 
         private void OnApplicationFocus(bool focus)
         {
-            if (!focus) { CancelHousingSelection(); touch.Clear(); SavePosition(); }
+            if (!focus) { EndManualMovement(); CancelHousingSelection(); touch.Clear(); SavePosition(); }
         }
 
         private void OnApplicationQuit()
@@ -547,6 +644,7 @@ namespace NoteBuddy.UnityGame
         }
         private void OnDisable()
         {
+            EndManualMovement();
             EndHousingEdit();
             EndEvolution();
             if (desktop) ExitDesktop();
@@ -566,51 +664,22 @@ namespace NoteBuddy.UnityGame
 
         public static Texture2D CreatePreview(string recipeJson, Texture2D portrait, string species = null)
         {
-            var root = new GameObject("도안 미리보기");
+            using var studio = new GrowthTurntable();
             var previous = RenderTexture.active;
-            RenderTexture target = null, resolved = null;
+            var resolved = RenderTexture.GetTemporary(512, 512, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             try
             {
-                root.transform.position = new Vector3(300,0,200);
-                RecipeBuddy.Spawn(root.transform, recipeJson, species, PreviewLayer, false);
-                var renderers = root.GetComponentsInChildren<MeshRenderer>();
-                Bounds bounds = renderers[0].bounds;
-                foreach (var renderer in renderers) bounds.Encapsulate(renderer.bounds);
-                var camera = new GameObject("도안 카메라").AddComponent<Camera>();
-                camera.transform.SetParent(root.transform,false);
-                camera.enabled = false; camera.orthographic = true; camera.aspect = 1;
-                camera.cullingMask = 1 << PreviewLayer;
-                camera.clearFlags = CameraClearFlags.SolidColor;
-                camera.backgroundColor = Color.clear;
-                camera.allowHDR = false;
-                // The preview favors the drawn face, with a little depth visible.
-                camera.transform.position = bounds.center + new Vector3(1.05f,.63f,-5);
-                camera.transform.LookAt(bounds.center);
-                var ext = bounds.extents;
-                Vector3 right = camera.transform.right, up = camera.transform.up;
-                float spanX = Mathf.Abs(right.x)*ext.x + Mathf.Abs(right.y)*ext.y + Mathf.Abs(right.z)*ext.z;
-                float spanY = Mathf.Abs(up.x)*ext.x + Mathf.Abs(up.y)*ext.y + Mathf.Abs(up.z)*ext.z;
-                camera.orthographicSize = Mathf.Max(.1f,spanX,spanY)*1.14f;
-                var light = MakeSun(root.transform,1 << PreviewLayer);
-                light.transform.rotation = Quaternion.LookRotation(new Vector3(.5f,-1,1));
-                target = RenderTexture.GetTemporary(512,512,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB,4);
-                camera.targetTexture = target;
-                camera.Render();
-                resolved = RenderTexture.GetTemporary(512,512,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
-                Graphics.Blit(target,resolved);
+                Graphics.Blit(studio.Render(recipeJson, species, 1, null, 0f), resolved);
                 RenderTexture.active = resolved;
-                var image = new Texture2D(512,512,TextureFormat.RGBA32,false);
-                image.ReadPixels(new Rect(0,0,512,512),0,0); image.Apply(false);
-                camera.targetTexture = null;
+                var image = new Texture2D(512, 512, TextureFormat.RGBA32, false);
+                image.ReadPixels(new Rect(0, 0, 512, 512), 0, 0);
+                image.Apply(false);
                 return image;
             }
             finally
             {
                 RenderTexture.active = previous;
-                if (resolved) RenderTexture.ReleaseTemporary(resolved);
-                if (target) RenderTexture.ReleaseTemporary(target);
-                root.SetActive(false);
-                Destroy(root);
+                RenderTexture.ReleaseTemporary(resolved);
             }
         }
     }

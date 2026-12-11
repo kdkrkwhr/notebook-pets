@@ -34,16 +34,16 @@ namespace NoteBuddy.UnityGame
             catch (Exception error) { Debug.LogException(error); EditorApplication.Exit(1); }
         }
 
-        private static object Oval(string name, float z, string joint = "body", float size = .58f, float x = 0f, float y = .52f)
+        private static object Oval(string name, float z, string joint = "body", float size = .58f, float x = 0f, float y = .52f, string color = "#71C2B6")
         {
-            return new { name, joint, shape = "oval", color = "#71C2B6", p = new[] { x, y, z },
+            return new { name, joint, shape = "oval", color, p = new[] { x, y, z },
                 s = new[] { size, size, size } };
         }
 
         private static RecipeBuddy Spawn(Transform parent, params object[] parts)
         {
             var recipe = JsonConvert.SerializeObject(new { gait = "biped", parts });
-            return RecipeBuddy.Spawn(parent, recipe, "reptile", 0, false);
+            return RecipeBuddy.Spawn(parent, recipe, "reptile", 0, false, 2, "water");
         }
 
         private static Transform Part(RecipeBuddy pet, string name) =>
@@ -54,9 +54,105 @@ namespace NoteBuddy.UnityGame
             if (!ok) throw new InvalidOperationException(label);
         }
 
+        private static void CheckGrowthStages(Transform parent)
+        {
+            var sketch = JsonConvert.SerializeObject(new { gait = "biped", parts = new[] {
+                Oval("Body", 0f), Oval("Head", .18f, size: .8f, y: 1.14f, color: "#C48B7D"),
+                Oval("Bib", .25f, size: .34f, color: "#FFE28E"), Oval("EyeL", .55f, size: .10f, x: -.2f, y:1.15f),
+                Oval("EyeR", .55f, size: .10f, x: .2f, y:1.15f)
+            } });
+            var species = new[] { "mammal", "bird", "reptile", "machine", "fairy", "monster", "dragon", "plant", "ghost" };
+            float smallest = 1f, largest = 0f;
+            foreach (var kind in species)
+            {
+                var pet = RecipeBuddy.Spawn(parent, sketch, kind, 0, false);
+                var head = Part(pet, "Baby head");
+                var headMesh = head.GetComponent<MeshFilter>().sharedMesh;
+                Require(headMesh.vertexCount == 48 * 33, "Smooth juvenile head for " + kind);
+                string Pigment(Transform part) => ColorUtility.ToHtmlStringRGB(
+                    part.GetComponent<MeshRenderer>().sharedMaterial.GetColor("_BaseColor"));
+                Require(Pigment(head) == "C48B7D" && Pigment(Part(pet,"Baby body")) == "71C2B6" &&
+                        Pigment(Part(pet,"Tummy bib")) == "FFE28E", "Personal coat, face and bib for " + kind);
+                float ratio = head.GetComponent<MeshRenderer>().bounds.size.y / pet.BodyHeight;
+                Require(ratio >= .50f && ratio <= .55f, "Head fraction for " + kind + ": " + ratio);
+                smallest = Mathf.Min(smallest, ratio);
+                largest = Mathf.Max(largest, ratio);
+                var filters = pet.GetComponentsInChildren<MeshFilter>();
+                var face = Vector3.zero;
+                foreach (string eye in new[] { "Eye L", "Eye R" })
+                {
+                    var rim = Part(pet, eye + " rim");
+                    var highlight = Part(pet, eye + " catchlight");
+                    var glint = Part(pet, eye + " spark");
+                    Require(rim.parent.name == eye && highlight.parent == rim.parent && glint.parent == rim.parent,
+                        "Blink as one eye for " + kind);
+                    Require(highlight.position.z < rim.position.z && glint.position.z < rim.position.z,
+                        "Both highlights on eye surface for " + kind);
+                    face += rim.position * .5f;
+                }
+                Require(Vector3.Dot((face - head.position).normalized, Vector3.back) > .98f &&
+                        filters.Count(f => f.name.EndsWith("blush", StringComparison.Ordinal)) == 2,
+                    "Directional face and cheeks for " + kind);
+                Require(filters.All(f => f.name != "Soft hand" && f.name != "Baby foot"), "Respect limbless drawing for " + kind);
+                int tailSegments = kind == "dragon" || kind == "reptile" ? 3 : 0;
+                Require(pet.Segments.SegmentCount == tailSegments, "Species tail for " + kind);
+                Require(pet.Hovers == (kind == "ghost" || kind == "fairy"), "Corrected species gait for " + kind);
+                Require(pet.Matches(sketch, kind, 1, null), "Original saved recipe identity for " + kind);
+                pet.gameObject.SetActive(false);
+                UnityEngine.Object.Destroy(pet.gameObject);
+            }
+            Debug.Log($"Juvenile geometry: {species.Length} species, head fraction {smallest:P1} to {largest:P1}, 48 sides, 32 rings.");
+
+            var adorned = JsonConvert.SerializeObject(new { gait = "quadruped", parts = new[] {
+                Oval("Body", 0f), Oval("Head", .32f), Oval("Horn", 0f, "crest"), Oval("Ear", .12f, "crest"),
+                Oval("Tail 01", -.4f, "tail"), Oval("Tail tip", -.7f, "tail"), Oval("WingL", 0f, "armL"),
+                Oval("PawFR", .15f, "legFR"), Oval("forehead spot", .2f, size:.14f)
+            } });
+            var hatchling = RecipeBuddy.Spawn(parent, adorned, "dragon", 0, false, 1, "fire");
+            var parts = hatchling.GetComponentsInChildren<MeshFilter>();
+            Require(parts.Any(p => p.name == "Milk horn") && parts.Any(p => p.name == "Wing bud") &&
+                    parts.Any(p => p.name == "Drawing marking 0"), "Drawing ornaments and spot");
+            Require(hatchling.GetComponentsInChildren<Transform>().Any(t => t.name == "LeftWingSocket")
+                    && parts.Count(p => p.name == "Baby foot") == 1, "Anatomical limb sockets");
+            var tailPivot = Part(hatchling, "Tail tip").parent;
+            var headBone = Part(hatchling, "Baby head").parent;
+            Require(hatchling.Segments.SegmentCount == 3 && headBone != tailPivot, "Short articulated tail");
+            float maxWag = 0f;
+            for (int i = 0; i < 80; i++)
+            {
+                hatchling.Pose(1f / 60f, Vector3.zero);
+                maxWag = Mathf.Max(maxWag, Quaternion.Angle(Quaternion.identity, tailPivot.localRotation));
+            }
+            Require(maxWag > 8f && Quaternion.Angle(headBone.localRotation, Quaternion.identity) < .01f,
+                "Tail moves independently from the hatchling's face");
+            hatchling.Equipment.Apply(new[] { "traveler-hat", "little-starlight" }, 0);
+            Require(Part(hatchling,"traveler-hat").parent.name == "HeadSocket" &&
+                    Part(hatchling,"little-starlight").parent.name == "AuraSocket", "Juvenile fittings");
+
+            var noBodyRecipe = JsonConvert.SerializeObject(new { gait = "hover", parts = new[] { Oval("Whorl", 0f, "crest") } });
+            var noBody = RecipeBuddy.Spawn(parent, noBodyRecipe, "ghost", 0, false);
+            noBody.Equipment.Apply(new[] { "traveler-hat", "little-starlight" }, 0);
+            Require(noBody.GetComponentsInChildren<MeshFilter>().All(p => p.name != "traveler-hat") &&
+                Part(noBody, "little-starlight").parent.name == "AuraSocket", "Honor a drawing without a wearable body");
+
+            for (int stage = 0; stage <= 4; stage++)
+            {
+                if (stage == 1) continue;
+                var older = stage == 0 ? RecipeBuddy.SpawnAlbumEgg(parent, sketch, 0, "fire") :
+                    RecipeBuddy.Spawn(parent, sketch, "dragon", 0, false, stage, "fire");
+                Require(Part(older,"Head").GetComponent<MeshFilter>().sharedMesh.name == "oval" &&
+                        !older.GetComponentsInChildren<MeshFilter>().Any(p => p.name == "Baby head"), "Original stage " + stage);
+                Require(older.GetComponentsInChildren<Transform>().Any(p => p.name == "성장 장식") == (stage > 1),
+                    "Recorded growth ornaments at stage " + stage);
+                older.gameObject.SetActive(false);
+                UnityEngine.Object.Destroy(older.gameObject);
+            }
+        }
+
         private static void Check()
         {
             var root = new GameObject("Segment checks").transform;
+            CheckGrowthStages(root);
             var pet = Spawn(root, Oval("TailEnd", -1.4f, "tail"), Oval("Body Segment 02", -.38f),
                 Oval("drawing head", .64f), Oval("eye L", .64f, size:.08f, x:.30f),
                 Oval("Body Segment 01", .14f), Oval("Tail 01", -.9f, "tail"), Oval("eye R", .64f, size:.08f, x:.30f));

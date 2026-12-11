@@ -8,9 +8,9 @@ Windows용 Unity 3D 게임입니다. 공책에 그린 버디를 탄생시키고,
 
 1. `NoteBuddy-Atelier-Setup.exe`를 실행하고 시작 메뉴에서 **NoteBuddy Atelier**를 엽니다.
 2. **직접 그리기**로 512×512 공책에 버디를 그리거나 **이미지 업로드 → 이미지 선택**에서 PNG·JPEG·WebP 한 장을 엽니다. 파일 미리보기를 확인하고 그대로 생성할 수 있습니다. **공책에 덧그리기**를 누르면 편집용 복사본을 만듭니다.
-3. **활성 AI 설정**에서 설치된 Claude Code 또는 Codex, 모델 ID와 실행 경로를 저장합니다. 모델과 경로를 비우면 CLI 기본 모델과 자동 탐색을 사용합니다. **연결 확인**은 설치와 로그인을 검사합니다. 공방에서 **이 그림으로 버디 만들기**를 누르면 저장된 활성 AI로 분석합니다. 이 단계에 인터넷과 해당 계정의 사용량이 필요합니다.
-4. 원본과 3D 미리보기를 보고 이름, 종족, 속성을 확정합니다. 분석 결과는 먼저 공책에 저장되어 다음 실행에서 이어갈 수 있습니다.
-5. 바닥을 클릭해 걷고 드래그로 시점을 돌립니다. 휠은 확대·축소, 방향키는 직접 이동입니다. 현관을 클릭하거나 오른쪽 위 버튼을 누르면 버디가 문으로 걸어가 방과 마당을 오갑니다. 방 액자에서 처음 그린 그림을 볼 수 있습니다.
+3. **이 그림으로 버디 만들기**를 누르면 Unity가 색과 윤곽을 읽고, 로컬 공책에 그림과 피규어 도안을 기록합니다. **활성 AI 설정**의 CLI 연결은 대화에 사용합니다.
+4. 턴테이블을 드래그해 앞·뒤를 확인하고, 이름·종족·속성을 확정하세요. 1단계는 둥근 유년기 피규어로 표현하며 저장된 원본 그림과 도안을 계속 보존합니다.
+5. 바닥을 클릭해 걷고 드래그로 시점을 돌립니다. 휠은 확대·축소, WASD와 방향키를 누르고 있으면 연속 이동입니다. 현관을 클릭하거나 오른쪽 위 버튼을 누르면 버디가 문으로 걸어가 방과 마당을 오갑니다. 방 액자에서 처음 그린 그림을 볼 수 있습니다. 채팅 입력 중 Esc를 누르면 다시 이동할 수 있습니다.
 
 모델이 그림에서 읽은 색, 몸통, 팔다리, 귀, 꼬리 등을 입체 부품으로 조합합니다. 다리가 있는 버디는 관절을 움직여 걷고 공중형 버디는 떠서 이동합니다. 한 장에서 보이지 않는 뒷면과 세밀한 손그림 무늬는 추정되며 모양 재현에는 차이가 있습니다. 탄생한 버디와 집은 오프라인으로 열 수 있습니다.
 
@@ -37,13 +37,15 @@ Windows에서 **밖으로 부르기**를 누르면 같은 버디가 작업 표�
 | [PetBlinkController](Assets/Scripts/World/PetBlinkController.cs) | 2.5~5초 간격에 0.12초 동안 눈을 감았다 뜹니다. 감았을 때 높이는 원래 눈 높이의 10%입니다. |
 | [PetVisualEnhancer](Assets/Scripts/World/PetVisualEnhancer.cs) | 광택 0.20, 그림자는 지면 위 0.01에 표시합니다. 높이 0.45에서 그림자 폭과 농도가 착지 때의 70%, 40%에 이릅니다. |
 
-현재 Windows판은 Built-in 렌더러를 사용합니다. URP가 설정된 프로젝트에서 아래 Windows 빌드 스크립트를 실행하면 런타임 버디에 필요한 URP Lit 재질도 플레이어에 포함합니다.
+Windows판은 URP에서 버디에 부드러운 2단 명암, 가장자리 역광, 갈색 외곽선을 그립니다. 유년기 버디는 원본 팔레트와 귀·뿔·날개·꼬리의 특징을 둥근 머리와 달걀형 몸체에 반영합니다. 탄생 화면에서는 세 방향의 조명 아래 피규어를 드래그해 한 바퀴 돌려 볼 수 있습니다.
+
+[같은 아기 용의 옆모습](Captures/figurine-turned.png) · [탄생 후 마당에서](Captures/figurine-home.png)
 
 마디가 있는 도안은 머리에서 목·몸통·꼬리 끝 순으로 연결합니다. 이름에 있는 마디 번호를 우선하고, 번호가 없으면 인접한 볼륨을 따릅니다. 눈·주둥이와 머리 장식은 머리에 붙어 있습니다. 눈이나 주둥이의 위치로 정면을 보정하며, 대기 중에는 카메라를 향합니다. 쓰다듬거나 말풍선이 뜨면 1.5초 동안 파동 속도와 진폭이 두 배가 됩니다. 기존 공책은 다음 실행부터 이 모션을 사용합니다.
 
 | 그림 공방 | 탄생 미리보기 |
 | --- | --- |
-| ![그린 버디와 공책](Captures/drawing.png) | ![원본 그림과 3D 버디의 모습](Captures/birth.png) |
+| ![그린 버디와 공책](Captures/drawing.png) | ![원본 그림과 3D 버디의 모습](Captures/figurine-birth.png) |
 | **이미지 업로드** | **활성 AI 설정** |
 | ![이미지 파일로 버디 만들기](Captures/upload.png) | ![AI 연결과 모델 설정](Captures/settings.png) |
 | **책마당** | **오두막 실내** |
@@ -126,7 +128,7 @@ python -X utf8 unity/Tools/Smoke-Adventure.py --player "$env:LOCALAPPDATA/Progra
 
 오두막 벽의 원본 그림 액자를 클릭하면 **추억 노트**가 열립니다. 첫 그림, 진화 이력, 지역별 첫 수호자 승리, 보관한 대사를 탭으로 확인합니다. 대화 기록에서 원하는 문장을 골라 최대 20개까지 보관할 수 있습니다.
 
-처음 여는 빈 공책에는 **그림 준비 → AI 연결 → 첫 돌봄과 바탕화면** 안내가 보입니다. 건너뛰거나 완료한 뒤에는 **활성 AI 설정 → 처음 안내 다시 보기**로 다시 열 수 있습니다.
+처음 여는 빈 공책에는 **그림 준비 → 대화 설정(선택) → 첫 돌봄과 바탕화면** 안내가 보입니다. 건너뛰거나 완료한 뒤에는 **활성 AI 설정 → 처음 안내 다시 보기**로 다시 열 수 있습니다.
 
 [가구 회전](Captures/housing-rotation.png) · [배치 충돌](Captures/housing-blocked.png) · [액자의 첫 그림](Captures/memory-first-drawing.png) · [간직한 대사](Captures/memory-quote.png) · [첫 실행 안내](Captures/first-run-guide.png)
 
@@ -197,12 +199,20 @@ python -X utf8 unity/Tools/Smoke-Onboarding.py --player $player --out ".local/�
 
 Unity 에디터에서 작업할 때는 `unity`를 프로젝트로 열고 `Assets/Scenes/Notebook.unity`를 실행합니다. 로컬 서비스의 별도 빌드·테스트 방법과 저장 규약은 [서비스 문서](service/README.md)에 있습니다.
 
-플레이어 검증 도구는 빈 테스트 저장소에서 실제 마우스와 키보드로 그림을 그리고 모델 분석을 한 번 요청합니다. `--out`에는 새 폴더를 지정합니다. 이미 분석한 테스트를 이어갈 때는 같은 경로에 `--resume`을 추가해 저장된 결과로 검증합니다.
+플레이어 검증 도구는 빈 테스트 저장소에서 실제 마우스와 키보드로 그림을 그리고 로컬 피규어 생성을 요청합니다. `--out`에는 새 폴더를 지정합니다. 이미 분석한 테스트를 이어갈 때는 같은 경로에 `--resume`을 추가해 저장된 결과로 검증합니다.
 
 ```powershell
 python unity/Tools/Smoke-Player.py --player "$env:LOCALAPPDATA/Programs/NoteBuddy Atelier/NoteBuddy Atelier.exe" --out .local/atelier-smoke --provider codex
 ```
 
-파일 입력을 검사할 때는 Pillow가 있는 Python으로 같은 명령에 `--upload <이미지 경로>`를 추가합니다. 검증 도구가 파일 선택 창을 열고, 펜 입력 없이 활성 AI로 생성한 뒤 저장된 이미지 픽셀을 비교합니다.
+파일 입력을 검사할 때는 Pillow가 있는 Python으로 같은 명령에 `--upload <이미지 경로>`를 추가합니다. 검증 도구가 파일 선택 창을 열고, 업로드한 그림에서 로컬 피규어를 만든 뒤 저장된 이미지 픽셀을 비교합니다.
+
+유년기 피규어와 연속 입력을 검사하려면 다음 두 명령을 차례로 실행합니다. 첫 검사는 새 공책에서 PNG를 불러와 피규어를 회전하고 탄생 기록을 다시 엽니다. 두 번째 검사는 실제 키를 누른 채 이동 거리와 채팅 포커스를 기록합니다. 각각 새 결과 폴더를 사용합니다.
+
+```powershell
+$player = "$env:LOCALAPPDATA/Programs/NoteBuddy Atelier/NoteBuddy Atelier.exe"
+python unity/Tools/Smoke-Figurine.py --player $player --out .local/figurine-test
+python unity/Tools/Smoke-Movement.py --player $player --out .local/movement-test
+```
 
 마당과 방은 이 프로젝트의 책 오두막 원본 3D 모델을 변환한 리소스입니다. 에셋을 다시 만들려면 원본의 GLB 내보내기를 실행한 뒤 `python unity/Tools/World/convert_hideout.py <GLB 폴더>`를 실행합니다. [오두막 원본과 내보내기 도구](https://github.com/kdkrkwhr/notebook-pets/tree/ac1eb74/prototypes/buddy-3d/hideout)

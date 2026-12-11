@@ -70,6 +70,7 @@ namespace NoteBuddy.UnityGame
             // Loaded notebooks can contain a character position saved independently of the furniture revision.
             if (!Paths.Walkable(location))
             {
+                EndManualMovement();
                 location = Paths.Spawn;
                 dirty = true;
                 PlacePet();

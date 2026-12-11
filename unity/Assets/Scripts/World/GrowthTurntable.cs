@@ -1,5 +1,7 @@
 using System;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using Object = UnityEngine.Object;
 
 namespace NoteBuddy.UnityGame
@@ -10,7 +12,8 @@ namespace NoteBuddy.UnityGame
         private GameObject rig;
         private RecipeBuddy model;
         private Camera camera;
-        private Light light;
+        private Light key, fill, rim;
+        private readonly UniversalRenderPipeline.SingleCameraRequest request = new UniversalRenderPipeline.SingleCameraRequest();
         private RenderTexture target;
         private Vector3 center;
         private float radius;
@@ -25,8 +28,8 @@ namespace NoteBuddy.UnityGame
             if (!model || recipe != recipeKey || species != speciesKey || stage != stageKey || element != elementKey)
             {
                 RecipeBuddy next = stage == 0
-                    ? RecipeBuddy.Spawn(rig.transform, EggRecipe(element), null, Layer, false)
-                    : RecipeBuddy.Spawn(rig.transform, recipe, species, Layer, false, stage, element);
+                    ? RecipeBuddy.SpawnAlbumEgg(rig.transform, EggRecipe(element), Layer, element)
+                    : RecipeBuddy.Spawn(rig.transform, recipe, species, Layer, true, stage, element);
                 if (model) { model.gameObject.SetActive(false); Object.Destroy(model.gameObject); }
                 model = next;
                 // Album poses are still. Orbit the camera so drag never advances the simulation.
@@ -51,10 +54,23 @@ namespace NoteBuddy.UnityGame
             float distance = radius * 2f + 3f;
             camera.farClipPlane = distance + radius * 2f + 2f;
             camera.transform.SetPositionAndRotation(center + orbit * Vector3.back * distance, orbit);
-            light.transform.rotation = orbit * Quaternion.LookRotation(new Vector3(.42f, -.85f, .75f));
-            light.enabled = true;
-            try { camera.Render(); angle = yaw; }
-            finally { light.enabled = false; }
+            key.transform.rotation = orbit * Quaternion.LookRotation(new Vector3(.55f, -.86f, .79f));
+            float lampDistance = Mathf.Max(.45f, radius) * 2.7f;
+            PlaceLamp(fill, orbit * new Vector3(.9f, .25f, -.6f), lampDistance, .68f);
+            PlaceLamp(rim, orbit * new Vector3(.65f, .8f, .93f), lampDistance, 1.15f);
+            var previousSun = RenderSettings.sun;
+            try
+            {
+                key.enabled = fill.enabled = rim.enabled = true;
+                RenderSettings.sun = key;
+                RenderPipeline.SubmitRenderRequest(camera, request);
+                angle = yaw;
+            }
+            finally
+            {
+                RenderSettings.sun = previousSun;
+                key.enabled = fill.enabled = rim.enabled = false;
+            }
             return target;
         }
 
@@ -75,9 +91,31 @@ namespace NoteBuddy.UnityGame
             target = new RenderTexture(640, 640, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) {
                 name = "버디 360도 도감", antiAliasing = 2, filterMode = FilterMode.Bilinear
             };
-            camera.targetTexture = target;
-            light = HideoutWorld.MakeSun(rig.transform, 1 << Layer);
-            light.enabled = false;
+            request.destination = target;
+            key = HideoutWorld.MakeSun(rig.transform, 1 << Layer);
+            key.color = new Color(1f, .92f, .82f);
+            key.intensity = 1.28f;
+            key.enabled = false;
+            fill = StudioLamp("Fill", new Color(.87f, .92f, 1f));
+            rim = StudioLamp("Rim", new Color(1f, .84f, .68f));
+        }
+
+        private Light StudioLamp(string name, Color color)
+        {
+            var lamp = new GameObject(name).AddComponent<Light>();
+            lamp.transform.SetParent(rig.transform, false);
+            lamp.enabled = false;
+            lamp.type = LightType.Point;
+            lamp.color = color;
+            lamp.cullingMask = 1 << Layer;
+            return lamp;
+        }
+
+        private void PlaceLamp(Light lamp, Vector3 offset, float distance, float energy)
+        {
+            lamp.transform.position = center + offset.normalized * distance;
+            lamp.range = distance * 2.9f;
+            lamp.intensity = energy * distance * distance;
         }
 
         private static string EggRecipe(string element)
@@ -95,7 +133,8 @@ namespace NoteBuddy.UnityGame
             if (camera) camera.targetTexture = null;
             if (rig) { rig.SetActive(false); Object.Destroy(rig); }
             if (target) { target.Release(); Object.Destroy(target); }
-            rig = null; target = null; model = null; camera = null; light = null;
+            request.destination = null;
+            rig = null; target = null; model = null; camera = null; key = fill = rim = null;
         }
     }
 }

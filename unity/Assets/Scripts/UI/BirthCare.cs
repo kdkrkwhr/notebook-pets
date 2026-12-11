@@ -114,7 +114,7 @@ namespace NoteBuddy.UnityGame
             DrawChatInput(new Rect(x, y + 37, inner, 33));
             string caption = interactionError.Length > 0 ? GameLanguage.Text("다시 시도하려면 같은 동작을 눌러 주세요. ", "Try the action again. ") + interactionError :
                 pendingInteraction?.op == "chat" ? GameLanguage.Text("버디가 답장을 쓰고 있어요…", "Your buddy is writing back…") :
-                pendingInteraction != null ? GameLanguage.Text("버디를 돌보는 중…", "Caring for your buddy…") : GameLanguage.Text("바닥 클릭 · 이동      드래그 · 회전      휠 · 확대", "Click to move · Drag to rotate · Scroll to zoom");
+                pendingInteraction != null ? GameLanguage.Text("버디를 돌보는 중…", "Caring for your buddy…") : GameLanguage.Text("WASD·방향키·클릭 이동  /  드래그 회전  /  휠 확대", "WASD, arrows or click to move · Drag to rotate · Scroll to zoom");
             ink.Text(new Rect(x + 2, y + 74, inner - 98, 20), caption, 12, Dim);
             if (Action("chat.history", new Rect(x + inner - 91, y + 72, 91, 25), GameLanguage.Text("대화 기록", "Chat History"), InteractionFree))
                 OpenMemoryPage(3, true);
@@ -125,6 +125,13 @@ namespace NoteBuddy.UnityGame
             Rect field = new Rect(area.x, area.y, area.width - 69, area.height);
             bool focused = GUI.GetNameOfFocusedControl() == "chat.input";
             var e = Event.current;
+            if (focused && ((e.type == EventType.MouseDown && !field.Contains(e.mousePosition)) ||
+                (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape && Input.compositionString.Length == 0)))
+            {
+                GUIUtility.keyboardControl = 0;
+                if (e.type == EventType.KeyDown) e.Use();
+                focused = false;
+            }
             bool submit = GUI.enabled && focused && InteractionFree && e.type == EventType.KeyDown &&
                 (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) && Input.compositionString.Length == 0;
             if (submit) e.Use();

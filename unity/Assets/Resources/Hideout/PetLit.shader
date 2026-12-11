@@ -1,29 +1,107 @@
-Shader "NoteBuddy/Pet Lit"
+Shader "NoteBuddy/Buddy Toon"
 {
     Properties
     {
         [MainColor] _BaseColor ("Recipe color", Color) = (1,1,1,1)
-        _Smoothness ("Smoothness", Range(0,1)) = .20
+        _OutlineColor ("Silhouette ink", Color) = (.26,.17,.15,1)
+        _OutlinePixels ("Silhouette width (pixels)", Range(0,3)) = 1.2
     }
     SubShader
     {
-        Tags { "RenderType"="Opaque" }
-        CGPROGRAM
-        #pragma surface surf Standard fullforwardshadows addshadow
-        #pragma target 3.0
-
-        fixed4 _BaseColor;
-        half _Smoothness;
-        struct Input { float3 worldNormal; };
-
-        void surf(Input input, inout SurfaceOutputStandard surface)
+        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" }
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+        CBUFFER_START(UnityPerMaterial)
+            half4 _BaseColor;
+            half4 _OutlineColor;
+            float _OutlinePixels;
+        CBUFFER_END
+        struct Attributes { float3 positionOS : POSITION; float3 normalOS : NORMAL; };
+        struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1; };
+        Varyings Vertex(Attributes input)
         {
-            surface.Albedo = _BaseColor.rgb;
-            surface.Metallic = 0;
-            surface.Smoothness = _Smoothness;
-            surface.Alpha = 1;
+            Varyings output;
+            output.positionWS = TransformObjectToWorld(input.positionOS);
+            output.positionCS = TransformWorldToHClip(output.positionWS);
+            output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+            return output;
         }
-        ENDCG
+        ENDHLSL
+        Pass
+        {
+            Name "Buddy color"
+            Tags { "LightMode"="UniversalForward" }
+            Stencil { Ref 1 WriteMask 1 Comp Always Pass Replace }
+            HLSLPROGRAM
+            #pragma vertex Vertex
+            #pragma fragment ColorFragment
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            half4 ColorFragment(Varyings input) : SV_Target
+            {
+                half3 n = normalize(input.normalWS);
+                Light key = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
+                half facing = dot(n, key.direction);
+                half band = smoothstep(-.12h, .26h, facing) * key.shadowAttenuation;
+                half3 shade = half3(.67h, .61h, .68h);
+                half3 light = lerp(shade, half3(.72h,.74h,.76h) + key.color * .28h, band);
+                #if defined(_ADDITIONAL_LIGHTS)
+                    uint count = GetAdditionalLightsCount();
+                    for (uint i = 0; i < count; ++i)
+                    {
+                        Light lamp = GetAdditionalLight(i, input.positionWS);
+                        light += lamp.color * lamp.distanceAttenuation * saturate(dot(n, lamp.direction)) * .18h;
+                    }
+                #endif
+                half3 view = GetWorldSpaceNormalizeViewDir(input.positionWS);
+                half rim = pow(1.h - saturate(dot(view, n)), 3.h) * saturate(.4h + facing);
+                // A little warm paper lifts saturated pigment while preserving ink and white catchlights.
+                half3 pigment = _BaseColor.rgb;
+                half value = max(pigment.r, max(pigment.g, pigment.b));
+                half chroma = value - min(pigment.r, min(pigment.g, pigment.b));
+                half softness = .14h * smoothstep(.12h, .52h, value) * saturate(chroma * 3.h);
+                half3 color = lerp(pigment, half3(1.h, .92h, .84h), softness) * light;
+                color += rim * (.025h + .06h * _BaseColor.rgb);
+                return half4(color, 1);
+            }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "Buddy silhouette"
+            Tags { "LightMode"="BuddySilhouette" }
+            Cull Front ZWrite Off
+            // Only the outside contour gets ink, even where rounded parts and eyes overlap.
+            Stencil { Ref 1 ReadMask 1 Comp NotEqual }
+            HLSLPROGRAM
+            #pragma vertex OutlineVertex
+            #pragma fragment OutlineFragment
+            float4 OutlineVertex(Attributes input) : SV_POSITION
+            {
+                Varyings v = Vertex(input);
+                float2 normalVS = TransformWorldToViewDir(v.normalWS).xy;
+                float2 offset = normalVS * rsqrt(max(dot(normalVS,normalVS), .0001));
+                offset.y *= _ProjectionParams.x;
+                v.positionCS.xy += offset * (2.0 * _OutlinePixels / _ScaledScreenParams.xy) * v.positionCS.w;
+                return v.positionCS;
+            }
+            half4 OutlineFragment() : SV_Target { return _OutlineColor; }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode"="ShadowCaster" }
+            ColorMask 0 ZWrite On
+            HLSLPROGRAM
+            #pragma vertex ShadowVertex
+            #pragma fragment ShadowFragment
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #include "BuddyShadowPosition.hlsl"
+            float4 ShadowVertex(Attributes input) : SV_POSITION { return BuddyShadowPosition(input.positionOS, input.normalOS); }
+            half4 ShadowFragment() : SV_Target { return 0; }
+            ENDHLSL
+        }
     }
-    Fallback "Diffuse"
 }

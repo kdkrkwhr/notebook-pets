@@ -166,12 +166,19 @@ class Desktop:
             time.sleep(0.05)
 
     def file_dialog(self, pid):
-        hwnd = self.u.GetForegroundWindow()
-        owner = W.DWORD()
-        name = C.create_unicode_buffer(128)
-        self.u.GetWindowThreadProcessId(hwnd, C.byref(owner))
-        self.u.GetClassNameW(hwnd, name, len(name))
-        return hwnd if owner.value == pid and name.value == '#32770' else None
+        found = []
+        @self.callback
+        def inspect(hwnd, _):
+            owner = W.DWORD()
+            self.u.GetWindowThreadProcessId(hwnd, C.byref(owner))
+            if owner.value == pid and self.u.IsWindowVisible(hwnd):
+                name = C.create_unicode_buffer(128)
+                self.u.GetClassNameW(hwnd, name, len(name))
+                if name.value == '#32770' and self.u.GetDlgItem(hwnd, 1):
+                    found.append(hwnd)
+            return True
+        self.u.EnumWindows(inspect, 0)
+        return found[0] if len(found) == 1 else None
 
     def file_edit(self, hwnd):
         edits = []
@@ -187,6 +194,7 @@ class Desktop:
 
     def select_file(self, pid, path, wait):
         dialog = wait(lambda: self.file_dialog(pid), 'owned native file chooser', 20)
+        self.focus(dialog)
         edit = wait(lambda: self.file_edit(dialog), 'native filename field', 10)
         if self.file_dialog(pid) != dialog:
             raise RuntimeError('The file chooser changed before selection.')
@@ -556,10 +564,10 @@ class Smoke:
             self.observe(lambda s:not s['uploadMode'] and s['hasInk'], 'finished drawing')
             self.capture('02-drawing')
         ready = self.state()
-        self.require(ready['provider'] == self.args.provider, 'The analysis control uses the wrong profile.')
+        self.require(ready['provider'] == self.args.provider, 'The selected chat profile changed before figurine creation.')
         self.remember(analysisInput=dict(provider=ready['provider'], uploadMode=ready['uploadMode'],
                                          uploadReady=ready['uploadReady'], canvasHasInk=ready['hasInk']))
-        print('Sending one analysis request via ' + self.args.provider, flush=True)
+        print('Building one offline figurine', flush=True)
         self.click('analyze')
         self.analyze_clicks += 1
         self.remember(provider=self.args.provider, analyzeClicks=1)
@@ -706,7 +714,7 @@ def main():
     parser.add_argument('--cli-path', type=Path, help='Explicit executable for the provider profile; defaults to the detected installation')
     parser.add_argument('--model', default='', help='Provider model ID; the empty default uses the CLI default')
     parser.add_argument('--name', default='잉크별', help='Name typed into the real review form')
-    parser.add_argument('--timeout', type=int, default=350, help='Seconds to wait for the one explicit AI analysis')
+    parser.add_argument('--timeout', type=int, default=350, help='Seconds to wait for local figurine creation')
     args = parser.parse_args()
     if sys.platform != 'win32':
         parser.error('The Windows desktop player requires Windows.')

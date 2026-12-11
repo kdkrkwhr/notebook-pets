@@ -29,6 +29,7 @@ namespace NoteBuddy.UnityGame
             if (activityPaused == paused) return;
             activityPaused = paused;
             if (!paused) return;
+            EndManualMovement();
             touch.Clear();
             idleSeconds = 0f;
         }
@@ -43,6 +44,7 @@ namespace NoteBuddy.UnityGame
 
         private void ReplaceBuddy(RecipeBuddy next, float facing)
         {
+            EndManualMovement();
             next.Equipment.Apply(equipmentIds, next.RenderLayer);
             pet.gameObject.SetActive(false);
             Destroy(pet.gameObject);
@@ -85,6 +87,7 @@ namespace NoteBuddy.UnityGame
                         CloseRotation = Quaternion.Euler(14f, view.transform.eulerAngles.y + 5f, 0f)
                     };
                     touch.Clear();
+                    EndManualMovement();
                     evolution.Glow = EvolutionGlow.Create(transform, evolution.Ground, evolution.Tint, PortraitLayer);
                     // Draw the buddy after the yard on a separate depth buffer; walls and furniture can
                     // be immediately in front of a companion at a valid saved location.

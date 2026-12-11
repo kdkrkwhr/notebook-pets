@@ -64,9 +64,9 @@ namespace NoteBuddy.UnityGame
             Rect r = tutorialPanel;
             Frame(r, Green, Paper, 8);
             float x = r.x+12, y = r.y+6;
-            string title = tutorialStep == 1 ? GameLanguage.Text("그림 준비", "Prepare Your Drawing") : tutorialStep == 2 ? GameLanguage.Text("AI 연결", "Connect Your AI") : GameLanguage.Text("첫 돌봄과 바탕화면", "First Care and Desktop Visit");
+            string title = tutorialStep == 1 ? GameLanguage.Text("그림 준비", "Prepare Your Drawing") : tutorialStep == 2 ? GameLanguage.Text("대화 설정 (선택)", "Optional Chat Setup") : GameLanguage.Text("첫 돌봄과 바탕화면", "First Care and Desktop Visit");
             string detail = tutorialStep == 1 ? GameLanguage.Text("공책에 그리거나 이미지 업로드로 원본을 골라 주세요.", "Draw in the sketchbook or upload an image.") :
-                tutorialStep == 2 ? GameLanguage.Text("PC에 설치된 Claude Code 또는 Codex 연결을 설정하세요.", "Connect the Claude Code or Codex CLI installed on this PC.") :
+                tutorialStep == 2 ? GameLanguage.Text("버디와 대화하려면 Claude Code 또는 Codex를 연결하세요. 피규어는 오프라인에서 만들 수 있어요.", "For chat, connect Claude Code or Codex. You can create a figurine offline.") :
                 home ? GameLanguage.Text("아래에서 밥을 주고, ‘밖으로 부르기’로 바탕화면에 데려가세요.", "Feed your buddy below. Choose Visit Desktop to take them to your desktop.") :
                 GameLanguage.Text("그림을 분석하고 탄생을 확정하면 밥을 주거나 바탕화면에 부를 수 있어요.", "Create your buddy and confirm their birth to feed them or visit your desktop.");
             bool stacked = home || narrow;
