@@ -1,6 +1,6 @@
 # NoteBuddy Atelier
 
-**Windows x64 · Game 0.6.1 · Unity 6000.3.30f1**　[한국어](README.ko.md)
+**Windows x64 · Game 0.6.2 · Unity 6000.3.30f1**　[한국어](README.ko.md)
 
 Draw a buddy in your notebook and meet it as a 3D character. Click the yard to watch it find a path across the creek. Follow it through the book-roof cottage door to see your drawing framed on the wall.
 
@@ -8,7 +8,7 @@ Draw a buddy in your notebook and meet it as a 3D character. Click the yard to w
 
 Open **Decorate** to place and rotate room or garden furniture. The portrait on the cabin wall opens the memory notebook with your original drawing, past evolutions, first guardian victories and saved conversations.
 
-Cross the footbridge and follow the wooden arch into Atelier Village. Press **F** near a villager or click them to talk. Tori sells furniture, Luna opens the accessory fitting room, and Captain Bram keeps the walk journal and dungeon map. The notice board holds daily gifts and quests.
+Cross the footbridge and follow the wooden arch into Atelier Village. Press **F** near a villager or click them to talk. Mayor Oliver opens Buddy Work. Rate your buddy’s written answer to earn XP and coins, then visit Oliver after a positive rating for a tip. Spend coins on Luna’s accessories or Tori’s furniture. Captain Bram keeps the walk journal and dungeon map. The notice board holds daily gifts and quests.
 
 Walks can bring one of the 72 original species and element illustrations to the trail as a textured 3D figure. Dungeons have a resident enemy and a guardian for each region. [Village map, encounter guide and screenshots](unity/VILLAGE-AND-ENCOUNTERS.md)
 

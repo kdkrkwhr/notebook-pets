@@ -192,7 +192,7 @@ namespace NoteBuddy.UnityGame
         {
             float pad = narrow ? 12f : 22f;
             float infoWidth = Mathf.Min(vw - 175, GameLanguage.English ? 320 : 283);
-            homeInfo = new Rect(pad, pad, infoWidth, 61);
+            homeInfo = new Rect(pad, pad, infoWidth, 82);
             Fill(homeInfo, new Color(0.12f, 0.20f, 0.16f, 0.94f), 11);
             Mark(homeInfo.x + 14, homeInfo.y + 18, 1.6f, Amber);
             ink.Text(new Rect(homeInfo.x + 49, homeInfo.y + 5, infoWidth - 59, 30), GameLanguage.Text($"{record.name}의 은신처", $"{record.name}'s Hideout"),
@@ -204,6 +204,7 @@ namespace NoteBuddy.UnityGame
             string status = state == null ? place : GameLanguage.Text($"{place}   ·   포만 {state.fullness}   친밀 {state.bond}", $"{place} · Fullness {state.fullness} · Bond {state.bond}");
             ink.Text(new Rect(homeInfo.x + 49, homeInfo.y + 33, infoWidth - 59, 20), status,
                 13, Hex("D4DFCE"));
+            ink.Text(new Rect(homeInfo.x + 49, homeInfo.y + 54, infoWidth - 59, 21), CoinCaption(), 14, Amber, true);
             homeSaveError = Rect.zero;
             string saveError = GameBridge.PositionError;
             if (!string.IsNullOrWhiteSpace(saveError))
@@ -228,6 +229,7 @@ namespace NoteBuddy.UnityGame
             homeLanguage = new Rect(adventureButton.x, adventureButton.yMax + 6, adventureButton.width, 31);
             DrawLanguageToggle("language.toggle", homeLanguage);
             DrawHousingButton();
+            DrawWorkButton();
             DrawCareDesk(pad);
         }
     }

@@ -32,7 +32,7 @@ def setup_fixture(game):
     ctx = ExecutionContext(rules, templates, time.time(), random.Random(0), lambda: uuid.uuid4().hex)
     with sqlite3.connect(lab / 'buddy-unity-v1.sqlite3') as db:
         core = json.loads(db.execute('SELECT core FROM companion WHERE slot=1').fetchone()[0])
-        core.update(coins=24, satiety=55, collectibles={'frost-crown': 1})
+        core.update(coins=350, satiety=55, collectibles={'frost-crown': 1})
         result = transition(core, 'walk_begin', ctx)
         assert result.result['ok'] and result.state['journey']['current']['state'] == 'pending'
         db.execute('UPDATE companion SET core=? WHERE slot=1', (json.dumps(result.state),))
@@ -73,7 +73,7 @@ class CollectionSmoke(driver.AdventureSmoke):
         self.press('catalog.equip')
         worn = ['traveler-hat']
         self.worn(worn)
-        for key, balance in [('red-scarf',18), ('traveler-cape',10), ('little-starlight',0)]:
+        for key, balance in [('red-scarf',300), ('traveler-cape',250), ('little-starlight',200)]:
             self.select_item(key)
             self.press('catalog.buy')
             self.observe(lambda v: not v['adventureBusy'] and v['coins'] == balance, 'purchase')
@@ -81,9 +81,19 @@ class CollectionSmoke(driver.AdventureSmoke):
             self.press('catalog.equip')
             worn.append(key)
             self.worn(worn)
+        self.press('catalog.region.hellgate')
+        for key, replaced, balance in [('ember-horns', 'traveler-hat', 150), ('blazing-cape', 'traveler-cape', 0)]:
+            self.select_item(key)
+            self.press('catalog.buy')
+            self.observe(lambda v: not v['adventureBusy'] and v['coins'] == balance, 'regional purchase')
+            self.worn(worn)
+            self.press('catalog.equip')
+            worn.remove(replaced)
+            worn.append(key)
+            self.worn(worn)
         self.press('catalog.region.all')
         self.press('catalog.filter.owned')
-        self.observe(lambda v: sum(a['id'].startswith('catalog.item.') for a in v['controls']) == 5, 'owned tab')
+        self.observe(lambda v: sum(a['id'].startswith('catalog.item.') for a in v['controls']) == 7, 'owned tab')
         self.capture('catalog-equipped')
         self.press('catalog.back')
         self.press('adventure.home')

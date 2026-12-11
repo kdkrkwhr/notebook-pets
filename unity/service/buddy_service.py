@@ -28,6 +28,7 @@ import buddy_housing
 import buddy_lab
 import buddy_memories
 import buddy_locale
+import buddy_work
 import modular_catalog
 import art
 from domain import GameError
@@ -164,6 +165,7 @@ def snapshot(db):
         status = buddy_adventure.saved_status(core, context)
         result.update(phase='born', name=core['name'], species=core['species'], element=core['element'],
                       care=buddy_care.view(db, core, row['id'], context, status),
+                      work=buddy_work.view(db, row['id'], status),
                       housing=buddy_housing.view(core), adventure=buddy_adventure.view(core, context, status, recipe))
     return result
 
@@ -515,7 +517,7 @@ def lab_rebirth(db, req):
             if current['phase'] == 'born':
                 core = interaction_core(db, req)
                 element = core['processed_requests']['birth:' + draft_id]['result']['image']['element']
-            for table in ('buddy_interactions', 'adventure_receipts', 'memory_quotes'):
+            for table in ('buddy_interactions', 'adventure_receipts', 'memory_quotes', 'buddy_work', 'buddy_work_refusals'):
                 if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
                     db.execute(f'DELETE FROM {table} WHERE draft_id=?', (draft_id,))
             db.execute('UPDATE companion SET core=NULL,zone=?,x=?,z=? WHERE slot=1', SPAWN)
@@ -552,9 +554,9 @@ def verify_notebook(db):
             raise ValueError('저장된 그림이나 3D 도안의 무결성을 확인할 수 없습니다.')
 
 
-def handle(store, req, infer=None, chat=None, *, lab=False):
+def handle(store, req, infer=None, chat=None, *, work=None, lab=False):
     with buddy_locale.request_language(req):
-        result = _handle(store, req, infer, chat, lab=lab)
+        result = _handle(store, req, infer, chat, work, lab=lab)
         if 'backupWarning' in result:
             result['backupWarning'] = buddy_locale.text(result['backupWarning'])
         if 'line' in result and req.get('op') != 'chat':
@@ -562,7 +564,7 @@ def handle(store, req, infer=None, chat=None, *, lab=False):
         return result
 
 
-def _handle(store, req, infer, chat, *, lab):
+def _handle(store, req, infer, chat, work, *, lab):
     op = req.get('op') if isinstance(req, dict) else None
     store = Path(store)
     if op == 'adventure' and req.get('action') in ('debug-ready', 'debug-enter', 'debug-rebirth') and not lab:
@@ -581,7 +583,7 @@ def _handle(store, req, infer, chat, *, lab):
         with tempfile.TemporaryDirectory(prefix='buddy-check-') as work:
             vision_cli.signed_in(provider, vision_cli.command(provider, path), work)
         return dict(ok=True)
-    if op not in ('load', 'analyze', 'birth', 'position', 'set-ai', 'reset', 'care', 'chat', 'adventure', 'memories', 'housing', 'refresh-design'):
+    if op not in ('load', 'analyze', 'birth', 'position', 'set-ai', 'reset', 'care', 'chat', 'adventure', 'memories', 'housing', 'refresh-design', 'work'):
         raise ValueError('알 수 없는 게임 요청입니다.')
     buddy_lab.check_path(store, DB_NAME, lab)
     store.mkdir(parents=True, exist_ok=True)
@@ -598,6 +600,12 @@ def _handle(store, req, infer, chat, *, lab):
             return buddy_adventure.interact(db, req, lambda: interaction_core(db, req), game_context(), lab)
         if op == 'housing':
             return buddy_housing.interact(db, req, lambda: interaction_core(db, req))
+        if op == 'work':
+            from vision_cli import perform_work
+            lock = store_lock(store / 'work', timeout=2) if req.get('action') == 'run' else nullcontext()
+            with lock:
+                return buddy_work.interact(db, req, lambda: interaction_core(db, req), game_context(),
+                                           lambda: ai_settings(db), work or perform_work)
         if op == 'set-ai':
             return save_ai(db, req)
         if op == 'position':
@@ -650,13 +658,13 @@ def main():
         if len(data) > limit:
             raise ValueError('게임 요청이 너무 큽니다.')
         request = json.loads(data.decode('utf-8-sig'))
-        if isinstance(request, dict) and request.get('op') in ('care', 'chat', 'adventure', 'memories'):
+        if isinstance(request, dict) and request.get('op') in ('care', 'chat', 'adventure', 'memories', 'work'):
             result = dict(ok=False, accepted=False, error='')
         result = handle(args.store, request, lab=args.lab)
     except sqlite3.OperationalError as exc:
         busy = getattr(exc, 'sqlite_errorcode', 0) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
         result.update(ok=False, error='다른 게임 요청을 처리 중입니다.' if busy else '게임 저장소를 열거나 기록할 수 없습니다.')
-    except buddy_care.UnconfirmedChat as exc:
+    except (buddy_care.UnconfirmedChat, buddy_work.UnconfirmedWork) as exc:
         result.update(ok=False, needsNewRequest=True, error=str(exc)[:300])
     except (ValueError, UnicodeError, GameError) as exc:
         result.update(ok=False, error=str(exc)[:300] or '그림 또는 게임 요청 형식을 확인해 주세요.')

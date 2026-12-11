@@ -65,14 +65,15 @@ namespace NoteBuddy.UnityGame
             string region = CatalogRegionName(item.region);
             switch (item.source)
             {
-                case "gift": return GameLanguage.Text("버디와 처음 만났을 때 받는 선물이에요.", "A gift from your first meeting with your buddy.");
+                case "gift": return GameLanguage.Text($"가격은 {item.price} 코인이에요. 버디와 처음 만난 선물로 받았어요.",
+                    $"Priced at {item.price} coins. You received it as a welcome gift.");
                 case "coins": return GameLanguage.Text($"도감에서 {item.price} 코인으로 살 수 있어요.", $"Buy this item from the catalog for {item.price} coins.");
                 case "regional":
-                    return GameLanguage.Text($"{region} 수호자를 물리치면 받을 수 있어요.",
-                        $"Defeat the guardian in {region} for a chance to find this item.");
+                    return GameLanguage.Text($"{item.price} 코인으로 구매하거나 {region} 수호자를 물리쳐 받을 수 있어요.",
+                        $"Buy for {item.price} coins or earn it by defeating the guardian in {region}.");
                 case "milestone":
-                    return GameLanguage.Text($"{region}의 일반 보상 세 가지를 모은 뒤 수호자를 물리치면 받아요.",
-                        $"Collect all three standard rewards in {region}, then defeat its guardian.");
+                    return GameLanguage.Text($"{item.price} 코인으로 구매할 수 있어요. {region}의 일반 보상 세 가지를 모은 뒤 수호자를 물리쳐도 받아요.",
+                        $"Buy for {item.price} coins, or collect all three standard rewards in {region} and defeat its guardian.");
                 default: return item.source;
             }
         }
@@ -179,7 +180,8 @@ namespace NoteBuddy.UnityGame
                 DrawCatalogIcon(icon, item.id);
                 float left = icon.xMax + 5, width = card.xMax - left - 4;
                 ink.Text(new Rect(left, card.y + 4, width, 38), item.name, 15, Ink, true, wrap:true);
-                string status = item.equipped ? GameLanguage.Text("착용 중", "Equipped") : item.owned ? GameLanguage.Text("보유", "Owned") : GameLanguage.Text("미보유", "Unowned");
+                string status = item.equipped ? GameLanguage.Text("착용 중", "Equipped") : item.owned ? GameLanguage.Text("보유", "Owned")
+                    : GameLanguage.Text($"{item.price} 코인", $"{item.price} coins");
                 ink.Text(new Rect(left, card.y + 42, width, 23), CatalogSlotName(item.slot) + " · " + status,
                     12, item.owned ? Green : Dim);
                 string id = "catalog.item." + item.id;
@@ -264,14 +266,15 @@ namespace NoteBuddy.UnityGame
                 if (Action("catalog.equip", new Rect(x, y, w, 34), GameLanguage.Text("버디에게 착용", "Equip"), !AdventureBusy && item.compatible, primary:true))
                     RunAdventure("equip", itemId:item.id);
             }
-            else if (item.price > 0)
+            else
             {
                 bool affordable = record.adventure.coins >= item.price;
-                string label = affordable ? GameLanguage.Text($"{item.price} 코인으로 구매", $"Buy for {item.price} coins") : GameLanguage.Text($"구매에 {item.price} 코인이 필요해요", $"Requires {item.price} coins");
+                int shortfall = item.price - record.adventure.coins;
+                string label = affordable ? GameLanguage.Text($"{item.price} 코인으로 구매", $"Buy for {item.price} coins")
+                    : GameLanguage.Text($"구매 · {shortfall} 코인 부족", $"Buy · Need {shortfall} more coins");
                 if (Action("catalog.buy", new Rect(x, y, w, 34), label, !AdventureBusy && affordable, primary:true))
                     RunAdventure("buy", itemId:item.id);
             }
-            else ink.Text(new Rect(x, y, w, 34), GameLanguage.Text("획득하면 착용할 수 있어요.", "Collect this item to equip it."), 14, Dim);
             if (noticeHeight > 0)
                 ink.Text(new Rect(x, y + 39, w, noticeHeight), message, 14, Green, wrap:true);
             GUI.EndScrollView();

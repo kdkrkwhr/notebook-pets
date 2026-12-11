@@ -28,3 +28,5 @@
 - For the village, dungeon and wild encounters, run the four batch play-mode checks and the Korean/English packaged-player smoke test listed in the [village and encounter guide](unity/VILLAGE-AND-ENCOUNTERS.md#checking-a-windows-build). Use an isolated notebook.
 
 - Wild encounters use the original species and element PNG from `assets/starters-v1`. Preserve the full set of 72 identities. Run the source-hash, geometry and battle playback checks in `WildEncounterChecks.Run` after changing their appearance.
+
+- 업무 평가·촌장 팁·상점은 공책의 `companion.core.coins`를 공유한다. 모델은 업무 텍스트만 작성하고 Python이 실행 시간·경험치·지급액을 결정한다. 새 업무·상점 변경은 동시 요청·재실행 및 한국어/영어 임시 공책의 `Smoke-VillageRelease.py`로 검증한다.

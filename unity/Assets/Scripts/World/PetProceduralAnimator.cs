@@ -37,7 +37,7 @@ namespace NoteBuddy.UnityGame
         [SerializeField, Range(0f, .5f)] private float surprisedSquash = .25f;
         [SerializeField, Range(0f, 30f)] private float surprisedRoll = 13f;
 
-        private enum Reaction { None, Happy, Surprised, Eating, Playing, Sleeping, Nuzzle, Listening, Settle }
+        private enum Reaction { None, Happy, Surprised, Eating, Playing, Sleeping, Nuzzle, Listening, Settle, Nodding }
 
         private struct ReactionPose
         {
@@ -166,6 +166,7 @@ namespace NoteBuddy.UnityGame
 
         internal void Settle() => StartReaction(Reaction.Settle);
         internal void Listen() => StartReaction(Reaction.Listening);
+        internal void Nod() => StartReaction(Reaction.Nodding);
 
         [ContextMenu("Play Happy Bounce")]
         public void PlayHappyBounce() => StartReaction(Reaction.Happy);
@@ -189,6 +190,7 @@ namespace NoteBuddy.UnityGame
             if (reaction == Reaction.Surprised) duration = surprisedDuration;
             if (reaction == Reaction.Settle) duration = .22f;
             if (reaction == Reaction.Listening) duration = .9f;
+            if (reaction == Reaction.Nodding) duration = 1.1f;
             float t = reactionTime / duration;
             if (t >= 1f)
             {
@@ -244,6 +246,11 @@ namespace NoteBuddy.UnityGame
                 case Reaction.Listening:
                     pose.Roll = -12f*envelope;
                     pose.Pitch = (4f + 5f*Mathf.Sin(t*4*Mathf.PI))*envelope;
+                    break;
+                case Reaction.Nodding:
+                    float nod = (.5f - .5f*Mathf.Cos(4f*Mathf.PI*t)) * envelope;
+                    pose.Pitch = -16f*nod;
+                    pose.Stretch = -.055f*nod;
                     break;
             }
             return pose;

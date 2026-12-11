@@ -159,26 +159,93 @@ namespace NoteBuddy.UnityGame
             CheckHousing(world, "yard",15,13,new Vector3(.75f,0,-2.25f));
             Debug.Log("Twelve routes, controller crossings and a trip home from the hill passed.");
             var events = new List<VillageRole>();
-            world.VillageRequested += events.Add;
+            bool openPanel=true;
+            world.VillageRequested += role =>
+            {
+                events.Add(role);
+                if (openPanel && (int)role<(int)VillageRole.Board) world.SetActivityPaused(true);
+            };
+            var recommended=GameLanguage.Text("빨간 목도리","Red Scarf");
+            world.UpdateVillageContext(7, true, true, true, recommended);
             foreach (var site in village.Targets)
             {
                 Open(Approach(site));
                 Require(village.Nearest(world.CurrentPosition) == site, "Wrong nearby target for " + site.Role);
                 events.Clear();
                 world.TalkToNearest();
-                for (int i = 0; i < 82 && events.Count == 0; i++) yield return null;
-                if (site.Role == VillageRole.Mayor)
+                if (site.Role==VillageRole.Carpenter) world.VillageFarewell(site.Role, false);
+                if (site.HasActor)
                 {
-                    Require(events.Count == 0, "Mayor advice opened an unrelated menu.");
-                    world.TalkToNearest();
-                    yield return null;
                     var caption = site.GetComponentInChildren<Text>(true);
-                    Require(caption && caption.text.Length > 7 && !caption.text.Contains("[F]"), "Mayor has no advice.");
+                    var greeting=site.Greeting(7,true,true,true,recommended);
+                    for (int i=0;i<150 && caption.text!=greeting;i++) yield return null;
+                    for (int i = 0; i < 13; i++) yield return null;
+                    Require(events.Count == 0, "Service hid the greeting at " + site.Role);
+                    Require(caption.isActiveAndEnabled && caption.text == greeting,
+                        "Greeting did not reflect the current journal at " + site.Role);
+                    var npc = site.GetComponentInChildren<RecipeBuddy>();
+                    var buddy = world.BuddyAnchor.GetComponent<RecipeBuddy>();
+                    var axis = npc.transform.position - buddy.transform.position;
+                    float facing = Mathf.Atan2(-axis.x,-axis.z)*Mathf.Rad2Deg;
+                    Require(Mathf.Abs(Mathf.DeltaAngle(buddy.Animator.FacingYaw,facing)) < 6 &&
+                        Mathf.Abs(Mathf.DeltaAngle(npc.Animator.FacingYaw,facing+180)) < 6,
+                        "Buddies did not face each other at " + site.Role);
+                    var cam=world.ViewCamera;
+                    var a=cam.WorldToViewportPoint(buddy.transform.position+Vector3.up*buddy.FaceHeight);
+                    var b=cam.WorldToViewportPoint(npc.transform.position+Vector3.up*npc.FaceHeight);
+                    var corners = new Vector3[4];
+                    caption.rectTransform.GetWorldCorners(corners);
+                    Require(OnScreen(a) && OnScreen(b) && Mathf.Abs(a.x-b.x)>.17f &&
+                        corners.Select(p=>cam.WorldToViewportPoint(p)).All(p=>OnScreen(p) && p.z<1f &&
+                        p.y>Mathf.Max(a.y,b.y)+.1f), "Conversation framing at " + site.Role);
+                    if (!string.IsNullOrEmpty(folder)) Capture(cam, Path.Combine(folder, site.Role+"-greeting.png"));
                 }
-                else Require(events.SequenceEqual(new[]{site.Role}), "F did not dispatch " + site.Role);
+                for (int i = 0; i < 82 && events.Count == 0; i++) yield return null;
+                Require(events.SequenceEqual(new[]{site.Role}), "F did not dispatch " + site.Role);
+                if (site.HasActor)
+                {
+                    bool completed = site.Role != VillageRole.Captain;
+                    if (completed) world.VillageFarewell(site.Role, true);
+                    if (site.Role==VillageRole.Mayor) world.ShowCoinReward();
+                    for (int i = 0; i < 50; i++) yield return null;
+                    var caption=site.GetComponentInChildren<Text>(true);
+                    Require(!caption.isActiveAndEnabled, "Farewell expired behind the panel at " + site.Role);
+                    world.SetActivityPaused(false);
+                    for (int i = 0; i < 9; i++) yield return null;
+                    Require(caption.isActiveAndEnabled && caption.text==site.Farewell(completed),
+                        "Missing visible farewell at " + site.Role);
+                    if (site.Role==VillageRole.Mayor)
+                    {
+                        var coins=world.GetComponentsInChildren<MeshFilter>().Where(m=>m.name=="Coin").ToArray();
+                        Require(coins.Length==3 && coins.All(m=>m.transform.position.y>world.BuddyAnchor.position.y &&
+                            m.transform.localScale.x>.1f && OnScreen(world.ViewCamera.WorldToViewportPoint(m.transform.position))),
+                            "Gold coins did not appear above the buddy after closing Oliver's panel.");
+                        if (!string.IsNullOrEmpty(folder)) Capture(world.ViewCamera, Path.Combine(folder,"oliver-tip.png"));
+                        world.TalkToNearest();
+                        for (int i=0;i<90 && events.Count<2;i++) yield return null;
+                        Require(events.SequenceEqual(new[]{site.Role,site.Role}), "A farewell swallowed the next F press.");
+                        world.SetActivityPaused(false);
+                    }
+                    for (int i=0;i<48;i++) yield return null;
+                    Require(events.Count==(site.Role==VillageRole.Mayor?2:1) && !world.VillageConversationBusy && caption.text.Contains("[F]"),
+                        "Farewell reopened a service at " + site.Role);
+                }
             }
 
+            var luna=village.Targets[(int)VillageRole.Tailor];
+            var bram=village.Targets[(int)VillageRole.Captain];
+            var oliver=village.Targets[(int)VillageRole.Mayor];
+            Require(luna.Greeting(7,false,true,false,recommended).Contains(recommended) &&
+                luna.Greeting(7,false,false,false,"").Contains(GameLanguage.Text("올리버","Oliver")) &&
+                luna.Greeting(7,false,false,false,null).Contains(GameLanguage.Text("다 모았","collected every")) &&
+                bram.Greeting(7,false,false,false)!=bram.Greeting(7,true,false,false) &&
+                bram.Greeting(17,true,false,false).Contains("17") &&
+                oliver.Greeting(7,false,false,false).Contains(GameLanguage.Text("일하러","work")) &&
+                oliver.Greeting(7,false,false,true).Contains(GameLanguage.Text("팁","tip")),
+                "Tailoring, equipment, level or work-tip context was ignored.");
+
             var carpenter = village.Targets.Single(s => s.Role == VillageRole.Carpenter);
+            openPanel=false;
             var from = new Vector2(13.4f,2.1f);
             Open(from);
             for (int i = 0; i < 20; i++) yield return null;
@@ -198,9 +265,31 @@ namespace NoteBuddy.UnityGame
             Require(events.SequenceEqual(new[]{VillageRole.Carpenter}) &&
                 Vector2.Distance(world.CurrentPosition,carpenter.Position) <= 2.15f &&
                 Vector2.Distance(world.CurrentPosition,from) > 2f, "Distant click failed to walk and greet.");
-            Debug.Log("Legacy cells, nearby F actions, mayor advice and distant on-screen click passed.");
+            foreach (string zone in new[]{"room","yard"})
+            {
+                Open(Approach(carpenter));
+                int callbacks=0;
+                world.VillageFarewell(carpenter.Role,true,() =>
+                {
+                    callbacks++;
+                    Require(world.GoHomeForPlacement(zone), "Placement travel was rejected.");
+                });
+                for (int i=0;i<9;i++) yield return null;
+                var caption=carpenter.GetComponentInChildren<Text>(true);
+                Require(world.InVillage && callbacks==0 && caption.isActiveAndEnabled && caption.text==carpenter.Farewell(true),
+                    "Place at home skipped the carpenter's send-off.");
+                for (int i=0;i<56;i++) yield return null;
+                Require(callbacks==1 && !world.InVillage && world.Zone==zone &&
+                    world.CurrentPosition==new HideoutPaths(zone=="yard").Spawn && saved==world.CurrentPosition &&
+                    OnScreen(world.ViewCamera.WorldToViewportPoint(world.BuddyAnchor.position)),
+                    "Could not bring a furniture purchase home for placement in " + zone);
+                world.VillageFarewell(carpenter.Role,true,()=>callbacks++);
+                Require(callbacks==2, "An out-of-range NPC held a placement callback.");
+            }
+            Debug.Log("Legacy cells, NPC conversations, store reactions, tip coins and furniture return passed.");
         }
 
+        private static bool OnScreen(Vector3 p) => p.z>0 && p.x>.01f && p.x<.99f && p.y>.01f && p.y<.99f;
         private static Vector2 Approach(VillageNpcInteractable site) => site.Position + new Vector2(0,1.15f);
 
         private static void CheckRoute(HideoutPaths paths, Vector2 start, Vector2 end, string label)

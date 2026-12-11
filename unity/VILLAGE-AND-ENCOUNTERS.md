@@ -13,13 +13,27 @@ These are notebook coordinates `(x, z)` in the existing `yard` zone. Unity uses 
 | Timber arch | 8.10, 1.43 | Cross between the original yard and village |
 | Fountain | 17.00, 1.50 | Meet the two roaming pets, rest by the benches |
 | Notice board | 12.55, 3.80 | Open attendance and daily quest rewards |
-| Tori the Carpenter | 14.00, −2.35 | Shop the 12 cabin and 36 yard furniture designs |
-| Luna the Tailor | 19.00, −2.35 | Preview and equip the 24 catalog accessories |
-| Mayor Oliver | 15.45, 2.80 | Hear a care tip or encouragement for the day |
-| Captain Bram | 25.60, 0.85 | Open the adventure journal, walking stories and dungeon map |
+| Tori the Carpenter | 14.00, −2.35 | Buy 12 cabin or 36 yard furniture designs, then choose **Place at home** to enter the matching grid |
+| Luna the Tailor | 19.00, −2.35 | Preview, buy and wear any of the 24 accessories |
+| Mayor Oliver | 15.45, 2.80 | Give your buddy written work, rate the result and collect an earned tip |
+| Captain Bram | 25.60, 0.85 | Hear a greeting about your level and equipment, then open walking stories and the five-dungeon map |
 | Hilltop portal | 27.70, −0.50 | Select a discovered dungeon or resume an expedition |
 
 The camera follows the buddy as it crosses the arch. The hill rises 1.45 units between x=22 and x=26.5. Five lamps turn on at 18:00 and turn off at 06:00 local time.
+
+## Work and the village shops
+
+Open **Buddy Work** at home or talk to Oliver. Enter a writing, translation or planning task and select **Quick** or **Thorough**. Your active Claude Code or Codex CLI returns a written answer. The notebook keeps it ready to rate across restarts. The elapsed time is measured by the service.
+
+| Rating and mode | Under 15 s | 15–44 s | 45 s and over |
+| --- | --- | --- | --- |
+| Well done, Quick | 12 XP + 30 coins | 18 XP + 35 coins | 24 XP + 40 coins |
+| Well done, Thorough | 24 XP + 40 coins | 32 XP + 45 coins | 40 XP + 50 coins |
+| Needs work, either mode | 2 XP + 5 coins | 2 XP + 5 coins | 2 XP + 5 coins |
+
+These are base XP amounts. Ordinary experience bonuses and the level cap apply. Oliver gives a further 3 coins on a later visit for each positively rated task. The result, rating and tip receipt belong to that buddy. Each settlement updates the existing notebook coin balance and the receipt together.
+
+Luna sells common accessories for 50 coins and rare ones for 150. The traveler's hat is a birth gift. Regional accessories bought from Luna count as owned for dungeon rewards. You can preview before buying and equip a compatible item after purchase. Tori uses the same coins and each furniture design keeps its catalog price. Click **Place at home** to take an owned piece to its cabin or yard grid, then choose a valid square to save it.
 
 ## Dungeon residents
 
@@ -63,6 +77,10 @@ To regenerate the figures, run `unity/Tools/World/bake_wild_references.py` with 
 | --- | --- |
 | Village geometry, navigation and residents | `AtelierVillageBuilder`, `VillageLayout`, `VillageNpcInteractable`, `HideoutPaths`, `Scenery`, `HideoutWorld`, `HideoutWorldDesktop` |
 | Village and journal UI | `BirthScreen`, `BirthReview`, `BirthHousing`, `BirthAdventure`, `WalkStoryModalUI`, `AdventureState` |
+| Work, wallet and stores | `BuddyWorkPanelUI`, `BuddyWorkExecutor`, `GameBridge`, `BirthAiSettings`, `ItemCatalogUI`, `EvolutionPanelUI` |
+| NPC acting and payout effects | `HideoutWorld`, `VillageNpcInteractable`, `PetProceduralAnimator`, `PetCareEffects` |
+| Notebook settlement | `engine/work_rewards.py`, `engine/wardrobe.py`, `unity/service/buddy_work.py`, `buddy_service.py`, `buddy_collection.py`, `buddy_guard.py`, `buddy_locale.py`, `vision_cli.py`, `data/game_data.json` |
+| Village and market checks | `VillageChecks`, `BirthVillageProbe`, `Smoke-VillageRelease.py`, `Smoke-Collection.py`, `test_buddy_work.py`, `test_collection_routines.py`, `test_core_api.py` |
 | Dungeon models and combat playback | `DungeonEnemyCatalog`, `DungeonGenerator3D`, `DungeonModels`, `DungeonAutoExplorer`, `DungeonBattleEffects` |
 | Walks and shared encounter rendering | `WildMonsterCatalog`, `WalkEncounterPresenter`, `EncounterStyle`, `PetLit.shader` |
 | Care, conversation and movement reactions | `BirthCare`, `InteractionJuiceController`, `PetFeedingInteraction`, `PetProceduralAnimator`, `PetCareEffects` |

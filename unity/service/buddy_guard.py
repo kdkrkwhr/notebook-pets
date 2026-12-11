@@ -25,6 +25,8 @@ COLUMNS = {
     'ai_drawing_designs': 'draft_id recipe_hash',
     'modular_figurines': 'draft_id design design_hash',
     'buddy_interactions': 'draft_id request_id op argument accepted line',
+    'buddy_work': 'draft_id work_id mode message language result elapsed_seconds rating reward_coins reward_xp rate_id tip_id',
+    'buddy_work_refusals': 'draft_id request_id arguments reason',
     'adventure_receipts': 'draft_id request_id arguments accepted line',
     'memory_quotes': 'draft_id turn_id speaker text',
     'unity_adventure_lab': 'slot source',

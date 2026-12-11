@@ -69,7 +69,7 @@ Windows 플레이어는 `BuddyService.exe --store "<개인 저장 폴더>"`를 �
 
 `adventure.wardrobe.items`에는 지역 5곳의 수호자 장비 20종과 공용 장식 4종이 있습니다. `owned`, `equipped`, `compatible`, `fitReason`은 현재 버디 기준이며 `equippedIds`는 실제 3D 모델이 복원할 장비 ID입니다. 머리·목·등 장식은 저장 도안의 몸통에 고정하고 오라는 몸 주위에 표시합니다. `hasHand`는 저장한 도안에 날개 이외의 팔 부품이 있는지 나타냅니다.
 
-모든 탄생한 버디는 작은 여행자 모자를 선물로 받습니다. 빨간 목도리, 초보 탐험가 망토, 작은 별빛은 각각 6·8·10코인입니다. 수호자 장비는 공용 엔진이 지급한 소유 기록을 읽습니다. 서비스가 저장 도안에서 가능한 부위를 추출하면 공용 `game_api.wardrobe_transition`이 가격, 소유권 및 착용 부위를 판정합니다. 서비스는 반환된 `unity_wardrobe`와 코인, 요청 영수증을 같은 SQLite 트랜잭션으로 저장합니다. 도감 조회·미리 보기는 쓰기를 일으키지 않으며 기존 2D 장착 초상화와 원본 3D 도안을 보존합니다.
+모든 탄생한 버디는 작은 여행자 모자를 선물로 받습니다. 일반 장신구는 50코인, 희귀 장신구는 150코인입니다. 지역 장신구 구매와 수호자 보상은 같은 `collectibles` 소유 기록을 사용합니다. 서비스가 저장 도안에서 가능한 부위를 추출하면 공용 `game_api.wardrobe_transition`이 가격, 소유권 및 착용 부위를 판정합니다. 서비스는 반환된 `unity_wardrobe`와 코인, 요청 영수증을 같은 SQLite 트랜잭션으로 저장합니다. 도감 조회·미리 보기는 쓰기를 일으키지 않으며 기존 2D 장착 초상화와 원본 3D 도안을 보존합니다.
 
 ### 산책 이야기와 오늘 일과
 
@@ -117,3 +117,7 @@ $env:BUDDY_SERVICE_TEST_EXE = (Resolve-Path .local/buddy-service/BuddyService.ex
 테스트는 임시 저장소와 합성 모델 응답을 사용합니다. 빌드 출력의 `BuddyService.exe`와 `BuddyRuntime/`을 함께 `StreamingAssets/`로 복사합니다. 런타임 폴더에는 공용 Python 게임 엔진, 탄생 어댑터, 종족·속성 데이터 및 이미지 템플릿이 들어 있습니다. 플레이어의 설치 파일에는 별도 Python 환경이 필요하지 않습니다.
 
 The `likeness` object records posture, face depth, fringe, whiskers, and separate iris, detail and marking pigments from the active vision model. New analyses require the complete profile. Loading an older notebook keeps its saved figure. An unfinished older draft can request the profile using the original image.
+
+## Buddy Work
+
+`work` accepts `run`, `status`, `rate` and `tip` for the active notebook and draft. `run` requires a fresh request ID, a text message and either `quick` or `thorough`. The service records admission before calling the configured CLI. Reopening a result or settling a reward uses local data. `rate` and `tip` identify the completed work and carry their own request IDs. The service stores job results and receipts in `buddy_work` and settles rewards against the companion core in the same SQLite transaction. `awardedNow`, `awardedCoins` and `awardedXp` describe a new settlement for Unity effects.

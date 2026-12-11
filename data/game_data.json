@@ -54,7 +54,7 @@
     "flee":     {"xp": 0},
     "attendance":{"xp": 50, "cooldown_min": null, "daily_limit": 1, "normal_feed": 3}
   },
-  "wardrobe_prices": {"red-scarf": 6, "traveler-cape": 8, "little-starlight": 10},
+  "wardrobe_prices": {"standard": 50, "rare": 150},
   "journey_choice_xp": 5,
   "daily_quest": {
     "requirements": [

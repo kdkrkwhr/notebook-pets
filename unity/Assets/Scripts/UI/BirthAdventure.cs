@@ -21,6 +21,7 @@ namespace NoteBuddy.UnityGame
         {
             if (state == null || record == null) return;
             record.adventure = state;
+            SyncWallet(state.coins);
             if (world) world.SetEquipment(state.wardrobe?.equippedIds);
             var now = DateTime.UtcNow;
             nextEnergyUtc = now.AddSeconds(state.energy?.nextInSeconds ?? 0);
@@ -34,6 +35,7 @@ namespace NoteBuddy.UnityGame
 
         private void Update()
         {
+            AnimateWallet();
             if (adventurePanel != "growth" && adventurePanel != "story" && adventurePanel != "routine") return;
             if (AdventureBusy || IsBusy || !InteractionFree || retryAdventure != null) return;
             var now = DateTime.UtcNow;
@@ -50,6 +52,13 @@ namespace NoteBuddy.UnityGame
             if (role == VillageRole.Carpenter)
             {
                 OpenHousing(true);
+                return;
+            }
+            journalHost = role;
+            boughtAccessory = false;
+            if (role == VillageRole.Mayor)
+            {
+                OpenBuddyWork(true);
                 return;
             }
             string panel = role == VillageRole.Board ? "routine" : role == VillageRole.Tailor ? "catalog" :
@@ -96,7 +105,14 @@ namespace NoteBuddy.UnityGame
             CloseAlbumPreview();
             CloseCatalogPreview();
             adventurePanel = adventureNotice = "";
-            if (world) world.SetActivityPaused(false);
+            if (world)
+            {
+                world.SetActivityPaused(false);
+                if (journalHost == VillageRole.Tailor && boughtAccessory)
+                    world.VillageFarewell(VillageRole.Tailor, true);
+            }
+            boughtAccessory = false;
+            journalHost = null;
         }
 
         private void OpenEvolution()
@@ -149,9 +165,11 @@ namespace NoteBuddy.UnityGame
                 }
                 var state = reply.adventure;
                 int before = owner.adventure?.stage ?? 1;
-                SyncAdventureView(state);
-                owner.element = state.element;
                 if (reply.care != null) owner.care = reply.care;
+                SyncAdventureView(state);
+                if (journalHost == VillageRole.Tailor && request.action == "buy" && reply.accepted)
+                    boughtAccessory = true;
+                owner.element = state.element;
                 adventureNotice = reply.line ?? "";
                 if (request.action == "evolve" && reply.accepted && state.stage > before)
                 {
@@ -202,6 +220,7 @@ namespace NoteBuddy.UnityGame
                 case "memories": DrawMemoryNotebook(); return;
                 case "evolution": DrawEvolutionPanel(); return;
                 case "album": DrawGrowthAlbum(); return;
+                case "work": DrawBuddyWork(); return;
                 case "catalog": DrawItemCatalog(); return;
                 case "story": DrawWalkStoryModal(); return;
                 case "wild": DrawWildEncounter(); return;

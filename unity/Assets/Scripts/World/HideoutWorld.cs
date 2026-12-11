@@ -17,12 +17,51 @@ namespace NoteBuddy.UnityGame
         private RecipeBuddy pet;
         private AtelierVillageBuilder village;
         private VillageNpcInteractable destinationSite, speakingSite;
-        private float greetingTime, chatCloseup;
+        private VillageRole? pendingFarewell;
+        private Action afterFarewell;
+        private int villageLevel = 1;
+        private string villageRecommendedItem;
+        private bool villageHasGear, villageAffordable, villageEligibleTip, visitCompleted;
+        private bool openServiceAfterGreeting, pendingCoinReward;
+        internal bool VillageConversationBusy => destinationSite || speakingSite || pendingFarewell.HasValue || afterFarewell != null;
+        private float greetingTime, chatCloseup, conversationTurn, conversationLift;
         private InteractionJuiceController juice;
         private Vector3 cameraFocus;
         private bool hasCameraPose;
         internal bool InVillage => Zone == "yard" && location.x > 8.1f && !desktop;
         internal event Action<VillageRole> VillageRequested;
+        internal void UpdateVillageContext(int level, bool hasGear, bool affordable, bool eligibleTip, string recommendedItem = null)
+        {
+            villageLevel = Mathf.Max(1, level);
+            villageHasGear = hasGear;
+            villageAffordable = affordable;
+            villageEligibleTip = eligibleTip;
+            villageRecommendedItem = recommendedItem;
+        }
+
+        internal void VillageFarewell(VillageRole role, bool completed, Action after = null)
+        {
+            if (!InVillage || !village || (uint)role >= (uint)VillageRole.Board ||
+                (village.Targets[(int)role].Position-location).sqrMagnitude > 9.01f)
+            {
+                after?.Invoke();
+                return;
+            }
+            if (after != null) afterFarewell=after;
+            visitCompleted = completed || (pendingFarewell == role && visitCompleted);
+            pendingFarewell = role;
+        }
+
+        internal void ShowCoinReward() => pendingCoinReward = true;
+
+        internal bool GoHomeForPlacement(string zone)
+        {
+            if (!InVillage || (zone != "room" && zone != "yard")) return false;
+            // The placement editor takes camera ownership on the same frame.
+            hasCameraPose=false;
+            Enter(zone, zone == "room" ? roomPaths.Spawn : yardPaths.Spawn, true);
+            return true;
+        }
         private string[] equipmentIds;
         private Texture2D drawing;
         private Material bookPaper, markerPaint;
@@ -226,6 +265,8 @@ namespace NoteBuddy.UnityGame
             if (room) room.gameObject.SetActive(!outside);
             if (outside && !village) village=AtelierVillageBuilder.Build(yard,yardPaths);
             destinationSite=speakingSite=null; chatCloseup=0; juice.ResetSpin();
+            pendingFarewell=null; afterFarewell=null; pendingCoinReward=false;
+            conversationTurn=conversationLift=0;
             EndHousingEdit();
             Zone = zone;
             RenderHousing();
@@ -262,22 +303,33 @@ namespace NoteBuddy.UnityGame
             focus = Vector3.Lerp(focus,follow,villageMix);
             float width = outside ? Mathf.Lerp(8.9f,7.2f,villageMix) : 5.96f;
             float size = Mathf.Max(outside ? Mathf.Lerp(6.65f,5.6f,villageMix) : 4.75f,width/Mathf.Max(.25f,view.aspect))/zoom;
+            float shotTurn = 0, shotLift = 0;
             if (speakingSite && outside)
             {
-                focus = (follow + VillageLayout.Ground(speakingSite.Position)+Vector3.up*.95f)*.5f;
-                size = Mathf.Min(size,3.15f);
+                var between = VillageLayout.Ground(speakingSite.Position) - pet.transform.localPosition;
+                focus = pet.transform.localPosition + between*.5f + Vector3.up*Mathf.Max(1.15f, pet.BodyHeight*.55f);
+                size = Mathf.Max(2.35f, pet.BodyHeight*.65f+.9f, (between.magnitude*.5f+1.7f)/Mathf.Max(.25f,view.aspect));
+                // Show the pair in profile, favouring the open space in front of the market stalls.
+                var side = Vector3.Cross(Vector3.up, between).normalized;
+                if (side.z > .001f || (Mathf.Abs(side.z) <= .001f && side.x < 0)) side = -side;
+                shotTurn = Mathf.DeltaAngle(yaw*Mathf.Rad2Deg, Mathf.Atan2(side.x,-side.z)*Mathf.Rad2Deg);
+                shotLift = .43f-elevation;
             }
             else if(chatCloseup>0)
             {
                 focus=follow+Vector3.up*.12f;
                 size=Mathf.Min(size,3f);
             }
-            float blend = hasCameraPose ? 1f-Mathf.Exp(-Time.unscaledDeltaTime*6f) : 1f;
+            float cameraStep = speakingSite ? Time.deltaTime : Time.unscaledDeltaTime;
+            float blend = hasCameraPose ? 1f-Mathf.Exp(-cameraStep*6f) : 1f;
+            conversationTurn = Mathf.Lerp(conversationTurn,shotTurn,blend);
+            conversationLift = Mathf.Lerp(conversationLift,shotLift,blend);
             cameraFocus = Vector3.Lerp(cameraFocus,focus,blend);
             view.orthographicSize = Mathf.Lerp(view.orthographicSize,size,blend);
             hasCameraPose=true; focus=cameraFocus;
-            var offset = new Vector3(Mathf.Sin(yaw)*Mathf.Cos(elevation),Mathf.Sin(elevation),-Mathf.Cos(yaw)*Mathf.Cos(elevation));
-            view.transform.position = focus + offset * HomeCameraDistance;
+            float angle=yaw+conversationTurn*Mathf.Deg2Rad, height=elevation+conversationLift;
+            var offset = new Vector3(Mathf.Sin(angle)*Mathf.Cos(height),Mathf.Sin(height),-Mathf.Cos(angle)*Mathf.Cos(height));
+            view.transform.position = focus + offset * (speakingSite ? 4.6f : HomeCameraDistance);
             view.transform.LookAt(focus);
         }
 
@@ -474,35 +526,56 @@ namespace NoteBuddy.UnityGame
 
         private void Visit(VillageNpcInteractable site)
         {
-            if ((site.Position-location).sqrMagnitude <= 9f) { BeginGreeting(site); return; }
-            // Use a reachable side of the fixture, including stalls approached from behind.
-            for(int i=0;i<8;i++)
+            if (afterFarewell!=null || (speakingSite && openServiceAfterGreeting)) return;
+            // A second explicit visit can interrupt an ordinary send-off.
+            speakingSite=null;
+            pendingFarewell=null;
+            var away=location-site.Position;
+            if (away.sqrMagnitude<=9f && (!site.HasActor || away.magnitude>=2f)) { BeginGreeting(site); return; }
+            // Take a short step back when needed so the two heads can turn toward each
+            // other without touching. Find a free spot on the approaching side of the stall.
+            float start=Mathf.Atan2(away.x,away.y);
+            for(int i=0;i<16;i++)
             {
-                float angle=i*Mathf.PI*.25f;
-                Vector2 approach=site.Position+1.55f*new Vector2(Mathf.Sin(angle),Mathf.Cos(angle));
-                if(Paths.Route(location,approach)==null) continue;
+                float angle=start+((i+1)/2)*(i%2==0 ? -1 : 1)*Mathf.PI/8;
+                Vector2 approach=site.Position+(site.HasActor ? 2.12f : 1.55f)*new Vector2(Mathf.Sin(angle),Mathf.Cos(angle));
+                if((site.HasActor && village.Nearest(approach)!=site) || Paths.Route(location,approach)==null) continue;
                 Go(approach,false); destinationSite=site; return;
             }
+            if (away.sqrMagnitude<=9f) BeginGreeting(site);
         }
 
         internal void TalkToNearest()
         {
             if (Zone!="yard" || !village || desktop || ActivityBlocked || HousingEditing || InteractionBusy ||
                 (CanUseMovementKeys?.Invoke()==false)) return;
-            var site=village.Nearest(location);
-            if(site) BeginGreeting(site);
+            var site=speakingSite ? speakingSite : village.Nearest(location);
+            if(site) Visit(site);
         }
 
         private void BeginGreeting(VillageNpcInteractable site)
         {
-            if (speakingSite) return;
+            if (speakingSite || afterFarewell != null) return;
+            pendingFarewell=null;
             StopWalking();
-            site.Greet();
             if (!site.HasActor) { VillageRequested?.Invoke(site.Role); return; }
-            speakingSite=site; greetingTime=site.Role==VillageRole.Mayor ? 4.8f : 1.05f;
+            var text = site.Greeting(villageLevel, villageHasGear, villageAffordable, villageEligibleTip, villageRecommendedItem);
+            PresentVillageLine(site, text, true, site.Role == VillageRole.Mayor && villageEligibleTip);
+        }
+
+        private void PresentVillageLine(VillageNpcInteractable site, string text, bool openService, bool celebrate)
+        {
+            speakingSite=site;
+            openServiceAfterGreeting=openService;
+            greetingTime=openService ? 2.6f : 2.85f;
+            site.Say(text, greetingTime, celebrate);
             pet.Segments.Greet();
-            effects.Emit(PetCareEffects.Symbol.Alert,BubbleAnchorPosition,view);
-            effects.Emit(PetCareEffects.Symbol.Note,site.transform.position+Vector3.up*1.48f,view);
+            pet.Animator.Nod();
+            var symbol = celebrate || site.Role == VillageRole.Mayor ? PetCareEffects.Symbol.Heart :
+                site.Role == VillageRole.Captain ? PetCareEffects.Symbol.Alert :
+                site.Role == VillageRole.Tailor ? PetCareEffects.Symbol.Spark : PetCareEffects.Symbol.Note;
+            effects.Emit(celebrate ? PetCareEffects.Symbol.Heart : PetCareEffects.Symbol.Note, BubbleAnchorPosition, view);
+            effects.Emit(symbol, site.transform.position+Vector3.up*1.38f, view, .38f);
             AtelierAudio.Current?.Bubble();
         }
 
@@ -620,7 +693,8 @@ namespace NoteBuddy.UnityGame
                 scene.IgnoreSampledFloors(manualController);
             }
             idleSeconds = 0;
-            float c = Mathf.Cos(yaw), s = Mathf.Sin(yaw);
+            float movementYaw=yaw+conversationTurn*Mathf.Deg2Rad;
+            float c = Mathf.Cos(movementYaw), s = Mathf.Sin(movementYaw);
             var direction = new Vector2(c*keys.x + s*keys.y, c*keys.y - s*keys.x);
             var delta = ManualDisplacement(ref manualVelocity, ref manualAcceleration,
                 Place(direction * pet.Speed, 0), pet.Speed, dt);
@@ -646,14 +720,39 @@ namespace NoteBuddy.UnityGame
             float dt = Mathf.Min(Time.deltaTime,.12f);
             juice.Advance(dt); chatCloseup=Mathf.Max(0,chatCloseup-dt);
             bool available = !HousingEditing && !ActivityBlocked && !InteractionBusy && (CanUseMovementKeys?.Invoke() ?? true);
+            if (available && pendingCoinReward)
+            {
+                pendingCoinReward=false;
+                effects.Emit(PetCareEffects.Symbol.Coin, BubbleAnchorPosition, view, -.36f);
+                effects.Emit(PetCareEffects.Symbol.Coin, BubbleAnchorPosition, view, 0, .13f);
+                effects.Emit(PetCareEffects.Symbol.Coin, BubbleAnchorPosition, view, .36f, .26f);
+            }
             if (!desktop && Zone=="yard" && village)
             {
+                if (available && !speakingSite && !destinationSite && pendingFarewell.HasValue)
+                {
+                    var site = village.Targets[(int)pendingFarewell.Value];
+                    if (afterFarewell == null) pendingFarewell = null;
+                    if ((site.Position-location).sqrMagnitude <= 9.01f)
+                    {
+                        StopWalking();
+                        PresentVillageLine(site, site.Farewell(visitCompleted), false, visitCompleted);
+                    }
+                    else FinishFarewell();
+                }
                 village.Tick(dt,location,view,available);
                 if (!available) destinationSite=speakingSite=null;
-                if (available && Application.isFocused && !speakingSite && Input.GetKeyDown(KeyCode.F)) TalkToNearest();
-                if (destinationSite && (location-destinationSite.Position).sqrMagnitude<=4.41f) BeginGreeting(destinationSite);
+                if (available && Application.isFocused && Input.GetKeyDown(KeyCode.F)) TalkToNearest();
+                if (destinationSite && route.Count==0) BeginGreeting(destinationSite);
                 if (speakingSite)
                 {
+                    if (!openServiceAfterGreeting && afterFarewell==null && Application.isFocused &&
+                        Input.GetMouseButtonUp(0) && !BirthScreen.PointerOverUi)
+                    {
+                        var clicked=village.Pick(view.ScreenPointToRay(Input.mousePosition));
+                        if (clicked) Visit(clicked);
+                        if (!speakingSite) return;
+                    }
                     var delta=speakingSite.Position-location;
                     pet.Animator.Face(Place(delta,0),dt);
                     pet.Pose(dt,Vector3.zero); CameraPose(); effects.Step(dt,view);
@@ -661,7 +760,12 @@ namespace NoteBuddy.UnityGame
                     if (greetingTime<=0)
                     {
                         var role=speakingSite.Role; speakingSite=null;
-                        if(role!=VillageRole.Mayor) VillageRequested?.Invoke(role);
+                        if(openServiceAfterGreeting)
+                        {
+                            VillageRequested?.Invoke(role);
+                            if (ActivityBlocked) VillageFarewell(role, false);
+                        }
+                        else FinishFarewell();
                     }
                     return;
                 }
@@ -717,6 +821,14 @@ namespace NoteBuddy.UnityGame
             if (!desktop && !pet.Hovers && pet.Animator.StridePhase < previousStride && velocity.sqrMagnitude > .0001f)
                 AtelierAudio.Current?.Footstep();
             effects.Step(dt, view);
+        }
+
+        private void FinishFarewell()
+        {
+            var next=afterFarewell;
+            pendingFarewell=null;
+            afterFarewell=null;
+            next?.Invoke();
         }
 
         private void WanderWhenIdle(float dt)

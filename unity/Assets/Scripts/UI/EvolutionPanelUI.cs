@@ -95,8 +95,13 @@ namespace NoteBuddy.UnityGame
             float left = (vw - width) * .5f;
             Mark(left, 20, 1.6f, Amber);
             ink.Text(new Rect(left + 36, 8, width - 162, 46), title, 24, Paper, true, true);
-            if (Action(backId, new Rect(left + width - 108, 13, 108, 36), GameLanguage.Text("성장 수첩으로", "Growth Journal"), !AdventureBusy))
-                ShowAdventurePanel("growth");
+            bool exitShop = journalHost == VillageRole.Tailor && adventurePanel == "catalog";
+            string back = exitShop ? GameLanguage.Text("상점 닫기", "Leave shop") : GameLanguage.Text("성장 수첩으로", "Growth Journal");
+            if (Action(backId, new Rect(left + width - 108, 13, 108, 36), back, !AdventureBusy))
+            {
+                if (exitShop) CloseAdventure();
+                else ShowAdventurePanel("growth");
+            }
             return new Rect(left, 82, width, Mathf.Max(60, vh - 98));
         }
 

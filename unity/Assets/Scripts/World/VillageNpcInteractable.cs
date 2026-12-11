@@ -11,6 +11,8 @@ namespace NoteBuddy.UnityGame
         private BoxCollider pickArea;
         private CanvasGroup prompt;
         private Text caption;
+        private Camera promptView;
+        private float promptHeight;
         private VillageRole role;
         private HideoutPaths paths;
         private Vector2 position;
@@ -26,14 +28,6 @@ namespace NoteBuddy.UnityGame
         internal string Title => GameLanguage.Text(Korean[(int)role],English[(int)role]);
         private static readonly string[] Korean={"목수 토리","재봉사 루나","대장 브람","촌장 올리버","마을 게시판","차원문"};
         private static readonly string[] English={"Tori the Carpenter","Luna the Tailor","Captain Bram","Mayor Oliver","Notice Board","Dungeon Portal"};
-        private static readonly string[] HelloKo={"어서 와! 집에 어울릴 가구를 골라 봐.","실과 보석이 준비됐어. 한번 걸쳐 볼래?",
-            "어느 길로 갈까? 산책길과 던전 지도를 챙겼어."};
-        private static readonly string[] HelloEn={"Welcome! Pick something for your home.","Threads and gems are ready. Try something on!",
-            "Where to? I've packed the walking journal and dungeon map."};
-        private static readonly string[] AdviceKo={"돌봄 뒤에는 공책에서 성장 조건을 살펴보렴.","오늘의 행운은 산책길에 있단다. 천천히 둘러보렴.",
-            "오늘도 잘 왔구나. 버디와 쉬어 가는 날도 필요하지.","게시판의 오늘 선물을 확인했니?","지금 입은 장신구도 성장 앨범에서 살펴볼 수 있단다."};
-        private static readonly string[] AdviceEn={"After caring for your buddy, check its growth goals in the journal.","Today's luck awaits along the walking path. Take your time.",
-            "Good to see you. A quiet day with your buddy counts, too.","Have you checked today's gift on the board?","The growth album lets you revisit the stages of your buddy's life."};
 
         internal static VillageNpcInteractable Create(Transform parent,VillageRole role,Vector2 at,Font font)
         {
@@ -98,11 +92,15 @@ namespace NoteBuddy.UnityGame
             node.GetComponent<Canvas>().renderMode=RenderMode.WorldSpace;node.GetComponent<Canvas>().sortingOrder=30;
             prompt=node.GetComponent<CanvasGroup>();prompt.alpha=0;prompt.blocksRaycasts=false;prompt.interactable=false;
             var paper=new GameObject("Paper",typeof(RectTransform),typeof(CanvasRenderer),typeof(Image)).GetComponent<Image>();
-            Stretch(paper.rectTransform,rect);paper.color=new Color(.16f,.22f,.19f,.94f);paper.raycastTarget=false;
+            Stretch(paper.rectTransform,rect);paper.color=new Color(.14f,.19f,.16f,.98f);paper.raycastTarget=false;
             caption=new GameObject("Caption",typeof(RectTransform),typeof(CanvasRenderer),typeof(Text)).GetComponent<Text>();
             Stretch(caption.rectTransform,rect);caption.font=font;caption.fontSize=22;
+            caption.rectTransform.offsetMin=new Vector2(12,5);
+            caption.rectTransform.offsetMax=new Vector2(-12,-5);
+            caption.horizontalOverflow=HorizontalWrapMode.Wrap;
             caption.color=new Color(1,.94f,.78f);caption.alignment=TextAnchor.MiddleCenter;caption.raycastTarget=false;
             caption.resizeTextForBestFit=true;caption.resizeTextMinSize=13;caption.resizeTextMaxSize=22;
+            promptHeight=height;
             node.SetActive(false);
         }
 
@@ -117,15 +115,62 @@ namespace NoteBuddy.UnityGame
             bool hit=pickArea.Raycast(ray,out var result,200);distance=result.distance;return hit;
         }
 
-        internal void Greet()
+        internal string Greeting(int level, bool hasGear, bool affordable, bool eligibleTip, string recommendedItem = null)
         {
-            greeting=role==VillageRole.Mayor?5.5f:1.1f;
-            if(role==VillageRole.Mayor)
+            switch (role)
             {
-                int i=Random.Range(0,AdviceEn.Length);line=GameLanguage.Text(AdviceKo[i],AdviceEn[i]);
+                case VillageRole.Carpenter:
+                    return GameLanguage.Text("어서 와! 오두막에 놓을 가구를 보러 왔니?", "Welcome! Looking for furniture for your place?");
+                case VillageRole.Tailor:
+                    if (affordable && !string.IsNullOrEmpty(recommendedItem))
+                        return GameLanguage.Text($"‘{recommendedItem}’ 어때? 지금 가진 코인으로 살 수 있어. 한번 입어 봐!",
+                            $"Try the {recommendedItem}! You've got enough coins for it.");
+                    if (affordable)
+                        return GameLanguage.Text("지금 가진 코인으로 살 수 있는 장신구가 있어. 입어 볼래?", "I've got a piece within your budget. Want to try it on?");
+                    if (recommendedItem == null)
+                        return GameLanguage.Text("우리 가게 장신구를 다 모았네! 오늘은 뭘 입어 볼까?", "You've collected every piece! What would you like to try on today?");
+                    return GameLanguage.Text("피팅은 무료야! 코인이 더 필요하면 올리버와 함께 일해 봐.",
+                        "Try things on for free! If you need more coins, visit Oliver for work.");
+                case VillageRole.Captain:
+                    return hasGear
+                        ? GameLanguage.Text($"레벨 {level}에 장비도 갖췄군! 오늘은 어느 길로 갈까?", $"Level {level}, with gear ready! Which trail shall we take?")
+                        : GameLanguage.Text($"레벨 {level}이군! 출발 전에 루나네서 장비도 살펴보게.", $"Level {level}! You can try on gear at Luna's before setting out.");
+                default:
+                    if (eligibleTip)
+                        return GameLanguage.Text("맡은 일을 잘해 냈다고 들었단다! 팁을 챙겨 주마.", "I heard what a fine job you did! I've saved a tip for you.");
+                    return GameLanguage.Text("일하러 왔구나! 오늘 버디에게 맡길 일을 함께 살펴보자.",
+                        "Here for work? Let's find a job for your buddy.");
             }
-            else line=HasActor?GameLanguage.Text(HelloKo[(int)role],HelloEn[(int)role]):Title;
-            if(actor) actor.Animator.PlayHappyBounce();
+        }
+
+        internal string Farewell(bool completed)
+        {
+            switch (role)
+            {
+                case VillageRole.Carpenter:
+                    return completed
+                        ? GameLanguage.Text("잘 골랐어! 집에 놓으면 꼭 보여 줘.", "Good choice! I'd love to see where you put it.")
+                        : GameLanguage.Text("천천히 골라도 돼. 올리버와 일해 코인을 모으면 또 들러!", "Take your time. A job with Oliver can earn coins for your next visit!");
+                case VillageRole.Tailor:
+                    return completed
+                        ? GameLanguage.Text("잘 어울리는 걸 골랐네! 또 입어 보러 와.", "You picked a lovely piece! Come try on more anytime.")
+                        : GameLanguage.Text("다음에 또 들러! 거울은 언제든 비워 둘게.", "Stop by again! There's always room by the mirror.");
+                case VillageRole.Captain:
+                    return GameLanguage.Text("길을 잃으면 수첩의 지도를 펴게. 행운을 비네!", "If you lose the trail, open your journal map. Safe travels!");
+                default:
+                    return completed
+                        ? GameLanguage.Text("잘했구나! 오늘 받은 코인으로 버디와 좋은 시간 보내렴.", "Well done! Treat your buddy to something with those coins.")
+                        : GameLanguage.Text("버디와 함께 또 오너라. 다음 이야기가 궁금하구나.", "Visit again with your buddy. I'd love to hear your next story.");
+            }
+        }
+
+        internal void Say(string text, float duration, bool celebrate)
+        {
+            line=text;
+            greeting=duration;
+            actor.Segments.Greet();
+            if (celebrate) actor.Animator.PlayHappyBounce();
+            else actor.Animator.Nod();
         }
 
         internal void Tick(float dt,Vector2 player,Camera camera,bool near)
@@ -140,12 +185,37 @@ namespace NoteBuddy.UnityGame
             prompt.alpha=alpha;
             if(alpha<=0) { if(prompt.gameObject.activeSelf) prompt.gameObject.SetActive(false); return; }
             if(!prompt.gameObject.activeSelf) prompt.gameObject.SetActive(true);
-            var rect=(RectTransform)prompt.transform;
-            rect.rotation=camera.transform.rotation;
+            promptView=camera;
             bool speaking=greeting>0 && HasActor;
-            rect.sizeDelta=speaking?new Vector2(360,86):new Vector2(230,58);
             string text=speaking?line:Title+"\n"+(HasActor?GameLanguage.Text("[F] 대화","[F] Talk"):GameLanguage.Text("[F] 열기","[F] Open"));
             if(caption.text!=text) caption.text=text;
+        }
+
+        private void LateUpdate()
+        {
+            if (!promptView || !prompt || !prompt.gameObject.activeSelf) return;
+            var rect=(RectTransform)prompt.transform;
+            rect.rotation=promptView.transform.rotation;
+            var anchor=transform.position+Vector3.up*promptHeight;
+            if (greeting<=0 || !HasActor)
+            {
+                rect.position=anchor;
+                rect.localScale=Vector3.one*.008f;
+                rect.sizeDelta=new Vector2(230,58);
+                return;
+            }
+            // Project the caption after the camera moves. Its paper and glyphs share a plane
+            // just inside the camera, in front of every piece of village geometry and every emote.
+            const float unit=.0014f;
+            float width=Mathf.Min(450f,.85f*promptView.aspect/unit);
+            float halfWidth=width*unit/(2f*promptView.aspect);
+            var viewport=promptView.WorldToViewportPoint(anchor);
+            viewport.x=Mathf.Clamp(viewport.x,halfWidth+.025f,.975f-halfWidth);
+            viewport.y=Mathf.Clamp(viewport.y,.83f,.90f);
+            viewport.z=promptView.nearClipPlane+.25f;
+            rect.position=promptView.ViewportToWorldPoint(viewport);
+            rect.localScale=Vector3.one*(unit*2f*promptView.orthographicSize);
+            rect.sizeDelta=new Vector2(width,100);
         }
 
         internal void Stroll(float dt)

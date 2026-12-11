@@ -7,20 +7,21 @@ namespace NoteBuddy.UnityGame
     // World-space silhouettes stay legible when the camera orbits or zooms.
     internal sealed class PetCareEffects : MonoBehaviour
     {
-        internal enum Symbol { Heart, Note, Sleep, Spark, Alert, Crumb }
+        internal enum Symbol { Heart, Note, Sleep, Spark, Alert, Crumb, Coin }
 
         private struct Mote
         {
             public Transform Shape;
             public Vector3 Origin;
             public float Age, Side;
+            public bool Coin;
         }
         private readonly Dictionary<Symbol,Mesh> meshes = new Dictionary<Symbol,Mesh>();
         private readonly List<Mote> motes = new List<Mote>();
         private Material paint;
         private int count;
 
-        public void Emit(Symbol symbol, Vector3 anchor, Camera camera, float scatter=0)
+        public void Emit(Symbol symbol, Vector3 anchor, Camera camera, float scatter=0, float delay=0)
         {
             if (!paint) paint = Scenery.Paint();
             if (!meshes.TryGetValue(symbol, out var mesh)) meshes.Add(symbol, mesh = MakeSymbol(symbol));
@@ -32,7 +33,8 @@ namespace NoteBuddy.UnityGame
             renderer.sharedMaterial = paint;
             renderer.receiveShadows = false;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
-            var mote = new Mote { Origin = anchor + camera.transform.right*scatter, Shape = shape, Side = count++ % 2 == 0 ? 1f : -1f };
+            var mote = new Mote { Origin = anchor + camera.transform.right*scatter, Shape = shape, Age = -delay,
+                Coin = symbol == Symbol.Coin, Side = count++ % 2 == 0 ? 1f : -1f };
             Draw(mote, camera);
             motes.Add(mote);
         }
@@ -56,7 +58,18 @@ namespace NoteBuddy.UnityGame
 
         private static void Draw(Mote mote, Camera camera)
         {
+            if (mote.Age < 0) { mote.Shape.localScale = Vector3.zero; return; }
             float t = mote.Age / 1.12f;
+            if (mote.Coin)
+            {
+                float arc = 1f - (1f-t)*(1f-t);
+                mote.Shape.position = mote.Origin + Vector3.up*(.12f + 1.15f*arc)
+                    - camera.transform.forward*.25f;
+                mote.Shape.rotation = camera.transform.rotation * Quaternion.Euler(0, t*310f, mote.Side*9f);
+                mote.Shape.localScale = Vector3.one * (.42f * Mathf.SmoothStep(.35f, 1f, t*6f)
+                    * (1f-Mathf.SmoothStep(0f, 1f, (t-.7f)/.3f)));
+                return;
+            }
             var right = camera.transform.right;
             mote.Shape.position = mote.Origin + right * (mote.Side * (.29f + .28f*t + .06f*Mathf.Sin(t*7f)))
                 + Vector3.up * (.10f + .87f*t) - camera.transform.forward * .18f;
@@ -74,6 +87,20 @@ namespace NoteBuddy.UnityGame
 
         private static Mesh MakeSymbol(Symbol kind)
         {
+            if (kind == Symbol.Coin)
+            {
+                var coin = new DungeonMesh();
+                var face = Quaternion.Euler(90f,0,0);
+                coin.Form(Vector3.zero, new Vector3(1f,.16f,1f), new Color32(223,139,36,255), 16, 1, 1, face);
+                foreach (int side in new[]{-1,1})
+                {
+                    coin.Form(Vector3.forward*(side*.088f), new Vector3(.82f,.04f,.82f),
+                        new Color32(255,212,68,255), 16, 1, 1, face);
+                    coin.Form(Vector3.forward*(side*.116f), new Vector3(.30f,.028f,.46f),
+                        new Color32(255,241,161,255), 4, 1, 1, face*Quaternion.Euler(0,45,0));
+                }
+                return coin.Bake("Gold coin");
+            }
             var vertices = new List<Vector3>();
             var triangles = new List<int>();
             void Face(Vector2 a, Vector2 b, Vector2 c)

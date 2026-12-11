@@ -52,7 +52,7 @@ namespace NoteBuddy.UnityGame
                 Vector3 mouse = Input.mousePosition;
                 Vector2 p = new Vector2(mouse.x, Screen.height - mouse.y) / Mathf.Max(current.scale, 0.01f);
                 return current.tutorialPanel.Contains(p) || current.housingButton.Contains(p) ||
-                    current.homeInfo.Contains(p) || current.homeDoor.Contains(p) || current.homeHint.Contains(p) ||
+                    current.workButton.Contains(p) || current.homeInfo.Contains(p) || current.homeDoor.Contains(p) || current.homeHint.Contains(p) ||
                     current.homeSaveError.Contains(p) || current.homeSettings.Contains(p) || current.homeReset.Contains(p) ||
                     current.desktopButton.Contains(p) || current.adventureButton.Contains(p) || current.homeLanguage.Contains(p);
             }
@@ -213,6 +213,7 @@ namespace NoteBuddy.UnityGame
         {
             CloseAdventure();
             retryAdventure = null;
+            ClearWorkView();
             if (world != null)
             {
                 world.gameObject.SetActive(false);
@@ -313,7 +314,7 @@ namespace NoteBuddy.UnityGame
             if (failure != null) DrawFailure();
             if (!string.IsNullOrEmpty(recoveryNotice)) DrawRecoveryNotice();
             string focused = GUI.GetNameOfFocusedControl();
-            textFocused = focused == "chat.input" || focused == "name" || focused == "settings.path" || focused == "settings.model";
+            textFocused = focused == "chat.input" || focused == "work.input" || focused == "name" || focused == "settings.path" || focused == "settings.model";
             var ime = textFocused ? IMECompositionMode.On : IMECompositionMode.Off;
             if (Input.imeCompositionMode != ime) Input.imeCompositionMode = ime;
             GUI.matrix = savedMatrix;
