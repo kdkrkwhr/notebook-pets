@@ -5,12 +5,13 @@ import re
 
 import art
 import buddy_care
+import buddy_collection
+import buddy_routines
 import collectibles
 import dungeons
 import evolution
-import journeys
 import memories
-from game_api import transition
+from game_api import transition, wardrobe_transition
 
 
 def saved_status(core, context):
@@ -92,20 +93,6 @@ def resolve_evolution(core, action, req, context):
     return outcome.state, outcome.result
 
 
-STORIES = {
-    'trail': ('등산로', '발자국이 이어지는 산길'), 'garden': ('정원', '꽃들 사이로 난 산책길'),
-    'shelter': ('쉼터', '잠시 쉬어 갈 수 있는 오두막'), 'river': ('강가', '잔물결이 흐르는 강가'),
-    'workshop': ('공방', '도구가 놓인 작은 작업대'), 'market': ('시장', '상점들이 늘어선 거리'),
-}
-ITEM_NAMES = {
-    'ember-horns': '잿불 뿔 장식', 'sealstone-pendant': '봉인석 펜던트', 'drifting-embers': '떠도는 잿불', 'blazing-cape': '타오르는 망토',
-    'snowflake-scarf': '눈꽃 목도리', 'aurora-cape': '오로라 망토', 'snowfall': '흩날리는 눈송이', 'frost-crown': '서리 왕관',
-    'moonflower-crown': '달빛 화관', 'dewdrop-necklace': '이슬방울 목걸이', 'butterfly-cape': '나비 망토', 'firefly-orbit': '반딧불 무리',
-    'pearl-pendant': '진주 조개 펜던트', 'tide-cape': '물결 망토', 'bubble-orbit': '심해 물방울', 'coral-tiara': '산호 진주 왕관',
-    'gear-goggles': '태엽 고글', 'clockwork-locket': '회중시계 목걸이', 'brass-cape': '황동 톱니 망토', 'gear-orbit': '작은 태엽 무리',
-}
-
-
 def walk_view(core, status):
     wild, treasure, story = status['encounter'], status['walk_choice'], status['journey']
     if wild:
@@ -120,9 +107,7 @@ def walk_view(core, status):
         return dict(kind='treasure', choiceId=treasure['choice_id'], title='길에서 발견한 경험치',
                     description=f"경험치 {treasure['reward']}을 챙기거나 자리에 두고 갈 수 있어요.")
     if story and story['state'] == 'pending':
-        title, place = STORIES[story['arc']]
-        return dict(kind='story', choiceId=story['choice_id'], title=f"{title} 이야기 · {story['chapter'] + 1}/3",
-                    description=f'{place}에 도착했어요. 먼저 살펴보거나 함께 시간을 보낼 수 있어요.')
+        return dict(kind='story', **buddy_routines.story_view(story))
     return dict(kind='none', choiceId='', title='', description='')
 
 
@@ -140,14 +125,14 @@ def run_view(run):
     return dict(id=run['id'], dungeonId=key, outcome=run['outcome'], complete=run.get('complete', run['outcome']=='win'),
                 roomKind=room.get('kind', 'boss'), enemy=room.get('enemy') or '', choice=run.get('choice', ''),
                 roomIndex=room.get('index', 0), roomCount=run.get('room_count', 1), coins=run['coins_awarded'],
-                itemId=item, itemName=ITEM_NAMES.get(item, ''), itemRarity=('희귀' if item == collectibles.REWARDS[key][-1] else '일반') if item else '',
+                itemId=item, itemName=next((i['name'] for i in buddy_collection.catalog()['items'] if i['id'] == item), ''),
+                itemRarity=('희귀' if item == collectibles.REWARDS[key][-1] else '일반') if item else '',
                 bossElement=run['boss_element'], trapDamage=run.get('trap_damage', 0),
                 startHp=room.get('start_hp', combat['max_hp_me']), hp=combat['hp_me'], enemyHp=combat['hp_enemy'],
                 maxHp=combat['max_hp_me'], maxEnemyHp=combat['max_hp_enemy'], turns=turns)
 
 
-def view(core, context, status=None):
-    status = status if status is not None else saved_status(core, context)
+def view(core, context, status, recipe):
     result = evolution_view(core, status, context)
     state = status['dungeons']
     discovered = {d['id']: d for d in state['entries']}
@@ -164,13 +149,22 @@ def view(core, context, status=None):
         expedition = dict(id=ex['id'], dungeonId=ex['dungeon_id'], choiceId=ex['choice_id'], phase=ex['phase'],
                           eventName=ex['event'], roomIndex=ex['index'], roomCount=ex['room_count'],
                           hp=ex['hp'], maxHp=ex['max_hp'], bossElement=dungeons.boss_element(ex['dungeon_id'], ex['boss_date']))
-    result.update(coins=state['coins'], walk=walk_view(core, status), dungeons=entries,
+    result.update(**buddy_routines.view(core, status, context.rules),
+                  coins=state['coins'], wardrobe=buddy_collection.wardrobe(core, recipe, context.rules),
+                  walk=walk_view(core, status), dungeons=entries,
                   expedition=expedition, lastRun=run_view(state['last_run']))
     return result
 
 
-def resolve(core, req, context, status, lab):
+def resolve(core, req, context, status, lab, recipe):
     action, token, key = req['action'], req.get('choiceId') or '', req.get('dungeonId')
+    if action in ('equip', 'unequip', 'buy'):
+        outcome = wardrobe_transition(core, action, req.get('itemId'), context,
+                                      entries=buddy_collection.catalog()['items'],
+                                      available_slots=buddy_collection.available_slots(recipe))
+        return outcome.state, outcome.result
+    if action in ('attendance', 'claimquest') and req.get('day') != status['quest']['date']:
+        return core, dict(ok=False, msg='게임 날짜가 바뀌었어요. 오늘 일과를 다시 확인해 주세요.')
     if action in ('prepare', 'evolve'):
         return resolve_evolution(core, action, req, context)
     if action == 'debug-ready':
@@ -210,6 +204,10 @@ def resolve(core, req, context, status, lab):
     outcome = transition(core, command, context, arguments=args)
     if outcome.result['ok'] and command == 'walk_begin' and outcome.state.get('_wild'):
         outcome.state['_wild']['choice_id'] = context.new_id()
+    if (outcome.result['ok'] and command == 'walk_begin' and status['journey']
+            and status['journey']['state'] == 'done' and outcome.state.get('journey', {}).get('current') != status['journey']):
+        # Retain the last resolved chapter while a newer choice is pending, including old saves.
+        outcome.state['unity_last_story'] = status['journey']
     return outcome.state, outcome.result
 
 
@@ -223,8 +221,15 @@ def message(result, action):
     if action == 'walk' and result.get('dungeon_discovered'):
         return result['msg'] + ' 던전으로 가는 입구도 발견했어요!'
     if action in ('collect', 'leave') and 'journey_result' in result:
-        story = result['journey_result']
-        return (f"이야기를 마치고 코인 {story['coins']}개를 받았어요." if story['chapter'] == 2 else '함께한 선택을 기억에 담았어요.')
+        story = buddy_routines.story_view(result['journey_result'])
+        return f"{story['chosenLabel']} · 경험치 +{story['xp']} · 친밀도 +{story['bond']} · 코인 +{story['coins']}"
+    if action in ('attendance', 'claimquest'):
+        loot = result['loot']
+        amounts = [f"경험치 +{result['xp_result']['gained']}"]
+        for key, name in [('normal_feed','일반 사료'), ('rare_feed','맛있는 사료'), ('coins','코인')]:
+            if loot.get(key):
+                amounts.append(f'{name} +{loot[key]}')
+        return ' · '.join(amounts)
     if action in ('collect', 'leave'):
         xp = result['xp_result']['gained']
         return f'경험치 {xp}을 얻었어요.' if xp else '가던 길을 이어갔어요.'
@@ -235,7 +240,7 @@ def message(result, action):
     return result['msg']
 
 
-ACTIONS = {'prepare', 'evolve', 'train', 'walk', 'collect', 'leave', 'battle', 'flee',
+ACTIONS = {'attendance', 'claimquest', 'equip', 'unequip', 'buy', 'prepare', 'evolve', 'train', 'walk', 'collect', 'leave', 'battle', 'flee',
            'enter', 'safe', 'risk', 'debug-ready', 'debug-enter'}
 
 
@@ -244,13 +249,14 @@ def interact(db, req, current_core, context, lab):
     if not isinstance(action, str) or action != 'status' and action not in ACTIONS:
         raise ValueError('지원하지 않는 모험 행동이에요.')
     if any(req.get(k) is not None and (not isinstance(req[k], str) or len(req[k]) > 64)
-           for k in ('choiceId', 'routeId', 'dungeonId')):
+           for k in ('choiceId', 'routeId', 'dungeonId', 'itemId', 'day')):
         raise ValueError('선택한 모험 정보를 확인해 주세요.')
     if type(req.get('stage', 0)) is not int or req.get('stage', 0) not in range(5):
         raise ValueError('성장 단계를 확인해 주세요.')
     db.execute('BEGIN' if action == 'status' else 'BEGIN IMMEDIATE')
     core = current_core()
     draft_id = req['draftId']
+    recipe = buddy_collection.recipe_for(db, draft_id)
     status = saved_status(core, context)
     accepted, line = True, ''
     if action != 'status':
@@ -261,7 +267,12 @@ def interact(db, req, current_core, context, lab):
             draft_id TEXT NOT NULL REFERENCES drawings(id) ON DELETE CASCADE, request_id TEXT NOT NULL,
             arguments TEXT NOT NULL, accepted INTEGER NOT NULL, line TEXT NOT NULL,
             PRIMARY KEY(draft_id,request_id))''')
-        args = json.dumps([action, req.get('choiceId') or '', req.get('routeId') or '', req.get('dungeonId') or '', req.get('stage', 0)])
+        arguments = [action, req.get('choiceId') or '', req.get('routeId') or '', req.get('dungeonId') or '', req.get('stage', 0)]
+        if action in ('equip', 'unequip', 'buy'):
+            arguments.append(req.get('itemId'))
+        if action in ('attendance', 'claimquest'):
+            arguments.append(req.get('day'))
+        args = json.dumps(arguments)
         key = (draft_id, rid)
         prior = db.execute('SELECT * FROM adventure_receipts WHERE draft_id=? AND request_id=?', key).fetchone()
         if prior:
@@ -269,7 +280,7 @@ def interact(db, req, current_core, context, lab):
                 raise ValueError('이미 다른 내용으로 사용한 요청 번호예요.')
             accepted, line = bool(prior['accepted']), prior['line']
         else:
-            candidate, result = resolve(core, req, context, status, lab)
+            candidate, result = resolve(core, req, context, status, lab, recipe)
             if result.get('code') == 'invalid_state':
                 raise ValueError(result['msg'])
             accepted, line = result['ok'], message(result, action)
@@ -278,7 +289,7 @@ def interact(db, req, current_core, context, lab):
                 status = saved_status(core, context)
                 db.execute('UPDATE companion SET core=? WHERE slot=1', (json.dumps(core, ensure_ascii=False, allow_nan=False),))
             db.execute('INSERT INTO adventure_receipts VALUES(?,?,?,?,?)', (*key, args, int(accepted), line))
-    result = dict(ok=True, error='', accepted=accepted, line=line, adventure=view(core, context, status),
+    result = dict(ok=True, error='', accepted=accepted, line=line, adventure=view(core, context, status, recipe),
                   care=buddy_care.view(db, core, draft_id, context, status))
     db.commit()
     return result

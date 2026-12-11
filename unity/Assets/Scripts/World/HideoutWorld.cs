@@ -15,6 +15,7 @@ namespace NoteBuddy.UnityGame
         private Transform stage;
         private Scenery yard, room;
         private RecipeBuddy pet;
+        private string[] equipmentIds;
         private Texture2D drawing;
         private Material bookPaper, markerPaint;
         private GameObject marker;
@@ -75,7 +76,7 @@ namespace NoteBuddy.UnityGame
 
         public void Open(string recipeJson, Texture2D portrait, string zone, float x, float z,
                          Action<string,float,float> onPosition, string species = null, int growthStage = 1,
-                         string growthElement = null)
+                         string growthElement = null, string[] equippedIds = null)
         {
             EndEvolution();
             var next = RecipeBuddy.Spawn(transform, recipeJson, species, 0, true, growthStage, growthElement);
@@ -84,11 +85,20 @@ namespace NoteBuddy.UnityGame
             SavePosition();
             if (pet) { pet.gameObject.SetActive(false); Destroy(pet.gameObject); }
             pet = next;
+            SetEquipment(equippedIds);
             drawing = portrait;
             save = onPosition;
             if (!view) PrepareStage();
             Enter(zone == "room" ? "room" : "yard",new Vector2(x,z),false);
             if (room) room.SetPortrait(drawing);
+        }
+
+        public void SetEquipment(string[] equippedIds)
+        {
+            equipmentIds = equippedIds == null ? null : (string[])equippedIds.Clone();
+            if (pet) pet.Equipment.Apply(equipmentIds, pet.RenderLayer);
+            if (evolution != null && evolution.Next)
+                evolution.Next.Equipment.Apply(equipmentIds, evolution.Next.RenderLayer);
         }
 
         private void PrepareStage()

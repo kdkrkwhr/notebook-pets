@@ -3,6 +3,7 @@ import copy
 from dataclasses import dataclass
 import re
 import engine
+import wardrobe
 from domain import GameError, validate_user_id
 from ports import Candidate, ExecutionContext, StateRepository, execution
 
@@ -79,6 +80,25 @@ def transition(state, command, context: ExecutionContext, *,
     except (KeyError, TypeError, ValueError, OverflowError):
         result = engine.out(False, '저장 데이터의 형식을 확인해 주세요.', code='invalid_state')
     return TransitionResult(result, original, False, ())
+
+
+def wardrobe_transition(state, action, item_id, context: ExecutionContext, *, entries, available_slots, actor_id='1'):
+    """Calculate a local cosmetic action from the host's catalog and saved appearance fit.
+
+    Only the item ID and action are player input. The host commits the returned candidate
+    together with its request receipt, just as it does for a regular transition.
+    """
+    try:
+        with execution(context):
+            candidate = engine.migrate_state(state, actor_id)
+            result = wardrobe.apply(candidate, action, item_id, entries, available_slots, context.rules['wardrobe_prices'])
+            engine.validate_state(candidate, actor_id)
+            return TransitionResult(result, candidate, candidate != state, ())
+    except GameError as error:
+        result = engine.out(False, str(error), code=error.code)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        result = engine.out(False, '저장 데이터의 형식을 확인해 주세요.', code='invalid_state')
+    return TransitionResult(result, copy.deepcopy(state), False, ())
 
 
 class GameApplication:

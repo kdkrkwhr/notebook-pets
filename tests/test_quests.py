@@ -59,6 +59,8 @@ class QuestTests(unittest.TestCase):
         self.assertTrue(result['quest']['claimed'])
         self.assertEqual(after['xp']-before['xp'],30)
         self.assertEqual(after['inventory']['rare_feed']-before['inventory']['rare_feed'],1)
+        self.assertEqual(result['loot']['coins'], 3)
+        self.assertEqual(after['coins'] - before.get('coins', 0), result['loot']['coins'])
         self.assertEqual(after['processed_requests']['reward1']['result'],result)
         replay=self.parallel([['engine/engine.py','123','퀘스트보상']])
         self.assertEqual(replay[0]['code'],'quest_already_claimed')

@@ -29,7 +29,9 @@ namespace NoteBuddy.Editor
             if (result.summary.result != BuildResult.Succeeded)
                 throw new BuildFailedException("Windows build ended with " + result.summary.result);
             string streaming = Path.Combine(Path.GetDirectoryName(player), "NoteBuddy_Data", "StreamingAssets");
-            foreach (string source in Directory.GetFiles(service, "*", SearchOption.AllDirectories))
+            Directory.CreateDirectory(streaming);
+            File.Copy(Path.Combine(service, "BuddyService.exe"), Path.Combine(streaming, "BuddyService.exe"), true);
+            foreach (string source in Directory.GetFiles(Path.Combine(service, "BuddyRuntime"), "*", SearchOption.AllDirectories))
             {
                 string destination = Path.Combine(streaming, source.Substring(service.Length + 1));
                 Directory.CreateDirectory(Path.GetDirectoryName(destination));

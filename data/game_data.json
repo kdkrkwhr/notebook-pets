@@ -54,13 +54,15 @@
     "flee":     {"xp": 0},
     "attendance":{"xp": 50, "cooldown_min": null, "daily_limit": 1, "normal_feed": 3}
   },
+  "wardrobe_prices": {"red-scarf": 6, "traveler-cape": 8, "little-starlight": 10},
+  "journey_choice_xp": 5,
   "daily_quest": {
     "requirements": [
       {"command": "feed", "label": "밥 주기", "target": 1},
       {"command": "train", "label": "훈련", "target": 1},
       {"command": "walk", "label": "산책", "target": 1}
     ],
-    "reward": {"xp": 30, "rare_feed": 1}
+    "reward": {"xp": 30, "rare_feed": 1, "coins": 3}
   },
   "evolution_branch_threshold": 70,
   "evolution_requirements": {

@@ -62,7 +62,8 @@ def reply(db, core, draft_id, context, accepted, line, op):
     status = buddy_adventure.saved_status(core, context)
     result = dict(ok=True, error='', accepted=bool(accepted), line=line, care=view(db, core, draft_id, context, status))
     if op == 'care':
-        result['adventure'] = buddy_adventure.view(core, context, status)
+        from buddy_collection import recipe_for
+        result['adventure'] = buddy_adventure.view(core, context, status, recipe_for(db, draft_id))
     return result
 
 

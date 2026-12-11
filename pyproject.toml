@@ -45,7 +45,7 @@ only-include = [
   "pyproject.toml", "LICENSE",
   "engine/engine.py", "engine/runtime.py", "engine/domain.py", "engine/ports.py",
   "engine/game_api.py", "engine/repositories.py", "engine/local_runtime.py",
-  "engine/art.py", "engine/dungeons.py", "engine/collectibles.py", "engine/equipment.py",
+  "engine/art.py", "engine/dungeons.py", "engine/collectibles.py", "engine/equipment.py", "engine/wardrobe.py",
   "engine/journeys.py", "engine/personality.py", "engine/home.py", "engine/home_world.py",
   "engine/evolution.py", "engine/memories.py", "engine/adapter.py", "tools/mcp_server.py",
   "data/game_data.json", "data/image_prompts.json",
@@ -66,6 +66,7 @@ packages = ["cli/notebook_pets"]
 "engine/art.py" = "notebook_pets/_runtime/engine/art.py"
 "engine/dungeons.py" = "notebook_pets/_runtime/engine/dungeons.py"
 "engine/collectibles.py" = "notebook_pets/_runtime/engine/collectibles.py"
+"engine/wardrobe.py" = "notebook_pets/_runtime/engine/wardrobe.py"
 "engine/equipment.py" = "notebook_pets/_runtime/engine/equipment.py"
 "engine/journeys.py" = "notebook_pets/_runtime/engine/journeys.py"
 "engine/personality.py" = "notebook_pets/_runtime/engine/personality.py"

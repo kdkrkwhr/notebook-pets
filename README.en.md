@@ -1,6 +1,6 @@
 # NoteBuddy Atelier
 
-**Windows x64 · Game 0.3.0 · Unity 6000.3.30f1**　[한국어](README.md)
+**Windows x64 · Game 0.4.0 · Unity 6000.3.30f1**　[한국어](README.md)
 
 Draw a buddy in your notebook and meet it as a 3D character. Click the yard to watch it find a path across the creek. Follow it through the book-roof cottage door to see your drawing framed on the wall.
 
@@ -32,6 +32,8 @@ Choose **밖으로 부르기** to bring your buddy onto the Windows desktop. Dra
 Choose **Make a new buddy** (새 버디 만들기) and confirm to start another drawing with the same AI settings. The game keeps the three most recent automatic notebook backups.
 
 [Watch the buddy move](unity/Captures/movement.gif) · [Notebook reset screen](unity/Captures/reset.png)
+
+Open the journal in the cottage to preview and equip 24 accessories, continue a three-chapter walking story, or claim attendance and daily quest rewards. [Equipment and routine guide in Korean](unity/README.md#아이템-도감과-오늘의-일과)
 
 ## Build from source
 

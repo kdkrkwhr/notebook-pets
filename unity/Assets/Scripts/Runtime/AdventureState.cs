@@ -15,6 +15,11 @@ namespace NoteBuddy.UnityGame
         public DungeonEntry[] dungeons;
         public ExpeditionState expedition;
         public DungeonRun lastRun;
+        public WardrobeState wardrobe;
+        public WalkEnergy energy;
+        public StoryOutcome lastStory;
+        public PersonalityScores personality;
+        public DailyRoutine daily;
     }
 
     [Serializable]
@@ -44,6 +49,61 @@ namespace NoteBuddy.UnityGame
     public sealed class WalkEvent
     {
         public string kind, choiceId, title, description;
+        public string arc, firstLabel, secondLabel, influence, setting;
+        public int chapter;
+    }
+
+    [Serializable]
+    public sealed class WardrobeState
+    {
+        public CatalogItem[] items;
+        public string[] equippedIds;
+        public bool hasHand;
+    }
+
+    [Serializable]
+    public sealed class CatalogItem
+    {
+        public string id, name, description, region, slot, rarity, source, fitReason;
+        public int price;
+        public bool owned, equipped, compatible;
+    }
+
+    [Serializable]
+    public sealed class WalkEnergy
+    {
+        public int charges, capacity, nextInSeconds, rechargeSeconds;
+    }
+
+    [Serializable]
+    public sealed class PersonalityScores
+    {
+        public int curiosity, warmth, energy, caution;
+    }
+
+    [Serializable]
+    public sealed class StoryOutcome
+    {
+        public string choiceId, arc, title, description, chosenLabel, ending, influence, setting;
+        public int chapter, coins, bond, xp;
+        public PersonalityScores traitDelta;
+    }
+
+    [Serializable]
+    public sealed class DailyRoutine
+    {
+        public string date;
+        public bool attended, claimed, ready;
+        public int attendanceXp, attendanceFeed, questXp, questRareFeed, questCoins;
+        public RoutineTask[] tasks;
+    }
+
+    [Serializable]
+    public sealed class RoutineTask
+    {
+        public string command, label;
+        public int progress, target;
+        public bool complete;
     }
 
     [Serializable]

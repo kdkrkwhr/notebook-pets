@@ -76,6 +76,7 @@ namespace NoteBuddy.UnityGame
             if (current == this) current = null;
             CloseDungeonScene();
             CloseAlbumPreview();
+            CloseCatalogPreview();
             ink?.Dispose();
             page?.Dispose();
             if (model != null) Destroy(model);
@@ -147,6 +148,7 @@ namespace NoteBuddy.UnityGame
                     world.Open(reply.recipeJson, original, reply.zone, reply.x, reply.z,
                         (zone, x, z) => GameBridge.QueuePosition(reply.draftId, zone, x, z), reply.species,
                         reply.adventure?.stage ?? 1, reply.element);
+                    SyncAdventureView(reply.adventure);
                     bubble.Bind(world.ViewCamera, () => world.BubbleAnchorPosition);
                     phase = "born";
                 }

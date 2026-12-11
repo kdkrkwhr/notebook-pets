@@ -19,7 +19,7 @@ namespace NoteBuddy.UnityGame
         private float angle = float.NaN;
 
         // The original sketch remains visible through exactly the same body generator as the home.
-        public Texture Render(string recipe, string species, int stage, string element, float yaw)
+        public Texture Render(string recipe, string species, int stage, string element, float yaw, string[] equipment = null)
         {
             if (!rig) Prepare();
             if (!model || recipe != recipeKey || species != speciesKey || stage != stageKey || element != elementKey)
@@ -31,12 +31,16 @@ namespace NoteBuddy.UnityGame
                 model = next;
                 // Album poses are still. Orbit the camera so drag never advances the simulation.
                 model.GetComponent<PetBlinkController>().enabled = false;
+                recipeKey = recipe; speciesKey = species; stageKey = stage; elementKey = element;
+                angle = float.NaN;
+            }
+            if (model.Equipment.Apply(stage == 0 ? null : equipment, Layer) || float.IsNaN(angle))
+            {
                 var bounds = model.VisibleBounds();
                 center = bounds.center;
                 float horizontal = new Vector2(bounds.extents.x, bounds.extents.z).magnitude;
                 const float tilt = .18f;
                 radius = Mathf.Max(horizontal, bounds.extents.y * Mathf.Cos(tilt) + horizontal * Mathf.Sin(tilt));
-                recipeKey = recipe; speciesKey = species; stageKey = stage; elementKey = element;
                 angle = float.NaN;
             }
             yaw = Mathf.Repeat(yaw, 360f);

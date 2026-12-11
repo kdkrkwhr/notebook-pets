@@ -75,7 +75,7 @@ namespace NoteBuddy.UnityGame
                 needsNewRequest = reply.needsNewRequest;
                 if (!reply.ok) throw new InvalidOperationException(reply.error);
                 if (reply.care != null) record.care = reply.care;
-                if (reply.adventure != null) record.adventure = reply.adventure;
+                if (reply.adventure != null) SyncAdventureView(reply.adventure);
                 lastLine = reply.line ?? "";
                 if (request.op == "care") target.FinishCare(reply.accepted);
                 else if (reply.accepted)

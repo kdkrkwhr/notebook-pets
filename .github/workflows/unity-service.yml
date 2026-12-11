@@ -21,8 +21,19 @@ jobs:
           python-version: "3.12"
       - name: Check documentation links and gameplay capture paths
         run: python -B -X utf8 tools/check_docs.py
+      - name: Check the offline catalog against the authored item and story data
+        run: node unity/service/export_catalog.mjs --check
       - run: python -m pip install -r unity/service/requirements-build.txt
+      - name: Check shared story and daily reward rules
+        run: |
+          python -m unittest discover -s tests -p test_core_api.py -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_journeys.py -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_quests.py -v
       - run: python unity/service/build.py --output "$env:RUNNER_TEMP/BuddyService"
+      - name: Verify Windows x64 runtime and isolated notebook paths
+        run: python -X utf8 unity/Tools/Verify-Bundle.py --service "$env:RUNNER_TEMP/BuddyService/BuddyService.exe"
       - name: Check packaged service and local saves
         shell: pwsh
         run: |

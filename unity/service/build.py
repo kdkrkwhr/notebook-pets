@@ -24,6 +24,7 @@ def main():
                '--paths', str(repo), '--exclude-module', 'tkinter', '--log-level', 'WARN']
         for source in ('game_data.json', 'image_prompts.json'):
             cmd += ['--add-data', f'{repo / "data" / source}:data']
+        cmd += ['--add-data', f'{here / "catalog_ko.json"}:.']
         subprocess.run([*cmd, str(here / 'buddy_service.py')], check=True, cwd=scratch)
         shutil.copytree(dist / 'BuddyService', output, dirs_exist_ok=True)
 

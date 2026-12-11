@@ -4,7 +4,7 @@ import copy
 import json
 import random
 from datetime import datetime
-from game_api import transition
+from game_api import transition, wardrobe_transition
 from ports import ExecutionContext
 from domain import KST
 
@@ -39,6 +39,10 @@ assert won.state['collectibles'] == {'ember-horns':1}
 assert won.state['milestones'][-1] == {'id':won.state['pet_id']+':dungeon:hellgate',
                                      'kind':'dungeon', 'region':'hellgate', 'at':now}
 assert replay.state['milestones'] == won.state['milestones']
+ornaments = [dict(id='ember-horns', slot='head', name='잿불 뿔 장식', source='regional')]
+fitted = wardrobe_transition(won.state, 'equip', 'ember-horns', context, entries=ornaments, available_slots={'head'})
+assert fitted.result['ok'] and fitted.state['collectibles'] == won.state['collectibles']
+assert fitted.state['unity_wardrobe']['equipped'] == {'head':'ember-horns'}
 equipment_payload=dict(pet_id=won.state['pet_id'],revision=0,id='a'*32,item_id='ember-horns',stage=1,source_path='assets/starters-v1/ghost_fire_stage1.png')
 reserved=transition(won.state,'equipment_prepare',context,arguments=[json.dumps(equipment_payload)],request_id='equipment-reserve')
 assert reserved.result['ok'],reserved.result

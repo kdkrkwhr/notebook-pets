@@ -337,7 +337,8 @@ def cmd_status(st):
                level=st["level"], xp=st["xp"], xp_next=xp_needed(st["level"]),
                stats=t, intimacy=st["intimacy"], satiety=st["satiety"], encounter=st.get("_wild"), image=art.describe(st),
                walk_choice=copy.deepcopy(st.get("_walk_choice")), record=st["record"], walk_energy={k: v for k, v in walk_energy(st).items() if k != "updated_at"}, quest=daily_quest(st), title=(titles(st)[0] if titles(st) else "새내기"),
-               personality=personality.view(st), memories=journeys.context(st), journey=copy.deepcopy(st.get("journey", {}).get("current")),
+               attended=bool(st['daily'].get('attendance')), personality=personality.view(st),
+               memories=journeys.context(st), journey=copy.deepcopy(st.get("journey", {}).get("current")),
                dungeons=dungeons.view(st, today(), type_mult), collectibles=collectibles.view(st), collectible_discoveries=sorted(collectibles.discovered(st)), equipment=equipment.view(st), evolution=evolution.view(st),
                mood=("배고픔" if st["satiety"] < 30 else ("심심함" if st["intimacy"] < 40 else "평온")))
 
@@ -462,9 +463,11 @@ def cmd_walk(st, interactive=False):
 def cmd_walk_choice(st, collect, token):
     current = st.get('journey', {}).get('current')
     if current and current['choice_id'] == token:
-        result = journeys.resolve(st, token, 0 if collect else 1)
-        save_state(st)
-        return out(True, 'Your shared experience became a memory.', journey_result=result)
+        if current['state'] == 'pending':
+            journeys.resolve(st, token, 0 if collect else 1)
+            current['xp'] = add_xp(st, G['journey_choice_xp'])['gained']
+            save_state(st)
+        return out(True, 'Your shared experience became a memory.', journey_result=copy.deepcopy(current))
     pending = st.get('_walk_choice')
     if not pending or token != pending['choice_id']:
         return out(False, 'This walk choice is no longer pending.', code='walk_choice_stale')
@@ -738,10 +741,11 @@ def cmd_claimquest(st):
     reward = quest["reward"]
     st["daily"]["quest_claimed"] = 1
     st["inventory"]["rare_feed"] += reward["rare_feed"]
+    st["coins"] = st.get("coins", 0) + reward["coins"]
     xp = add_xp(st, reward["xp"])
     save_state(st)
     return out(True, "오늘의 퀘스트 완료! 함께해 줘서 고마워.", quest=daily_quest(st),
-               xp_result=xp, loot={"rare_feed": reward["rare_feed"]})
+               xp_result=xp, loot={"rare_feed": reward["rare_feed"], "coins": reward["coins"]})
 
 def cmd_rank():
     from local_runtime import cmd_rank as run

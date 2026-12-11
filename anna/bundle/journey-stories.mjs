@@ -28,6 +28,8 @@ const settings={
  river:[['Pebble brook','조약돌 개울'],['Willow bank','버드나무 물가'],['Silver stream','은빛 시냇물']],
  workshop:[['Maple workshop','단풍 작업실'],['Blue-roof shed','파란 지붕 창고'],['Clockwork corner','태엽 모퉁이']],
  market:[['Acorn square','도토리 광장'],['Lantern plaza','등불 광장'],['Morning courtyard','아침 마당']]};
+// The offline Unity service packages the same chapter, outcome and setting text.
+export {chapters, outcomes, settings};
 export function journeyInfluence(j,language){
  if(!j?.evidence)return '';
  const ko=language==='ko',e=j.evidence,names=keys=>keys.map(k=>localeText(language,actionNames[k]?.[ko?1:0]||k)).join(localeText(language,ko?' · ':' + '));

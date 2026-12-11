@@ -12,8 +12,35 @@ namespace NoteBuddy.UnityGame
         private GameRequest retryAdventure;
         private Rect adventureButton;
         private Vector2 journalScroll;
+        private DateTime nextEnergyUtc, nextDayUtc, nextClockCheckUtc;
+        private int EnergyWaitSeconds => (int)Math.Max(0, Math.Ceiling((nextEnergyUtc - DateTime.UtcNow).TotalSeconds));
         private bool AdventureOpen => !string.IsNullOrEmpty(adventurePanel);
         private bool AdventureBusy => adventureLoading || adventurePanel == "transform";
+
+        private void SyncAdventureView(AdventureState state)
+        {
+            if (state == null || record == null) return;
+            record.adventure = state;
+            if (world) world.SetEquipment(state.wardrobe?.equippedIds);
+            var now = DateTime.UtcNow;
+            nextEnergyUtc = now.AddSeconds(state.energy?.nextInSeconds ?? 0);
+            nextDayUtc = now.AddHours(9).Date.AddDays(1).AddHours(-9);
+            if (state.daily != null && state.daily.date != now.AddHours(9).ToString("yyyy-MM-dd",
+                System.Globalization.CultureInfo.InvariantCulture)) nextDayUtc = now;
+            nextClockCheckUtc = now.AddSeconds(1);
+        }
+
+        private void Update()
+        {
+            if (adventurePanel != "growth" && adventurePanel != "story" && adventurePanel != "routine") return;
+            if (AdventureBusy || IsBusy || !InteractionFree || retryAdventure != null) return;
+            var now = DateTime.UtcNow;
+            if (now < nextClockCheckUtc || record?.adventure?.energy == null) return;
+            var energy = record.adventure.energy;
+            if (now < nextDayUtc && (energy.charges >= energy.capacity || now < nextEnergyUtc)) return;
+            nextClockCheckUtc = now.AddSeconds(30);
+            RunAdventure("status");
+        }
 
         private void DrawAdventureButton()
         {
@@ -31,6 +58,7 @@ namespace NoteBuddy.UnityGame
             if (adventurePanel != panel)
             {
                 if (adventurePanel == "album") CloseAlbumPreview();
+                if (adventurePanel == "catalog") CloseCatalogPreview();
                 if (Event.current != null) GUI.FocusControl(null);
                 journalScroll = Vector2.zero;
                 adventureNotice = "";
@@ -44,6 +72,7 @@ namespace NoteBuddy.UnityGame
         {
             CloseDungeonScene();
             CloseAlbumPreview();
+            CloseCatalogPreview();
             adventurePanel = adventureNotice = "";
             if (world) world.SetActivityPaused(false);
         }
@@ -55,17 +84,20 @@ namespace NoteBuddy.UnityGame
             RunAdventure("prepare");
         }
 
-        private void RunAdventure(string action, string choiceId = null, string routeId = null, string dungeonId = null)
+        private void RunAdventure(string action, string choiceId = null, string routeId = null, string dungeonId = null,
+            string itemId = null, string day = null)
         {
             if (AdventureBusy || !InteractionFree || record == null) return;
             var request = new GameRequest {
                 op = "adventure", action = action, draftId = record.draftId, notebookId = notebookId,
                 stage = record.adventure?.stage ?? 1, choiceId = choiceId, routeId = routeId, dungeonId = dungeonId,
+                itemId = itemId, day = day,
                 requestId = Guid.NewGuid().ToString("N")
             };
             if (retryAdventure != null && retryAdventure.draftId == request.draftId &&
                 retryAdventure.action == action && retryAdventure.stage == request.stage &&
-                retryAdventure.choiceId == choiceId && retryAdventure.routeId == routeId && retryAdventure.dungeonId == dungeonId)
+                retryAdventure.choiceId == choiceId && retryAdventure.routeId == routeId && retryAdventure.dungeonId == dungeonId &&
+                retryAdventure.itemId == itemId && retryAdventure.day == day)
                 request = retryAdventure;
             _ = UpdateAdventure(request);
         }
@@ -82,7 +114,7 @@ namespace NoteBuddy.UnityGame
                 if (!this || record != owner) return;
                 if (reply == null || !reply.ok || reply.adventure == null)
                     throw new InvalidOperationException(reply?.error ?? "수첩을 불러오지 못했어요.");
-                retryAdventure = null;
+                if (request.action != "status" || retryAdventure?.action == "status") retryAdventure = null;
                 if (request.action == "debug-rebirth" && reply.accepted)
                 {
                     await Request(new GameRequest { op = "load" });
@@ -95,7 +127,7 @@ namespace NoteBuddy.UnityGame
                 }
                 var state = reply.adventure;
                 int before = owner.adventure?.stage ?? 1;
-                owner.adventure = state;
+                SyncAdventureView(state);
                 owner.element = state.element;
                 if (reply.care != null) owner.care = reply.care;
                 adventureNotice = reply.line ?? "";
@@ -110,6 +142,15 @@ namespace NoteBuddy.UnityGame
                 }
                 else if (before != state.stage)
                     world.ApplyGrowth(owner.recipeJson, owner.species, state.stage, state.element);
+                if (request.action == "walk" && reply.accepted)
+                {
+                    if (state.walk?.kind == "story") ShowAdventurePanel("story");
+                    else if (adventurePanel == "story") ShowAdventurePanel("growth");
+                    adventureNotice = reply.line ?? "";
+                }
+                if (reply.accepted && (request.action == "collect" || request.action == "leave") &&
+                    !string.IsNullOrEmpty(request.choiceId) && request.choiceId == state.lastStory?.choiceId)
+                    PlayStoryOutcomeFeedback(request.choiceId);
                 HandleDungeonReply(request, reply);
             }
             catch (Exception ex)
@@ -130,6 +171,9 @@ namespace NoteBuddy.UnityGame
             {
                 case "evolution": DrawEvolutionPanel(); return;
                 case "album": DrawGrowthAlbum(); return;
+                case "catalog": DrawItemCatalog(); return;
+                case "story": DrawWalkStoryModal(); return;
+                case "routine": DrawDailyRoutine(); return;
                 case "transform": return;
                 case "dungeons": DrawDungeonMap(); return;
                 case "explore": DrawExpedition(); return;
@@ -148,9 +192,11 @@ namespace NoteBuddy.UnityGame
             journalScroll = GUI.BeginScrollView(viewport, journalScroll, new Rect(0,0,inner,GameBridge.Laboratory ? 550 : 500));
             registrationOffset = viewport.position - journalScroll;
             DrawGrowthSummary(new Rect(0, 0, inner, 185));
-            float half = (inner - 8) / 2;
-            if (Action("growth.album", new Rect(0, 194, half, 37), "성장 앨범", !AdventureBusy)) ShowAdventurePanel("album");
-            if (Action("growth.dungeons", new Rect(half+8, 194, half, 37), "던전 지도", !AdventureBusy)) ShowAdventurePanel("dungeons");
+            float tab = (inner - 18) / 4;
+            if (Action("growth.album", new Rect(0, 194, tab, 37), "성장 앨범", !AdventureBusy)) ShowAdventurePanel("album");
+            if (Action("growth.dungeons", new Rect(tab+6, 194, tab, 37), "던전 지도", !AdventureBusy)) ShowAdventurePanel("dungeons");
+            if (Action("growth.catalog", new Rect(2*(tab+6), 194, tab, 37), "아이템 도감", !AdventureBusy)) ShowAdventurePanel("catalog");
+            if (Action("growth.routine", new Rect(3*(tab+6), 194, tab, 37), "오늘의 일과", !AdventureBusy)) ShowAdventurePanel("routine");
             Frame(new Rect(0, 244, inner, 179), Line, Paper, 10);
             var walk = record.adventure?.walk;
             bool pending = walk != null && !string.IsNullOrEmpty(walk.kind) && walk.kind != "none";
@@ -161,12 +207,17 @@ namespace NoteBuddy.UnityGame
             float b = (inner-38) / 2;
             var l = new Rect(14, 363, b, 41);
             var r = new Rect(22+b, 363, b, 41);
-            if (pending)
+            if (walk?.kind == "story")
+            {
+                if (Action("growth.story", new Rect(l.x, l.y, inner-28, l.height), "산책 이야기 이어가기", !AdventureBusy, primary:true))
+                    ShowAdventurePanel("story");
+            }
+            else if (pending)
             {
                 bool wild = walk.kind == "wild";
-                if (Action("walk.first", l, wild ? "대결하기" : walk.kind == "story" ? "앞장서기" : "챙겨 가기", !AdventureBusy))
+                if (Action("walk.first", l, wild ? "대결하기" : "챙겨 가기", !AdventureBusy))
                     RunAdventure(wild ? "battle" : "collect", walk.choiceId);
-                if (Action("walk.second", r, wild ? "돌아가기" : walk.kind == "story" ? "곁에서 돕기" : "지나가기", !AdventureBusy))
+                if (Action("walk.second", r, wild ? "돌아가기" : "지나가기", !AdventureBusy))
                     RunAdventure(wild ? "flee" : "leave", walk.choiceId);
             }
             else
@@ -174,7 +225,11 @@ namespace NoteBuddy.UnityGame
                 if (Action("growth.train", l, "훈련하기", !AdventureBusy)) RunAdventure("train");
                 if (Action("growth.walk", r, "산책하기", !AdventureBusy, primary:true)) RunAdventure("walk");
             }
-            ink.Text(new Rect(5, 429, inner-10, 66), adventureLoading ? "수첩을 펼치는 중…" : adventureNotice, 15, Forest, wrap:true);
+            bool history = !pending && !string.IsNullOrEmpty(record.adventure?.lastStory?.choiceId);
+            float messageWidth = history ? inner-155 : inner-10;
+            ink.Text(new Rect(5, 429, messageWidth, 66), adventureLoading ? "수첩을 펼치는 중…" : adventureNotice, 15, Forest, wrap:true);
+            if (history && Action("growth.story", new Rect(inner-140, 438, 140, 36), "지난 이야기", !AdventureBusy))
+                ShowAdventurePanel("story");
             if (GameBridge.Laboratory && record.adventure != null)
             {
                 bool finalStage = record.adventure.stage == 4;
