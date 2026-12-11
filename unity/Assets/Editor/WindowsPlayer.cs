@@ -18,7 +18,7 @@ namespace NoteBuddy.Editor
             if (!File.Exists(Path.Combine(service, "BuddyService.exe")) || !Directory.Exists(Path.Combine(service, "BuddyRuntime")))
                 throw new BuildFailedException("Package the local BuddyService before building the player.");
 
-            string player = Path.Combine(project, "Builds", "Windows", "NoteBuddy.exe");
+            string player = Path.Combine(project, "Builds", "Windows", "NoteBuddy Atelier.exe");
             Directory.CreateDirectory(Path.GetDirectoryName(player));
             BuildReport result = BuildWithPetMaterial(new BuildPlayerOptions {
                 scenes = new[] { "Assets/Scenes/Notebook.unity" },
@@ -28,7 +28,7 @@ namespace NoteBuddy.Editor
             });
             if (result.summary.result != BuildResult.Succeeded)
                 throw new BuildFailedException("Windows build ended with " + result.summary.result);
-            string streaming = Path.Combine(Path.GetDirectoryName(player), "NoteBuddy_Data", "StreamingAssets");
+            string streaming = Path.Combine(Path.GetDirectoryName(player), "NoteBuddy Atelier_Data", "StreamingAssets");
             Directory.CreateDirectory(streaming);
             File.Copy(Path.Combine(service, "BuddyService.exe"), Path.Combine(streaming, "BuddyService.exe"), true);
             foreach (string source in Directory.GetFiles(Path.Combine(service, "BuddyRuntime"), "*", SearchOption.AllDirectories))

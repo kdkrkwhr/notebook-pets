@@ -1,0 +1,157 @@
+using System;
+using System.Threading.Tasks;
+using UnityEngine;
+using static NoteBuddy.UnityGame.BookInk;
+
+namespace NoteBuddy.UnityGame
+{
+    [Serializable] public sealed class HousingItem
+    {
+        public string id, label, zone, kind, color;
+        public int width, depth, price, count, variant;
+    }
+
+    [Serializable] public sealed class HousingPlacement
+    {
+        public string key, itemId, zone;
+        public int x, z, rotation;
+    }
+
+    [Serializable] public sealed class HousingState
+    {
+        public int revision, coins;
+        public HousingItem[] items;
+        public HousingPlacement[] placements;
+    }
+
+    public sealed partial class BirthScreen
+    {
+        private Rect housingButton, housingPanel;
+        private string housingMessage = "", selectedFurniture;
+        private Vector2 housingScroll;
+        private bool housingBusy, shop;
+
+        private bool HousingUiAt(Vector2 pixel)
+        {
+            var p = new Vector2(pixel.x, Screen.height - pixel.y) / Mathf.Max(scale, .01f);
+            return housingBusy || housingPanel.Contains(p) || housingButton.Contains(p);
+        }
+
+        private void OpenHousing()
+        {
+            if (!world || !InteractionFree || world.InteractionBusy || record?.housing == null) return;
+            selectedFurniture = null;
+            shop = false;
+            housingScroll = Vector2.zero;
+            housingMessage = "가구를 고른 뒤 원하는 칸에 놓으세요.";
+            world.BeginHousingEdit(p => {
+                selectedFurniture = p.itemId;
+                _ = ChangeHousing("place", p.itemId, p);
+            });
+            _ = ChangeHousing("status", null);
+        }
+
+        private async Task ChangeHousing(string action, string id, HousingPlacement p = null)
+        {
+            if (housingBusy || !world || !world.HousingEditing) return;
+            housingBusy = true;
+            var owner = record;
+            try
+            {
+                var reply = await GameBridge.CallAsync(new GameRequest {
+                    op = "housing", action = action, draftId = owner.draftId, notebookId = notebookId,
+                    zone = world.Zone, revision = owner.housing.revision, itemId = id,
+                    cellX = p?.x ?? 0, cellZ = p?.z ?? 0, rotation = p?.rotation ?? 0
+                });
+                if (!this || record != owner || !world) return;
+                if (!reply.ok || reply.housing == null) throw new InvalidOperationException(reply.error);
+                owner.housing = reply.housing;
+                if (owner.adventure != null) owner.adventure.coins = reply.housing.coins;
+                world.SetHousing(reply.housing);
+                if (!string.IsNullOrEmpty(reply.line)) housingMessage = reply.line;
+                if (reply.accepted && action == "buy")
+                {
+                    shop = false;
+                    selectedFurniture = id;
+                    housingScroll = Vector2.zero;
+                    world.SelectHousingItem(id);
+                }
+            }
+            catch (Exception e)
+            {
+                if (this && record == owner && world)
+                {
+                    housingMessage = e.Message;
+                    world.SetHousing(owner.housing);
+                }
+            }
+            finally { housingBusy = false; }
+        }
+
+        private void DrawHousingButton()
+        {
+            housingButton = new Rect(homeInfo.x, Mathf.Max(homeInfo.yMax, homeSaveError.yMax) + 7, 131, 34);
+            if (Action("housing.open", housingButton, "방 꾸미기", InteractionFree && !world.InteractionBusy))
+                OpenHousing();
+        }
+
+        private void DrawHousingEditor()
+        {
+            housingButton = new Rect(14, 14, 131, 36);
+            if (Action("housing.close", housingButton, "꾸미기 마치기", !housingBusy, primary:true))
+            {
+                world.EndHousingEdit();
+                housingPanel = Rect.zero;
+                return;
+            }
+            var state = record.housing;
+            float width = narrow ? 184 : 235;
+            housingPanel = new Rect(vw - width - 14, 14, width, Mathf.Min(vh - 28, 440));
+            Frame(housingPanel, DarkLine, Paper, 10);
+            float x = housingPanel.x + 12, y = housingPanel.y + 8, inner = width - 24;
+            ink.Text(new Rect(x, y, inner, 28), world.Zone == "room" ? "오두막 가구" : "마당 가구", 19, Forest, true);
+            ink.Text(new Rect(x, y + 32, inner, 20), state.coins + " 코인", 13, Dim);
+            float half = (inner - 5) / 2;
+            if (Action("housing.owned", new Rect(x,y+57,half,30), "보관함", !housingBusy, !shop) && shop)
+            { shop = false; housingScroll = Vector2.zero; }
+            if (Action("housing.shop", new Rect(x+half+5,y+57,half,30), "상점", !housingBusy, shop) && !shop)
+            { shop = true; housingScroll = Vector2.zero; }
+            var items = Array.FindAll(state.items, i => i.zone == world.Zone && (shop ? i.count == 0 : i.count > 0));
+            Rect list = new Rect(x, y + 94, inner, housingPanel.height - 225);
+            housingScroll = GUI.BeginScrollView(list, housingScroll, new Rect(0,0,inner-17,Mathf.Max(list.height,items.Length*33)), false, false);
+            registrationOffset = list.position - housingScroll;
+            for (int i = 0; i < items.Length; i++)
+            {
+                HousingItem item = items[i];
+                if (i*33+30 < housingScroll.y || i*33 > housingScroll.y+list.height) continue;
+                if (Action("housing.item."+item.id, new Rect(0,i*33,inner-17,30),
+                    shop ? item.label + "  ·  " + item.price : item.label, !housingBusy, selectedFurniture == item.id))
+                {
+                    selectedFurniture = item.id;
+                    if (!shop) world.SelectHousingItem(item.id);
+                }
+            }
+            if (items.Length == 0) ink.Text(new Rect(0,0,inner-18,60), shop ? "모두 보유하고 있어요." : "상점에서 가구를 골라 보세요.", 13, Dim, wrap:true);
+            GUI.EndScrollView();
+            registrationOffset = Vector2.zero;
+            float bottom = list.yMax + 8;
+            var selected = Array.Find(items, i => i.id == selectedFurniture);
+            if (shop)
+            {
+                if (Action("housing.buy", new Rect(x,bottom,inner,32), "구매하기",
+                    !housingBusy && selected != null && state.coins >= selected.price, primary:true))
+                    _ = ChangeHousing("buy", selected.id);
+            }
+            else
+            {
+                if (Action("housing.rotate", new Rect(x,bottom,half,32), "회전 (R)", !housingBusy))
+                    world.RotateHousing();
+                if (Action("housing.store", new Rect(x+half+5,bottom,half,32), "보관하기",
+                    !housingBusy && selected != null && Array.Exists(state.placements, v => v.itemId == selected.id)))
+                    _ = ChangeHousing("store", selected.id);
+            }
+            ink.Text(new Rect(x,bottom + 37,inner,37), "드래그로 이동 · R로 90° 회전\n빨간 칸에는 놓을 수 없어요.", 12, Dim, wrap:true);
+            ink.Text(new Rect(x,bottom + 76,inner,39), housingBusy ? "공책을 확인하는 중…" : housingMessage, 12, Forest, wrap:true);
+        }
+    }
+}

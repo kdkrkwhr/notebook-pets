@@ -5,6 +5,7 @@ import sqlite3
 import tempfile
 import uuid
 
+from buddy_guard import has_history
 import dungeons
 import engine
 import journeys
@@ -27,7 +28,7 @@ def target(store, filename):
 
 def check_path(store, filename, lab):
     if lab:
-        if not target(store, filename).is_file():
+        if not target(store, filename).is_file() and not has_history(store):
             raise ValueError('먼저 실험용 공책을 열어 주세요.')
     elif store.resolve().name == LAB_FOLDER:
         raise ValueError('실험용 공책은 실험 모드에서 열어 주세요.')
@@ -52,8 +53,9 @@ def open_profile(store, source_path, filename, application_id, initialize, seed,
         raise ValueError('원본 공책의 절대 경로를 확인해 주세요.')
     dest = target(store, filename)
     with store_lock(store):
-        if dest.exists():
-            return  # The mandatory marker is checked by handle before loading.
+        if dest.exists() or has_history(store):
+            # The service opens or recovers this lab under its own profile lock.
+            return
         original = Path(source_path).resolve() / filename
         # Publish only a fully initialized database. Concurrent launches use the same profile lock.
         with tempfile.TemporaryDirectory(dir=store, prefix='.initialize-') as scratch:

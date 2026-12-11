@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import struct
 import subprocess
@@ -24,22 +25,28 @@ def verify(service, player=None):
     if player:
         verify_x64(player)
         verify_x64(player.parent / 'UnityPlayer.dll')
-        managers = player.parent / 'NoteBuddy_Data' / 'globalgamemanagers'
+        managers = player.parent / 'NoteBuddy Atelier_Data' / 'globalgamemanagers'
         if not managers.is_file():
             raise FileNotFoundError(managers)
     verify_x64(service)
     runtime = service.parent / 'BuddyRuntime'
-    for asset in ('catalog_ko.json', 'data/game_data.json', 'data/image_prompts.json'):
+    for asset in ('HousingGrid.json', 'catalog_ko.json', 'data/game_data.json', 'data/image_prompts.json'):
         if not (runtime / asset).is_file():
             raise FileNotFoundError(runtime / asset)
-    assets = player.parent / 'NoteBuddy_Data' if player else runtime
+    assets = player.parent / 'NoteBuddy Atelier_Data' if player else runtime
     if any(assets.rglob('*.sqlite3*')) or (service.parent/'buddy-unity-v1.sqlite3').exists():
         raise ValueError(f'A notebook database was found alongside the runtime in {assets}')
 
     # Launch from outside the bundle, with spaces and non-ASCII characters in the data path.
-    with tempfile.TemporaryDirectory(prefix='NoteBuddy 검증 ') as tmp:
-        work = Path(tmp)
-        store = work / '개인 공책'
+    temp_root = Path(tempfile.gettempdir()).resolve()
+    # Python's cleanup must also be able to remove archives past MAX_PATH.
+    cleanup_root = temp_root
+    if os.name == 'nt' and not str(temp_root).startswith('\\\\?\\'):
+        name = str(temp_root)
+        cleanup_root = Path('\\\\?\\UNC\\' + name[2:] if name.startswith('\\\\') else '\\\\?\\' + name)
+    with tempfile.TemporaryDirectory(prefix='NoteBuddy 검증 ', dir=cleanup_root) as tmp:
+        work = temp_root / Path(tmp).name
+        store = work / ('개인 공책 # ' + '긴 이름 ' * 12 + '아틀리에')
         lab = store / 'adventure-lab'
         def call(body, laboratory=False):
             args = [str(service), '--store', str(lab if laboratory else store)]
@@ -68,9 +75,24 @@ def verify(service, player=None):
         saved = call(request, True)
         if saved['adventure']['wardrobe']['equippedIds'] != ['traveler-hat'] or not (lab / primary.name).is_file():
             raise ValueError('Equipment did not survive a service restart')
+        if len(first['housing']['items']) != 48:
+            raise ValueError('Housing catalog is incomplete')
+        identity = dict(notebookId=first['notebookId'], draftId=first['draftId'])
+        move = dict(op='housing', action='place', itemId='nest', revision=first['housing']['revision'],
+                    zone='room', cellX=5, cellZ=3, rotation=90, **identity)
+        moved = call(move, True)
+        if not moved['accepted'] or call(request, True)['housing'] != moved['housing']:
+            raise ValueError('The installed service did not persist the room')
+        if not call(dict(op='memories', action='status', **identity), True)['memories']['milestones']:
+            raise ValueError('The meeting is missing from the memory notebook')
+        # Damage only this disposable lab database. The next launch must restore the same buddy and room.
+        (lab / primary.name).write_bytes(b'truncated disposable QA notebook')
+        restored = call(request, True)
+        if not restored.get('recoveredFrom') or restored['housing'] != moved['housing'] or restored['image'] != first['image']:
+            raise ValueError('Automatic recovery did not restore the verified notebook')
         if hashlib.sha256(primary.read_bytes()).digest() != original:
             raise ValueError('The lab operation changed the primary notebook')
-    print('Verified Windows x64 bundle, 24 items, daily rules, restart and isolated SQLite stores.')
+    print('Verified x64 service, catalog, housing, memories, restart, corruption recovery and isolated stores.')
 
 
 def main():
@@ -81,7 +103,7 @@ def main():
     options = parser.parse_args()
     service = options.service
     if options.player:
-        service = options.player.parent / 'NoteBuddy_Data' / 'StreamingAssets' / 'BuddyService.exe'
+        service = options.player.parent / 'NoteBuddy Atelier_Data' / 'StreamingAssets' / 'BuddyService.exe'
     verify(service, options.player)
 
 

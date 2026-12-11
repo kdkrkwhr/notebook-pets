@@ -39,10 +39,11 @@ namespace NoteBuddy.UnityGame
             get {
                 if (current == null) return false;
                 if (current.phase != "born" || current.failure != null || current.settingsOpen || current.resetOpen ||
-                    current.IsBusy || current.AdventureOpen) return true;
+                    current.IsBusy || current.AdventureOpen || current.recoveryNotice != null) return true;
                 Vector3 mouse = Input.mousePosition;
                 Vector2 p = new Vector2(mouse.x, Screen.height - mouse.y) / Mathf.Max(current.scale, 0.01f);
-                return current.homeInfo.Contains(p) || current.homeDoor.Contains(p) || current.homeHint.Contains(p) ||
+                return current.tutorialPanel.Contains(p) || current.housingButton.Contains(p) ||
+                    current.homeInfo.Contains(p) || current.homeDoor.Contains(p) || current.homeHint.Contains(p) ||
                     current.homeSaveError.Contains(p) || current.homeSettings.Contains(p) || current.homeReset.Contains(p) ||
                     current.desktopButton.Contains(p) || current.adventureButton.Contains(p);
             }
@@ -110,6 +111,7 @@ namespace NoteBuddy.UnityGame
                 bool changedNotebook = notebookId != reply.notebookId;
                 notebookId = reply.notebookId;
                 backupName = reply.backupName;
+                ReadTutorial(reply, request.op);
                 if (reply.phase == "empty")
                 {
                     if (request.op != "load" && request.op != "lab-open" && request.op != "reset") throw new InvalidOperationException("저장된 탄생 기록을 확인할 수 없어요.");
@@ -142,10 +144,14 @@ namespace NoteBuddy.UnityGame
                         bubble = root.AddComponent<PetSpeechBubbleUI>();
                         bubble.Spoke += world.Greet;
                         world.CareRequested += StartCare;
+                        world.MemoryRequested += OpenMemoryNotebook;
+                        world.HousingPointerOverUI = HousingUiAt;
+                        world.HousingHint += value => housingMessage = value;
                         world.CareCancelled += CancelPresentation;
                         world.CanWander = () => InteractionFree && !IsBusy && !resetOpen && !settingsOpen &&
                             failure == null && chatInput.Length == 0 && !bubble.Visible;
                     }
+                    world.SetHousing(reply.housing);
                     world.Open(reply.recipeJson, original, reply.zone, reply.x, reply.z,
                         (zone, x, z) => GameBridge.QueuePosition(reply.draftId, zone, x, z), reply.species,
                         reply.adventure?.stage ?? 1, reply.element);
@@ -258,15 +264,19 @@ namespace NoteBuddy.UnityGame
             GUI.depth = -20;
             controls.Clear();
             registrationOffset = Vector2.zero;
-            GUI.enabled = failure == null && !IsBusy && !settingsOpen && !resetOpen;
+            recoveryNotice = GameBridge.TakeBackupWarning() ?? recoveryNotice;
+            GUI.enabled = failure == null && !IsBusy && !settingsOpen && !resetOpen && recoveryNotice == null;
             if (phase == "born" && desktop && desktop.Active) DrawDesktop();
             else if (phase == "born" && AdventureOpen) DrawAdventure();
+            else if (phase == "born" && world && world.HousingEditing) DrawHousingEditor();
             else if (phase == "born") DrawHome();
             else DrawStudio();
             GUI.enabled = previousEnabled;
+            DrawTutorial();
             if (settingsOpen) DrawAiSettings();
             if (resetOpen) DrawResetDialog();
             if (failure != null) DrawFailure();
+            if (!string.IsNullOrEmpty(recoveryNotice)) DrawRecoveryNotice();
             GUI.matrix = savedMatrix;
         }
 
@@ -298,7 +308,7 @@ namespace NoteBuddy.UnityGame
             float width = Mathf.Min(vw - (narrow ? 36 : 72), 1080);
             float left = (vw - width) * 0.5f;
             float top = narrow ? 14f : Mathf.Max(12f, (vh - 680) * 0.3f + 14);
-            const float bodyY = 65;
+            float bodyY = 65 + StudioGuideHeight;
             float panelY = top + 78;
             float panelH = narrow ? 398f : Mathf.Min(vh - bodyY - panelY - 26, 580);
             float toolsH = narrow ? 490f : panelH;

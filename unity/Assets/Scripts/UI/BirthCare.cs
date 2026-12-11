@@ -114,7 +114,9 @@ namespace NoteBuddy.UnityGame
             string caption = interactionError.Length > 0 ? "다시 시도하려면 같은 동작을 눌러 주세요. " + interactionError :
                 pendingInteraction?.op == "chat" ? "버디가 답장을 쓰고 있어요…" :
                 pendingInteraction != null ? "버디를 돌보는 중…" : "바닥 클릭 · 이동      드래그 · 회전      휠 · 확대";
-            ink.Text(new Rect(x + 2, y + 74, inner - 4, 20), caption, 12, Dim);
+            ink.Text(new Rect(x + 2, y + 74, inner - 98, 20), caption, 12, Dim);
+            if (Action("chat.history", new Rect(x + inner - 91, y + 72, 91, 25), "대화 기록", InteractionFree))
+                OpenMemoryPage(3, true);
         }
 
         private void DrawChatInput(Rect area)

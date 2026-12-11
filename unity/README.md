@@ -92,7 +92,7 @@ Windows 시작 메뉴에서 **NoteBuddy - 성장·던전 실험실**을 실행�
 3. 별도 저장 폴더에서 Windows 설치본의 진화·앨범·다섯 던전을 자동 검증하려면 아래 명령을 실행합니다. `--out`은 새 경로를 사용합니다.
 
 ```powershell
-python -X utf8 unity/Tools/Smoke-Adventure.py --player "$env:LOCALAPPDATA/Programs/NoteBuddy Atelier/NoteBuddy.exe" --out .local/adventure-smoke
+python -X utf8 unity/Tools/Smoke-Adventure.py --player "$env:LOCALAPPDATA/Programs/NoteBuddy Atelier/NoteBuddy Atelier.exe" --out .local/adventure-smoke
 ```
 
 ## 아이템 도감과 오늘의 일과
@@ -118,6 +118,16 @@ python -X utf8 unity/Tools/Smoke-Adventure.py --player "$env:LOCALAPPDATA/Progra
 
 [산책 중 만난 선택지](Captures/walk-choice.png) · [선택 결과와 성격 수치](Captures/walk-ending.png) · [오늘의 일과 보상 화면](Captures/daily-rewards.png)
 
+## 방 꾸미기와 추억 노트
+
+은신처에서 **방 꾸미기**를 누르면 현재 구역의 바닥 격자와 보관함이 열립니다. 실내 가구 12종과 마당 가구 36종은 구역별 상점에서 구매할 수 있습니다. 새 버디는 휴식 둥지를 갖고 시작합니다. 가구를 잡아 끌거나 보관함에서 고른 뒤 바닥을 클릭하세요. **R** 또는 **회전**은 90도씩 돌리고, **보관하기**는 소유권을 유지한 채 바닥에서 치웁니다. 빨간 미리보기는 다른 가구·고정 시설·출입 동선에 걸린 자리입니다. 손을 놓아 저장하면 다음 실행에도 배치가 이어집니다.
+
+오두막 벽의 원본 그림 액자를 클릭하면 **추억 노트**가 열립니다. 첫 그림, 진화 이력, 지역별 첫 수호자 승리, 보관한 대사를 탭으로 확인합니다. 대화 기록에서 원하는 문장을 골라 최대 20개까지 보관할 수 있습니다.
+
+처음 여는 빈 공책에는 **그림 준비 → AI 연결 → 첫 돌봄과 바탕화면** 안내가 보입니다. 건너뛰거나 완료한 뒤에는 **활성 AI 설정 → 처음 안내 다시 보기**로 다시 열 수 있습니다.
+
+[가구 회전](Captures/housing-rotation.png) · [배치 충돌](Captures/housing-blocked.png) · [액자의 첫 그림](Captures/memory-first-drawing.png) · [간직한 대사](Captures/memory-quote.png) · [첫 실행 안내](Captures/first-run-guide.png)
+
 ## 빌드
 
 Unity 버전은 `ProjectSettings/ProjectVersion.txt`에 고정했습니다. Windows에 해당 에디터와 Windows Standalone(Mono), Inno Setup 6, Python 3.11 이상을 설치하고 활성화된 Unity 라이선스로 실행합니다. 아래 명령은 저장소 루트 기준입니다.
@@ -126,25 +136,39 @@ Unity 버전은 `ProjectSettings/ProjectVersion.txt`에 고정했습니다. Wind
 .\unity\Tools\Build-Windows.ps1
 ```
 
-Unity를 다른 위치에 설치했으면 `-UnityEditor "D:\경로\Editor\Unity.exe"`를 전달합니다. 스크립트가 Python 도구를 게임에 번들하고 `unity/Builds/Windows/NoteBuddy.exe`와 `unity/Artifacts/NoteBuddy-Atelier-Setup.exe`를 만듭니다. 설치한 플레이어에는 Python 또는 Unity 에디터가 필요하지 않습니다.
+Unity를 다른 위치에 설치했으면 `-UnityEditor "D:\경로\Editor\Unity.exe"`를 전달합니다. 스크립트가 Python 도구를 게임에 번들하고 `unity/Builds/Windows/NoteBuddy Atelier.exe`와 `unity/Artifacts/NoteBuddy-Atelier-Setup.exe`를 만듭니다. 설치한 플레이어에는 Python 또는 Unity 에디터가 필요하지 않습니다.
 
-설치 파일 생성 전 플레이어와 번들 서비스의 x64 형식, 데이터 파일, 한글과 공백이 포함된 저장 경로, 장비 저장 후 재실행을 검사합니다. 게임은 설치 폴더의 `NoteBuddy_Data/StreamingAssets`에서 서비스를 실행하고 개인 공책은 `Application.persistentDataPath/notebook`에 기록합니다.
+설치 파일 생성 전 플레이어와 번들 서비스의 x64 형식, 데이터 파일, 한글과 공백이 포함된 저장 경로, 장비 저장 후 재실행을 검사합니다. 게임은 설치 폴더의 `NoteBuddy Atelier_Data/StreamingAssets`에서 서비스를 실행하고 개인 공책은 `Application.persistentDataPath/notebook`에 기록합니다.
 
 설치 후 아래 명령으로 번들과 실제 도감·착용·산책·일과 UI를 확인할 수 있습니다. 두 번째 명령은 새 검증 폴더에 샘플 버디와 첫 이야기, 아이템 구매용 코인을 준비합니다.
 
 ```powershell
-$player = "$env:LOCALAPPDATA/Programs/NoteBuddy Atelier/NoteBuddy.exe"
+$player = "$env:LOCALAPPDATA/Programs/NoteBuddy Atelier/NoteBuddy Atelier.exe"
 python -X utf8 unity/Tools/Verify-Bundle.py --player $player
 python -X utf8 unity/Tools/Smoke-Collection.py --player $player --out ".local/옷장 테스트"
 python -X utf8 unity/Tools/Smoke-Audio.py --player $player --out ".local/오디오 테스트"
 ```
+
+### 설치본 인수 검사
+
+1. `unity/Artifacts/NoteBuddy-Atelier-Setup.exe`로 설치하거나 기존 버전을 업데이트합니다. 시작 메뉴의 **NoteBuddy Atelier**와 **성장·던전 실험실**이 새 실행 파일을 가리키는지 확인합니다.
+2. 위 `Verify-Bundle.py` 검사는 설치된 서비스로 방 배치, 추억 조회, 재실행, 격리한 실험 DB의 손상 복구까지 확인합니다. 복구 후 원본 그림과 배치가 일치해야 합니다.
+3. 아래 두 명령을 차례로 실행합니다. `--out`에는 각각 새로운 폴더를 사용합니다. 첫 명령은 가구 구매·드래그·회전·충돌 거부와 액자 탭을, 다음 명령은 신규·기존 공책의 안내와 다시 보기를 실제 창에서 검사합니다. 캡처는 결과 폴더 아래에 생성됩니다.
+
+```powershell
+python -X utf8 unity/Tools/Smoke-Home.py --player $player --out ".local/하우징 설치 검사"
+python -X utf8 unity/Tools/Smoke-Onboarding.py --player $player --out ".local/첫 실행 설치 검사"
+```
+
+4. 설치본의 **밖으로 부르기**를 누릅니다. 투명한 곳을 클릭해 밑의 창에 입력이 전달되는지, 버디를 끌어 옮길 수 있는지 확인합니다. 버디를 우클릭해 메뉴를 열고 **마이홈으로 돌아가기**로 창 크기와 아지트 배치가 복원되는지 확인합니다.
+5. 공책 복구 회귀 검사는 저장소 루트에서 `python -m unittest discover -s unity/service/tests -p test_save_guard.py -v`로 실행합니다. 테스트는 임시 폴더에 공책을 만듭니다.
 
 Unity 에디터에서 작업할 때는 `unity`를 프로젝트로 열고 `Assets/Scenes/Notebook.unity`를 실행합니다. 로컬 서비스의 별도 빌드·테스트 방법과 저장 규약은 [서비스 문서](service/README.md)에 있습니다.
 
 플레이어 검증 도구는 빈 테스트 저장소에서 실제 마우스와 키보드로 그림을 그리고 모델 분석을 한 번 요청합니다. `--out`에는 새 폴더를 지정합니다. 이미 분석한 테스트를 이어갈 때는 같은 경로에 `--resume`을 추가해 저장된 결과로 검증합니다.
 
 ```powershell
-python unity/Tools/Smoke-Player.py --player "$env:LOCALAPPDATA/Programs/NoteBuddy Atelier/NoteBuddy.exe" --out .local/atelier-smoke --provider codex
+python unity/Tools/Smoke-Player.py --player "$env:LOCALAPPDATA/Programs/NoteBuddy Atelier/NoteBuddy Atelier.exe" --out .local/atelier-smoke --provider codex
 ```
 
 파일 입력을 검사할 때는 Pillow가 있는 Python으로 같은 명령에 `--upload <이미지 경로>`를 추가합니다. 검증 도구가 파일 선택 창을 열고, 펜 입력 없이 활성 AI로 생성한 뒤 저장된 이미지 픽셀을 비교합니다.

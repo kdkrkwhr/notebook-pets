@@ -14,6 +14,7 @@ namespace NoteBuddy.UnityGame
         private Material portraitPaint;
         private Transform portraitSurface;
         public Bounds DoorBounds { get; private set; }
+        public MemoryFrameInteractable MemoryFrame { get; private set; }
 
         internal static Material Paint()
         {
@@ -112,6 +113,7 @@ namespace NoteBuddy.UnityGame
                         DoorBounds = mesh.bounds;
                     if (portrait)
                     {
+                        MemoryFrame = obj.AddComponent<MemoryFrameInteractable>();
                         portraitPaint = material;
                         portraitSurface = obj.transform;
                         Transparent(portraitPaint);

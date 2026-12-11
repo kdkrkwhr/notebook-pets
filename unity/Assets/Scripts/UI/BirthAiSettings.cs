@@ -40,6 +40,7 @@ namespace NoteBuddy.UnityGame
                 else
                 {
                     settings = reply.settings;
+                    if (tutorialStep == 2) SetTutorialStep(3);
                     settingsOpen = false;
                     settingsStatus = "";
                 }
@@ -80,6 +81,7 @@ namespace NoteBuddy.UnityGame
             settingsPath = SettingField("settings.path", new Rect(x, y + 238, width, 36), settingsPath, 2000);
             ink.Text(new Rect(x, y + 282, width, 55), string.IsNullOrEmpty(settingsStatus)
                 ? "연결 확인은 그림을 보내지 않고 CLI 설치와 로그인을 확인합니다." : settingsStatus, 13, Dim, wrap:true);
+            if (Action("settings.tutorial", new Rect(x, y + 310, 149, 28), "처음 안내 다시 보기")) ReplayTutorial();
             float third = (width - 16) / 3;
             if (Action("settings.check", new Rect(x, y + 344, third, 42), "연결 확인")) _ = ApplySettings(true);
             if (Action("settings.close", new Rect(x + third + 8, y + 344, third, 42), "취소")) settingsOpen = false;

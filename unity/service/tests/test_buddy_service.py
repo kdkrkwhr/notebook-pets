@@ -218,7 +218,7 @@ class BuddyTests(unittest.TestCase):
         self.assertFalse(self.child(reset)['ok'])
         self.assertEqual(fresh, self.call(dict(op='load')))
 
-    def test_reset_keeps_three_latest_draft_backups_and_manual_files(self):
+    def test_reset_and_current_notebook_share_three_backups_and_keep_manual_files(self):
         folder = self.root / 'backups'
         folder.mkdir()
         manual = folder / 'my-copy.sqlite3'
@@ -232,10 +232,11 @@ class BuddyTests(unittest.TestCase):
             drafts.append(draft)
             archives.append(reset['backupName'])
             token = reset['notebookId']
-            self.assertEqual(sorted(path.name for path in folder.iterdir() if path != manual), archives[-3:])
+            self.assertEqual(sorted(path.name for path in folder.iterdir() if path != manual), archives[-2:])
+            self.assertLessEqual(len(list((self.root / 'save-guard').glob('*.sqlite3'))) + len(archives[-2:]), 3)
         self.assertEqual(manual.read_bytes(), b'manual')
         self.assertEqual(self.infer.call_count, 5)
-        for i in range(2, 5):
+        for i in range(3, 5):
             restored = self.root / str(i)
             restored.mkdir()
             shutil.copyfile(folder / archives[i], restored / service.DB_NAME)
@@ -253,11 +254,10 @@ class BuddyTests(unittest.TestCase):
             cleared = self.call(self.reset_request(draft))
             draft = self.call(dict(self.request, notebookId=cleared['notebookId']))
         before = {p.name: p.read_bytes() for p in folder.iterdir()}
-        oldest = folder / min(before)
         rename = os.replace
 
         def locked(src, dest):
-            if Path(src) == oldest:
+            if Path(src) == folder / '.notebuddy-reset.tmp':
                 raise PermissionError('simulated open backup file')
             return rename(src, dest)
 
@@ -553,6 +553,10 @@ if (args.includes('--help')) {
 
     def test_checksums_and_foreign_save(self):
         self.call(self.request)
+        # With no valid recovery copy, neither opening nor a new analysis
+        # may silently change the damaged original. Recovery has separate tests.
+        for file in (self.root / 'save-guard').glob('*.sqlite3'):
+            file.unlink()
         with closing(sqlite3.connect(self.root / service.DB_NAME, isolation_level=None)) as db:
             db.execute("UPDATE drawings SET recipe_hash='altered'")
         self.assertFalse(self.child({'op': 'load'})['ok'])

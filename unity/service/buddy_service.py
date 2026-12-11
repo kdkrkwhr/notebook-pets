@@ -23,7 +23,10 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'engine'))
 import buddy_care
 import buddy_adventure
+import buddy_guard
+import buddy_housing
 import buddy_lab
+import buddy_memories
 import art
 from domain import GameError
 from ports import ExecutionContext
@@ -33,8 +36,8 @@ APPLICATION_ID = 0x42554459
 MAX_REQUEST = 4 * ((MAX_IMAGE + 2) // 3) + 8000
 SPAWN = ('yard', -0.88, 2.46)
 BOUNDS = {'yard': (-7.05, 7.05, -4.40, 4.55), 'room': (-4.03, 4.02, -2.85, 3.02)}
-AUTO_BACKUP = re.compile(r'notebuddy-reset-([0-9]{12})-[0-9]{8}-[0-9]{6}-[0-9a-f]{32}\.sqlite3')
-BACKUP_LIMIT = 3
+AUTO_BACKUP = buddy_guard.RESET
+BACKUP_LIMIT = buddy_guard.LIMIT
 
 
 @lru_cache(maxsize=1)
@@ -98,7 +101,7 @@ def save_ai(db, req):
 def initialize(db):
     application_id = db.execute('PRAGMA application_id').fetchone()[0]
     if application_id == APPLICATION_ID:
-        if db.execute('PRAGMA user_version').fetchone()[0] != 1:
+        if db.execute('PRAGMA user_version').fetchone()[0] != buddy_guard.SCHEMA_VERSION:
             raise ValueError('이 저장 파일은 다른 버전에서 만들어졌습니다.')
         return
     # Recheck inside the lock: two first launches can see an empty directory.
@@ -115,7 +118,7 @@ def initialize(db):
         slot INTEGER PRIMARY KEY CHECK(slot = 1), draft_id TEXT REFERENCES drawings(id) NOT NULL,
         core TEXT, zone TEXT NOT NULL, x REAL NOT NULL, z REAL NOT NULL)''')
     db.execute(f'PRAGMA application_id={APPLICATION_ID}')
-    db.execute('PRAGMA user_version=1')
+    db.execute(f'PRAGMA user_version={buddy_guard.SCHEMA_VERSION}')
     db.commit()
 
 
@@ -142,7 +145,7 @@ def snapshot(db):
         status = buddy_adventure.saved_status(core, context)
         result.update(phase='born', name=core['name'], species=core['species'], element=core['element'],
                       care=buddy_care.view(db, core, row['id'], context, status),
-                      adventure=buddy_adventure.view(core, context, status, recipe))
+                      housing=buddy_housing.view(core), adventure=buddy_adventure.view(core, context, status, recipe))
     return result
 
 
@@ -372,6 +375,8 @@ def reset_notebook(db, store, req, previous, journal):
             source.backup(archive)
             if archive.execute('PRAGMA quick_check').fetchall() != [('ok',)] or archive.execute('PRAGMA foreign_key_check').fetchone():
                 raise ValueError('백업 파일의 무결성을 확인하지 못했습니다. 초기화를 중단했습니다.')
+            archive.row_factory = sqlite3.Row
+            verify_notebook(archive)
         with temp.open('rb+') as file:
             os.fsync(file.fileno())
         from runtime import atomic_write_json
@@ -441,7 +446,7 @@ def lab_rebirth(db, req):
             if current['phase'] == 'born':
                 core = interaction_core(db, req)
                 element = core['processed_requests']['birth:' + draft_id]['result']['image']['element']
-            for table in ('buddy_interactions', 'adventure_receipts'):
+            for table in ('buddy_interactions', 'adventure_receipts', 'memory_quotes'):
                 if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
                     db.execute(f'DELETE FROM {table} WHERE draft_id=?', (draft_id,))
             db.execute('UPDATE companion SET core=NULL,zone=?,x=?,z=? WHERE slot=1', SPAWN)
@@ -456,6 +461,26 @@ def lab_rebirth(db, req):
     result = dict(current, settings=ai_settings(db), accepted=True, line='실험 공책의 성장을 처음부터 시작했어요.', **info)
     db.commit()
     return result
+
+
+def verify_notebook(db):
+    # snapshot checks the active drawing, birth receipt and playable state.
+    # Cached drawings belong to the notebook too, including superseded drafts.
+    for (raw,) in db.execute('SELECT core FROM companion WHERE core IS NOT NULL'):
+        core = json.loads(raw)
+        if type(core.get('version')) is int and core['version'] > 5:
+            raise buddy_guard.Incompatible('이 게임 기록은 더 새로운 버전에서 저장했습니다.')
+        housing = core.get('unityHousing')
+        if isinstance(housing, dict) and type(housing.get('version')) is int and housing['version'] > 1:
+            raise buddy_guard.Incompatible('이 가구 배치 기록은 더 새로운 버전에서 저장했습니다.')
+        if housing is not None:
+            buddy_housing.layout(core)
+    snapshot(db)
+    notebook_info(db)
+    ai_settings(db)
+    for image, image_hash, recipe, recipe_hash in db.execute('SELECT image,image_hash,recipe,recipe_hash FROM drawings'):
+        if digest(image) != image_hash or digest(recipe.encode('utf-8')) != recipe_hash:
+            raise ValueError('저장된 그림이나 3D 도안의 무결성을 확인할 수 없습니다.')
 
 
 def handle(store, req, infer=None, chat=None, *, lab=False):
@@ -477,19 +502,23 @@ def handle(store, req, infer=None, chat=None, *, lab=False):
         with tempfile.TemporaryDirectory(prefix='buddy-check-') as work:
             vision_cli.signed_in(provider, vision_cli.command(provider, path), work)
         return dict(ok=True)
-    if op not in ('load', 'analyze', 'birth', 'position', 'set-ai', 'reset', 'care', 'chat', 'adventure'):
+    if op not in ('load', 'analyze', 'birth', 'position', 'set-ai', 'reset', 'care', 'chat', 'adventure', 'memories', 'housing'):
         raise ValueError('알 수 없는 게임 요청입니다.')
     buddy_lab.check_path(store, DB_NAME, lab)
     store.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(store / DB_NAME, timeout=3, isolation_level=None)) as db:
-        db.row_factory = sqlite3.Row
-        db.execute('PRAGMA foreign_keys=ON')
-        buddy_lab.check_marker(db, store, lab)
-        initialize(db)
+    guard = buddy_guard.NotebookGuard(store / DB_NAME, APPLICATION_ID, initialize,
+                                      lambda db: buddy_lab.check_marker(db, store, lab), verify_notebook)
+
+    def execute(db):
+        nonlocal chat
+        if op == 'memories':
+            return buddy_memories.interact(db, req, lambda: interaction_core(db, req))
         if op == 'adventure':
             if req.get('action') == 'debug-rebirth' and lab:
                 return lab_rebirth(db, req)
             return buddy_adventure.interact(db, req, lambda: interaction_core(db, req), game_context(), lab)
+        if op == 'housing':
+            return buddy_housing.interact(db, req, lambda: interaction_core(db, req))
         if op == 'set-ai':
             return save_ai(db, req)
         if op == 'position':
@@ -524,6 +553,8 @@ def handle(store, req, infer=None, chat=None, *, lab=False):
         db.commit()
         return result
 
+    return guard.run(op, execute)
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -537,7 +568,7 @@ def main():
         if len(data) > limit:
             raise ValueError('게임 요청이 너무 큽니다.')
         request = json.loads(data.decode('utf-8-sig'))
-        if isinstance(request, dict) and request.get('op') in ('care', 'chat', 'adventure'):
+        if isinstance(request, dict) and request.get('op') in ('care', 'chat', 'adventure', 'memories'):
             result = dict(ok=False, accepted=False, error='')
         result = handle(args.store, request, lab=args.lab)
     except sqlite3.OperationalError as exc:
