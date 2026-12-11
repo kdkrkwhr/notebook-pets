@@ -1,6 +1,6 @@
 # 노트버디 아틀리에 문서
 
-[기능 소개](../README.md) · [English overview](../README.en.md)
+[기능 소개](../README.ko.md) · [English overview](../README.md)
 
 이 브랜치의 게임은 Windows용 Unity 플레이어다. 설치와 조작, 로컬 AI 설정은 [Unity 게임 안내](../unity/README.md), 분석 요청과 공책 저장 형식은 [로컬 서비스 안내](../unity/service/README.md)를 참고한다.
 

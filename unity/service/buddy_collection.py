@@ -5,11 +5,12 @@ import json
 from pathlib import Path
 
 import wardrobe as wardrobe_rules
+from buddy_locale import language, text
 
 
-@lru_cache(maxsize=1)
-def catalog():
-    return json.loads(Path(__file__).with_name('catalog_ko.json').read_text('utf-8'))
+@lru_cache(maxsize=2)
+def catalog(locale='ko'):
+    return json.loads(Path(__file__).with_name(f'catalog_{locale}.json').read_text('utf-8'))
 
 
 def recipe_for(db, draft_id):
@@ -30,7 +31,7 @@ def available_slots(recipe):
 
 
 def wardrobe(core, recipe, rules):
-    entries = catalog()['items']
+    entries = catalog(language())['items']
     prices = rules['wardrobe_prices']
     owned, equipped = wardrobe_rules.inventory(core, entries, prices)
     slots = available_slots(recipe)
@@ -40,5 +41,5 @@ def wardrobe(core, recipe, rules):
         compatible = slot in slots
         items.append(dict(entry, price=prices.get(key, 0), owned=key in owned,
                           equipped=equipped.get(slot) == key, compatible=compatible,
-                          fitReason='' if compatible else '이 도안에는 장식을 고정할 몸통 관절이 없어요.'))
+                          fitReason='' if compatible else text('이 도안에는 장식을 고정할 몸통 관절이 없어요.')))
     return dict(items=items, equippedIds=[i['id'] for i in items if i['equipped']], hasHand='hand' in slots)

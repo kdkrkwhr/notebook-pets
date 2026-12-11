@@ -35,6 +35,16 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
+
+[CustomMessages]
+english.LabShortcut=NoteBuddy - Growth and Dungeon Lab
+korean.LabShortcut=NoteBuddy - 성장·던전 실험실
+english.PlayAtelier=Play NoteBuddy Atelier
+korean.PlayAtelier=NoteBuddy Atelier 실행
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
@@ -43,11 +53,15 @@ Source: "{#PlayerRoot}\*"; DestDir: "{app}"; Excludes: "{#ReleaseExcludes}"; Fla
 
 [Icons]
 Name: "{group}\NoteBuddy Atelier"; Filename: "{app}\NoteBuddy Atelier.exe"; WorkingDir: "{app}"
-Name: "{group}\NoteBuddy - 성장·던전 실험실"; Filename: "{app}\NoteBuddy Atelier.exe"; Parameters: "-notebuddy-lab"; WorkingDir: "{app}"
+Name: "{group}\{cm:LabShortcut}"; Filename: "{app}\NoteBuddy Atelier.exe"; Parameters: "-notebuddy-lab"; WorkingDir: "{app}"
 Name: "{userdesktop}\NoteBuddy Atelier"; Filename: "{app}\NoteBuddy Atelier.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
+[InstallDelete]
+Type: files; Name: "{group}\NoteBuddy - 성장·던전 실험실.lnk"; Languages: english
+Type: files; Name: "{group}\NoteBuddy - Growth and Dungeon Lab.lnk"; Languages: korean
+
 [Run]
-Filename: "{app}\NoteBuddy Atelier.exe"; Description: "Play NoteBuddy Atelier"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\NoteBuddy Atelier.exe"; Description: "{cm:PlayAtelier}"; Flags: postinstall nowait skipifsilent
 
 [Code]
 var

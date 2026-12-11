@@ -16,9 +16,9 @@ namespace NoteBuddy.UnityGame
         {
             desktopButton = new Rect(homeReset.x, homeReset.yMax + 6, homeReset.width, 34);
 #if UNITY_EDITOR
-            const string label = "바탕화면 미리보기";
+            string label = GameLanguage.Text("바탕화면 미리보기", "Desktop Preview");
 #else
-            const string label = "밖으로 부르기";
+            string label = GameLanguage.Text("밖으로 부르기", "Visit Desktop");
 #endif
             if (!Action("desktop.open", desktopButton, label, InteractionFree)) return;
             try
@@ -42,7 +42,7 @@ namespace NoteBuddy.UnityGame
             if (!panelWasOpen) openingSpeechBounds = bubble && bubble.Visible ? bubble.ScreenBounds : Rect.zero;
             panelWasOpen = true;
             float width = Mathf.Min(vw - 16, chat ? 360 : 204);
-            float height = chat ? 81 : 172;
+            float height = chat ? 81 : 210;
             Vector2 foot = new Vector2(desktop.Foot.x, Screen.height - desktop.Foot.y) / scale;
             float right = foot.x + 58, leftEdge = foot.x - 58;
             if (openingSpeechBounds.width > 0)
@@ -57,8 +57,8 @@ namespace NoteBuddy.UnityGame
             float left = panel.x + 9, inner = width - 18;
             if (chat)
             {
-                ink.Text(new Rect(left + 2, panel.y + 5, inner - 60, 28), record.name + "에게 말 걸기", 15, Forest, true);
-                if (Action("desktop.close", new Rect(panel.xMax - 58, panel.y + 5, 48, 25), "닫기")) desktop.ClosePanel();
+                ink.Text(new Rect(left + 2, panel.y + 5, inner - 60, 28), GameLanguage.Text($"{record.name}에게 말 걸기", $"Chat with {record.name}"), 15, Forest, true);
+                if (Action("desktop.close", new Rect(panel.xMax - 58, panel.y + 5, 48, 25), GameLanguage.Text("닫기", "Close"))) desktop.ClosePanel();
                 DrawChatInput(new Rect(left, panel.y + 37, inner, 34));
                 if (focusDesktopChat && Event.current.type == EventType.Repaint)
                 {
@@ -67,14 +67,15 @@ namespace NoteBuddy.UnityGame
                 }
                 return;
             }
-            if (Action("desktop.feed", new Rect(left, panel.y + 8, inner, 34), "밥 주기", InteractionFree))
+            if (Action("desktop.feed", new Rect(left, panel.y + 8, inner, 34), GameLanguage.Text("밥 주기", "Feed"), InteractionFree))
             { desktop.ClosePanel(); StartCare("feed"); }
-            if (Action("desktop.snack", new Rect(left, panel.y + 47, inner, 34), "간식 주기", InteractionFree))
+            if (Action("desktop.snack", new Rect(left, panel.y + 47, inner, 34), GameLanguage.Text("간식 주기", "Give a Snack"), InteractionFree))
             { desktop.ClosePanel(); StartCare("snack"); }
-            if (Action("desktop.chat", new Rect(left, panel.y + 86, inner, 34), "대화하기", InteractionFree))
+            if (Action("desktop.chat", new Rect(left, panel.y + 86, inner, 34), GameLanguage.Text("대화하기", "Chat"), InteractionFree))
             { desktop.OpenChat(); focusDesktopChat = true; }
-            if (Action("desktop.return", new Rect(left, panel.y + 125, inner, 37), "마이홈으로 돌아가기",
+            if (Action("desktop.return", new Rect(left, panel.y + 125, inner, 37), GameLanguage.Text("마이홈으로 돌아가기", "Return Home"),
                 !world.InteractionBusy, primary:true)) desktop.Leave();
+            DrawLanguageToggle("language.toggle", new Rect(left, panel.y + 167, inner, 33));
         }
     }
 }

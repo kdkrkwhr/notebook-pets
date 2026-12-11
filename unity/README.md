@@ -2,6 +2,8 @@
 
 Windows용 Unity 3D 게임입니다. 공책에 그린 버디를 탄생시키고, 책 지붕이 있는 오두막의 마당과 방에서 함께 걸을 수 있습니다.
 
+0.5.1부터 공방·마이홈 또는 AI 설정의 **English / 한국어** 버튼으로 게임 언어를 바꿀 수 있습니다. 처음에는 Windows 표시 언어를 따르며, 이후에는 마지막 선택을 기억합니다. 버디 이름과 저장한 대화는 작성한 언어로 유지됩니다. [English game guide](../README.md)
+
 ## 처음 플레이하기
 
 1. `NoteBuddy-Atelier-Setup.exe`를 실행하고 시작 메뉴에서 **NoteBuddy Atelier**를 엽니다.
@@ -171,6 +173,12 @@ $player = "$env:LOCALAPPDATA/Programs/NoteBuddy Atelier/NoteBuddy Atelier.exe"
 python -X utf8 unity/Tools/Verify-Bundle.py --player $player
 python -X utf8 unity/Tools/Smoke-Collection.py --player $player --out ".local/옷장 테스트"
 python -X utf8 unity/Tools/Smoke-Audio.py --player $player --out ".local/오디오 테스트"
+```
+
+영어·한국어 화면, 그리던 그림, 기존 버디 이름과 언어 선택의 재실행 복원은 격리된 공책으로 검사합니다.
+
+```powershell
+python -X utf8 unity/Tools/Smoke-Language.py --player $player --out ".local/언어 설치 검사"
 ```
 
 ### 설치본 인수 검사

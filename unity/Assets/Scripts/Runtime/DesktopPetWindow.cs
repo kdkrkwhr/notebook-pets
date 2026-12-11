@@ -88,7 +88,7 @@ namespace NoteBuddy.UnityGame
         {
             var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
             if (!GetMonitorInfo(MonitorFromWindow(hwnd, 2), ref info) || info.Work.Width <= 0 || info.Work.Height <= 0)
-                throw new InvalidOperationException("모니터의 작업 영역을 읽을 수 없어요.");
+                throw new InvalidOperationException(GameLanguage.Text("모니터의 작업 영역을 읽을 수 없어요.", "Could not read the monitor work area."));
             return info.Work;
         }
 
@@ -108,10 +108,10 @@ namespace NoteBuddy.UnityGame
 #if !UNITY_EDITOR && UNITY_STANDALONE_WIN
             if (window != IntPtr.Zero) return;
             IntPtr hwnd = FindPlayerWindow();
-            if (hwnd == IntPtr.Zero) throw new InvalidOperationException("버디의 게임 창을 찾을 수 없어요.");
+            if (hwnd == IntPtr.Zero) throw new InvalidOperationException(GameLanguage.Text("버디의 게임 창을 찾을 수 없어요.", "Could not find the game window."));
             placement = new Placement { Length = (uint)Marshal.SizeOf<Placement>() };
             if (!GetWindowPlacement(hwnd, ref placement) || !GetWindowRect(hwnd, out originalRect))
-                throw new InvalidOperationException("게임 창의 원래 위치를 읽을 수 없어요.");
+                throw new InvalidOperationException(GameLanguage.Text("게임 창의 원래 위치를 읽을 수 없어요.", "Could not read the original window position."));
             originalStyle = GetWindowLongW(hwnd, Style);
             originalExStyle = GetWindowLongW(hwnd, ExStyle);
             NativeRect area = WorkArea(hwnd);
@@ -122,12 +122,12 @@ namespace NoteBuddy.UnityGame
                 int borderless = (originalStyle & ~(Frame | Maximized | Minimized)) | Popup;
                 int overlayStyle = (originalExStyle & ~ExtendedFrame) | Layered | Transparent;
                 if (!WriteStyle(Style, borderless) || !WriteStyle(ExStyle, overlayStyle))
-                    throw new InvalidOperationException("게임 창을 바탕화면 모드로 전환할 수 없어요.");
+                    throw new InvalidOperationException(GameLanguage.Text("게임 창을 바탕화면 모드로 전환할 수 없어요.", "Could not switch the game window to desktop mode."));
                 var glass = new Margins { Left = -1, Right = -1, Top = -1, Bottom = -1 };
                 if (DwmExtendFrameIntoClientArea(hwnd, ref glass) < 0)
-                    throw new InvalidOperationException("Windows에서 투명한 바탕화면 창을 만들 수 없어요.");
+                    throw new InvalidOperationException(GameLanguage.Text("Windows에서 투명한 바탕화면 창을 만들 수 없어요.", "Windows could not create a transparent desktop window."));
                 if (!Position(HwndTopmost, area, FrameChanged | NoActivate))
-                    throw new InvalidOperationException("바탕화면에 버디 창을 놓을 수 없어요.");
+                    throw new InvalidOperationException(GameLanguage.Text("바탕화면에 버디 창을 놓을 수 없어요.", "Could not place your buddy on the desktop."));
                 passThrough = true;
                 nextRefresh = 0;
             }
@@ -148,7 +148,7 @@ namespace NoteBuddy.UnityGame
             NativeRect area = WorkArea(window);
             if (GetWindowRect(window, out var current) && current.Matches(area)) return;
             if (!Position(HwndTopmost, area, NoActivate))
-                throw new InvalidOperationException("변경된 모니터 작업 영역에 버디 창을 맞출 수 없어요.");
+                throw new InvalidOperationException(GameLanguage.Text("변경된 모니터 작업 영역에 버디 창을 맞출 수 없어요.", "Could not fit the buddy window to the new monitor work area."));
 #endif
         }
 
@@ -176,7 +176,7 @@ namespace NoteBuddy.UnityGame
             if (window == IntPtr.Zero || enabled == passThrough) return;
             int current = GetWindowLongW(window, ExStyle);
             if (!WriteStyle(ExStyle, enabled ? current | Transparent : current & ~Transparent))
-                throw new InvalidOperationException("버디 창의 마우스 입력 상태를 변경할 수 없어요.");
+                throw new InvalidOperationException(GameLanguage.Text("버디 창의 마우스 입력 상태를 변경할 수 없어요.", "Could not update mouse input for the buddy window."));
             passThrough = enabled;
 #endif
         }
@@ -198,7 +198,7 @@ namespace NoteBuddy.UnityGame
                 restored &= SetWindowPlacement(window, ref placement);
                 if ((originalStyle & (Maximized | Minimized)) == 0)
                     restored &= Position(order, originalRect, NoActivate);
-                if (!restored) Debug.LogWarning("Windows에서 버디 창의 원래 상태를 모두 복원하지 못했어요.");
+                if (!restored) Debug.LogWarning(GameLanguage.Text("Windows에서 버디 창의 원래 상태를 모두 복원하지 못했어요.", "Windows could not fully restore the original game window."));
             }
             window = IntPtr.Zero;
 #endif

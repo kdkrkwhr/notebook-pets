@@ -11,6 +11,7 @@ namespace NoteBuddy.UnityGame
         private static BirthScreen current;
         private readonly Dictionary<string, Rect> controls = new Dictionary<string, Rect>();
         private BookInk ink;
+        private readonly GUIContent buttonCaption = new GUIContent();
         private SketchPage page;
         private GameReply record;
         private HideoutWorld world;
@@ -23,7 +24,7 @@ namespace NoteBuddy.UnityGame
         private string notebookId, backupName;
         private string settingsProvider, settingsPath, settingsModel, settingsStatus, uploadName, uploadPng;
         private Texture2D uploaded;
-        private Rect homeSettings, homeReset;
+        private Rect homeSettings, homeReset, homeLanguage;
         private float scale, vw, vh;
         private Vector2 registrationOffset, scroll, errorScroll;
         private Rect homeInfo, homeDoor, homeHint, homeSaveError;
@@ -45,14 +46,18 @@ namespace NoteBuddy.UnityGame
                 return current.tutorialPanel.Contains(p) || current.housingButton.Contains(p) ||
                     current.homeInfo.Contains(p) || current.homeDoor.Contains(p) || current.homeHint.Contains(p) ||
                     current.homeSaveError.Contains(p) || current.homeSettings.Contains(p) || current.homeReset.Contains(p) ||
-                    current.desktopButton.Contains(p) || current.adventureButton.Contains(p);
+                    current.desktopButton.Contains(p) || current.adventureButton.Contains(p) || current.homeLanguage.Contains(p);
             }
         }
 
         private static readonly string[] Species = { "mammal", "bird", "reptile", "machine", "fairy", "monster", "dragon", "plant", "ghost" };
-        private static readonly string[] SpeciesKr = { "포유류족", "조류족", "파충류족", "기계족", "요정족", "괴수족", "용족", "식물족", "유령족" };
+        private static readonly string[] SpeciesKo = { "포유류족", "조류족", "파충류족", "기계족", "요정족", "괴수족", "용족", "식물족", "유령족" };
+        private static readonly string[] SpeciesEn = { "Mammal", "Bird", "Reptile", "Machine", "Fairy", "Monster", "Dragon", "Plant", "Ghost" };
+        private static string[] SpeciesNames => GameLanguage.English ? SpeciesEn : SpeciesKo;
         private static readonly string[] Elements = { "fire", "water", "thunder", "nature", "wind", "earth", "light", "dark" };
-        private static readonly string[] ElementsKr = { "불", "물", "번개", "자연", "바람", "땅", "빛", "어둠" };
+        private static readonly string[] ElementsKo = { "불", "물", "번개", "자연", "바람", "땅", "빛", "어둠" };
+        private static readonly string[] ElementsEn = { "Fire", "Water", "Thunder", "Nature", "Wind", "Earth", "Light", "Dark" };
+        private static string[] ElementNames => GameLanguage.English ? ElementsEn : ElementsKo;
         private static readonly Color[] ElementColors = { Hex("D26E4D"), Hex("5784A6"), Hex("D9AE3B"), Hex("67935F"), Hex("79A59C"), Hex("94714F"), Hex("CFAB65"), Hex("786683") };
         private static readonly Color[] Pigments = {
             Hex("333B36"), Hex("8B6250"), Hex("CE6B58"), Hex("E49A50"), Hex("EFCA66"),
@@ -106,7 +111,7 @@ namespace NoteBuddy.UnityGame
                 GameReply reply = await GameBridge.CallAsync(request);
                 if (this == null) return;
                 if (reply == null || !reply.ok)
-                    throw new InvalidOperationException(string.IsNullOrWhiteSpace(reply?.error) ? "저장소에서 응답을 받지 못했어요." : reply.error);
+                    throw new InvalidOperationException(string.IsNullOrWhiteSpace(reply?.error) ? GameLanguage.Text("저장소에서 응답을 받지 못했어요.", "No response from notebook storage.") : reply.error);
                 if (reply.settings != null) settings = reply.settings;
                 bool changedNotebook = notebookId != reply.notebookId;
                 notebookId = reply.notebookId;
@@ -114,14 +119,14 @@ namespace NoteBuddy.UnityGame
                 ReadTutorial(reply, request.op);
                 if (reply.phase == "empty")
                 {
-                    if (request.op != "load" && request.op != "lab-open" && request.op != "reset") throw new InvalidOperationException("저장된 탄생 기록을 확인할 수 없어요.");
+                    if (request.op != "load" && request.op != "lab-open" && request.op != "reset") throw new InvalidOperationException(GameLanguage.Text("저장된 탄생 기록을 확인할 수 없어요.", "Couldn't find the saved birth record."));
                     if (request.op == "reset" || record != null || (phase != "loading" && changedNotebook))
                         ClearNotebookView();
                     phase = "empty";
                     return;
                 }
                 if (reply.phase != "draft" && reply.phase != "born")
-                    throw new InvalidOperationException("이 버전에서 읽을 수 없는 탄생 기록이에요.");
+                    throw new InvalidOperationException(GameLanguage.Text("이 버전에서 읽을 수 없는 탄생 기록이에요.", "This version can't read that birth record."));
                 if (changedNotebook && record != null) ClearNotebookView();
                 bool sameDraft = record != null && record.draftId == reply.draftId;
                 if (!sameDraft || original == null)
@@ -218,13 +223,13 @@ namespace NoteBuddy.UnityGame
 
         private static Texture2D DecodeImage(string base64)
         {
-            if (string.IsNullOrWhiteSpace(base64)) throw new FormatException("저장된 원본 그림을 불러올 수 없어요.");
+            if (string.IsNullOrWhiteSpace(base64)) throw new FormatException(GameLanguage.Text("저장된 원본 그림을 불러올 수 없어요.", "Couldn't load the saved drawing."));
             if (base64.StartsWith("data:", StringComparison.Ordinal)) base64 = base64.Substring(base64.IndexOf(',') + 1);
             byte[] data = Convert.FromBase64String(base64);
             var decoded = new Texture2D(2, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
             if (ImageConversion.LoadImage(decoded, data)) return decoded;
             Destroy(decoded);
-            throw new FormatException("저장된 원본 그림의 형식을 읽을 수 없어요.");
+            throw new FormatException(GameLanguage.Text("저장된 원본 그림의 형식을 읽을 수 없어요.", "Couldn't read the saved drawing format."));
         }
 
         private void RefreshPreview()
@@ -233,7 +238,7 @@ namespace NoteBuddy.UnityGame
             {
                 previewError = null;
                 model = HideoutWorld.CreatePreview(record.recipeJson, original, record.species);
-                if (model == null) throw new InvalidOperationException("미리보기 이미지를 만들지 못했어요.");
+                if (model == null) throw new InvalidOperationException(GameLanguage.Text("미리보기 이미지를 만들지 못했어요.", "Couldn't create the preview image."));
             }
             catch (Exception ex) { previewError = ex.Message; }
         }
@@ -300,7 +305,7 @@ namespace NoteBuddy.UnityGame
             DrawHeader();
             if (phase == "loading")
             {
-                ink.Text(new Rect(0, vh*0.45f, vw, 50), failure == null ? "스케치북을 펼치는 중…" : "",
+                ink.Text(new Rect(0, vh*0.45f, vw, 50), failure == null ? GameLanguage.Text("스케치북을 펼치는 중…", "Opening sketchbook…") : "",
                     24, Forest, display:true, anchor:TextAnchor.MiddleCenter);
                 return;
             }
@@ -327,18 +332,18 @@ namespace NoteBuddy.UnityGame
                 top += bodyY;
                 panelY += bodyY;
             }
-            ink.Text(new Rect(left, top, width, 45), draft ? "동료의 탄생 기록" : "버디 만들기", 33, Forest, true, true);
+            ink.Text(new Rect(left, top, width, 45), draft ? GameLanguage.Text("동료의 탄생 기록", "Buddy's Birth Record") : GameLanguage.Text("버디 만들기", "Create a Buddy"), 33, Forest, true, true);
             if (!draft)
             {
-                if (Action("mode.draw", new Rect(left + width - 205, top + 5, 94, 35), "직접 그리기", selected:!uploadMode)) uploadMode = false;
-                if (Action("mode.upload", new Rect(left + width - 106, top + 5, 106, 35), "이미지 업로드", selected:uploadMode)) uploadMode = true;
+                if (Action("mode.draw", new Rect(left + width - 205, top + 5, 94, 35), GameLanguage.Text("직접 그리기", "Draw"), selected:!uploadMode)) uploadMode = false;
+                if (Action("mode.upload", new Rect(left + width - 106, top + 5, 106, 35), GameLanguage.Text("이미지 업로드", "Upload Image"), selected:uploadMode)) uploadMode = true;
             }
-            else if (Action("reset.open", new Rect(left + width - 115, top + 5, 115, 35), "새 버디 만들기")) OpenReset();
+            else if (Action("reset.open", new Rect(left + width - 115, top + 5, 115, 35), GameLanguage.Text("새 버디 만들기", "New Buddy"))) OpenReset();
             bool hasBackup = !draft && !string.IsNullOrEmpty(backupName);
-            ink.Text(new Rect(left + 1, top + 47, width - (hasBackup ? 117 : 0), 23), draft ? "그림에서 태어난 모습을 살펴보고 이름을 지어 주세요." :
-                hasBackup ? "이전 공책을 백업했어요. 새 그림을 준비해 주세요." :
-                uploadMode ? "준비한 이미지를 골라 3D 버디로 만들어 보세요." : "공책에 버디의 모습과 색을 담아 주세요.", 14, Dim);
-            if (hasBackup && Action("reset.backup", new Rect(left + width - 108, top + 45, 108, 27), "최근 백업 보기"))
+            ink.Text(new Rect(left + 1, top + 47, width - (hasBackup ? 117 : 0), 23), draft ? GameLanguage.Text("그림에서 태어난 모습을 살펴보고 이름을 지어 주세요.", "Meet the buddy from your drawing and give them a name.") :
+                hasBackup ? GameLanguage.Text("이전 공책을 백업했어요. 새 그림을 준비해 주세요.", "Your last notebook is backed up. Start a new drawing.") :
+                uploadMode ? GameLanguage.Text("준비한 이미지를 골라 3D 버디로 만들어 보세요.", "Choose an image to bring your 3D buddy to life.") : GameLanguage.Text("공책에 버디의 모습과 색을 담아 주세요.", "Sketch your buddy and give them some color."), 14, Dim);
+            if (hasBackup && Action("reset.backup", new Rect(left + width - 108, top + 45, 108, 27), GameLanguage.Text("최근 백업 보기", "Latest Backup")))
             {
                 try { GameBridge.ShowBackup(backupName); }
                 catch (Exception ex) { lastOp = "backup"; failure = ex.Message; }
@@ -359,16 +364,17 @@ namespace NoteBuddy.UnityGame
             float pad = narrow ? 18 : Mathf.Max(36, (vw - 1080) * 0.5f);
             Frame(new Rect(pad, 13, 38, 38), Amber, Forest, 9f);
             Mark(pad + 8, 20, 1.55f, Amber);
-            ink.Text(new Rect(pad + 48, 12, 109, 38), "노트버디", 22, Paper, true, true);
+            ink.Text(new Rect(pad + 48, 12, GameLanguage.English ? 127 : 109, 38), GameLanguage.Text("노트버디", "NoteBuddy"), 22, Paper, true, true);
             if (!narrow)
             {
-                Fill(new Rect(pad + 155, 23, 1, 17), Hex("607264"));
-                ink.Text(new Rect(pad + 172, 17, 100, 30), "그림 공방", 15, Hex("D4DFCE"));
+                Fill(new Rect(pad + (GameLanguage.English ? 177 : 155), 23, 1, 17), Hex("607264"));
+                ink.Text(new Rect(pad + (GameLanguage.English ? 192 : 172), 17, 100, 30), GameLanguage.Text("그림 공방", "Art Studio"), 15, Hex("D4DFCE"));
             }
-            if (Action("settings.open", new Rect(vw - pad - 104, 14, 104, 34), "활성 AI 설정", phase != "loading")) OpenSettings();
+            DrawLanguageToggle("language.toggle", new Rect(vw - pad - 193, 14, 81, 34));
+            if (Action("settings.open", new Rect(vw - pad - 104, 14, 104, 34), GameLanguage.Text("활성 AI 설정", "AI Settings"), phase != "loading")) OpenSettings();
             if (narrow) return;
-            float start = vw - pad - 339;
-            string[] steps = { "그리기", "탄생 기록", "은신처" };
+            float start = vw - pad - 428;
+            string[] steps = { GameLanguage.Text("그리기", "Draw"), GameLanguage.Text("탄생 기록", "Birth"), GameLanguage.Text("은신처", "Hideout") };
             int active = phase == "draft" ? 1 : 0;
             for (int i = 0; i < steps.Length; i++)
             {
@@ -388,9 +394,12 @@ namespace NoteBuddy.UnityGame
                 r.width * scale, r.height * scale);
         }
 
+        partial void ObserveButtonLabel(string id, string label);
+
         private bool Action(string id, Rect r, string label, bool available = true, bool selected = false, bool primary = false)
         {
             Register(id, r);
+            ObserveButtonLabel(id, label);
             bool enabled = GUI.enabled && available;
             bool hover = enabled && r.Contains(Event.current.mousePosition);
             Color background = primary ? (enabled ? (hover ? Forest : Green) : Hex("D3DBCE")) :
@@ -398,13 +407,31 @@ namespace NoteBuddy.UnityGame
             Color edge = primary ? background : (selected ? Green : Line);
             Frame(r, edge, background, primary ? 8 : 6, selected ? 1.5f : 1);
             Color foreground = primary && enabled ? Paper : (enabled ? Ink : Hex("738170"));
-            ink.Text(r, label, primary ? 16 : 14, foreground, selected || primary, anchor:TextAnchor.MiddleCenter);
+            DrawActionLabel(r, label, primary ? 16 : 14, foreground, selected || primary);
             bool before = GUI.enabled;
             GUI.enabled = enabled;
             GUI.SetNextControlName(id);
             bool pressed = BookButton(r);
             GUI.enabled = before;
             return pressed;
+        }
+
+        private void DrawActionLabel(Rect r, string label, int size, Color color, bool bold)
+        {
+            bool wrap = false;
+            if (GameLanguage.English && Event.current.type == EventType.Repaint && !string.IsNullOrEmpty(label))
+            {
+                r.xMin += 3;
+                r.xMax -= 3;
+                buttonCaption.text = label;
+                while (ink.Style(size, bold).CalcSize(buttonCaption).x > r.width)
+                {
+                    wrap = ink.Style(size, bold, wrap:true).CalcHeight(buttonCaption, r.width) <= r.height - 2;
+                    if (wrap || size <= 12) break;
+                    size--;
+                }
+            }
+            ink.Text(r, label, size, color, bold, anchor:TextAnchor.MiddleCenter, wrap:wrap);
         }
 
         private void DrawFailure()
@@ -414,9 +441,9 @@ namespace NoteBuddy.UnityGame
             Rect dialog = new Rect((vw - width)/2, (vh - 275)/2, width, 275);
             Frame(dialog, DarkLine, Paper, 12);
             float x = dialog.x + 24, w = dialog.width - 48;
-            ink.Text(new Rect(x, dialog.y + 15, w, 42), lastOp == "birth" ? "탄생 기록을 저장하지 못했어요" :
-                lastOp == "reset" ? "공책을 초기화하지 못했어요" : lastOp == "backup" ? "백업 파일을 열지 못했어요" :
-                lastOp == "analyze" ? "그림 분석을 마치지 못했어요" : lastOp == "import" ? "이미지를 열지 못했어요" : "스케치북을 열지 못했어요", 22, Ink, true);
+            ink.Text(new Rect(x, dialog.y + 15, w, 42), lastOp == "birth" ? GameLanguage.Text("탄생 기록을 저장하지 못했어요", "Couldn't save the birth record") :
+                lastOp == "reset" ? GameLanguage.Text("공책을 초기화하지 못했어요", "Couldn't reset the notebook") : lastOp == "backup" ? GameLanguage.Text("백업 파일을 열지 못했어요", "Couldn't open the backup") :
+                lastOp == "analyze" ? GameLanguage.Text("그림 분석을 마치지 못했어요", "Couldn't analyze the drawing") : lastOp == "import" ? GameLanguage.Text("이미지를 열지 못했어요", "Couldn't open the image") : GameLanguage.Text("스케치북을 열지 못했어요", "Couldn't open the sketchbook"), 22, Ink, true);
             Rect viewport = new Rect(x, dialog.y + 69, w, 116);
             GUIStyle textStyle = ink.Style(14, anchor:TextAnchor.UpperLeft, wrap:true);
             float contentH = Mathf.Max(viewport.height, textStyle.CalcHeight(new GUIContent(failure), w - 20) + 5);
@@ -425,14 +452,14 @@ namespace NoteBuddy.UnityGame
             GUI.EndScrollView();
             bool reload = lastOp == "load";
             float leftWidth = reload ? w : (w - 8) * 0.57f;
-            if (Action("error.dismiss", new Rect(x, dialog.yMax - 66, leftWidth, 45), reload ? "다시 불러오기" :
-                lastOp == "reset" ? "공책으로 돌아가기" : lastOp == "birth" ? "탄생 기록으로 돌아가기" : "그림으로 돌아가기", primary:true))
+            if (Action("error.dismiss", new Rect(x, dialog.yMax - 66, leftWidth, 45), reload ? GameLanguage.Text("다시 불러오기", "Reload") :
+                lastOp == "reset" ? GameLanguage.Text("공책으로 돌아가기", "Back to Notebook") : lastOp == "birth" ? GameLanguage.Text("탄생 기록으로 돌아가기", "Back to Birth Record") : GameLanguage.Text("그림으로 돌아가기", "Back to Drawing"), primary:true))
             {
                 failure = null;
                 if (reload) _ = Request(new GameRequest { op = "load" });
             }
             if (!reload && Action("error.reload", new Rect(x + leftWidth + 8, dialog.yMax - 66, w - leftWidth - 8, 45),
-                    "저장 상태 확인"))
+                    GameLanguage.Text("저장 상태 확인", "Check Save")))
                 _ = Request(new GameRequest { op = "load" });
         }
     }

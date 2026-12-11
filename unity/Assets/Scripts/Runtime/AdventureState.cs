@@ -128,7 +128,7 @@ namespace NoteBuddy.UnityGame
     {
         public string id, dungeonId, outcome, roomKind, enemy, choice, itemId, itemName, itemRarity, bossElement;
         public int roomIndex, roomCount, coins;
-        public bool complete;
+        public bool complete, itemIsRare;
         public float trapDamage, startHp, maxHp, maxEnemyHp, hp, enemyHp;
         public DungeonTurn[] turns;
     }

@@ -239,7 +239,7 @@ namespace NoteBuddy.UnityGame
                 float p = Mathf.Clamp01(outro / 1.34f);
                 dungeon.OpenChest(Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.12f, .62f, p)));
                 var chest = dungeon.RoomCenter(room) + new Vector3(1.55f, .52f, .85f);
-                effects.Treasure(chest, p, run.itemRarity == "희귀");
+                effects.Treasure(chest, p, run.itemIsRare);
             }
             if (outro >= (run.complete ? 1.7f : .88f)) FinishResult();
         }

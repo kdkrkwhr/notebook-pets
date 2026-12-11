@@ -29,13 +29,13 @@ namespace NoteBuddy.UnityGame
 
         private void DrawGrowthAlbum()
         {
-            Rect body = GrowthPage("성장 앨범", "album.back");
+            Rect body = GrowthPage(GameLanguage.Text("성장 앨범", "Growth Album"), "album.back");
             if (adventurePanel != "album") return;
             var state = record?.adventure;
             var entries = state?.album;
             if (entries == null || entries.Length == 0)
             {
-                ink.Text(body, "등록된 성장 기록이 아직 없어요.", 17, Dim, anchor:TextAnchor.UpperCenter);
+                ink.Text(body, GameLanguage.Text("등록된 성장 기록이 아직 없어요.", "No growth records yet."), 17, Dim, anchor:TextAnchor.UpperCenter);
                 return;
             }
             if (albumStage < 0) albumStage = state.stage;
@@ -55,7 +55,7 @@ namespace NoteBuddy.UnityGame
                     albumScroll = Vector2.zero;
                     albumPreviewError = null;
                 }
-                string status = !item.reached ? "미도달" : item.stage == state.stage ? "현재" : "달성";
+                string status = !item.reached ? GameLanguage.Text("미도달", "Locked") : item.stage == state.stage ? GameLanguage.Text("현재", "Current") : GameLanguage.Text("달성", "Reached");
                 ink.Text(new Rect(left, body.y + 39, tabWidth, 19), status, 12, active ? Green : Dim,
                     active, anchor:TextAnchor.MiddleCenter);
             }
@@ -86,9 +86,9 @@ namespace NoteBuddy.UnityGame
                 new Rect(preview.xMax + 14, 0, detailWidth, Mathf.Max(previewHeight, detailHeight));
             Frame(details, Line, Paper, 10);
             float x = details.x + 18, y = details.y + 14;
-            ink.Text(new Rect(x, y, textWidth, 24), $"{entry.stage}단계", 13, Green, true);
+            ink.Text(new Rect(x, y, textWidth, 24), GameLanguage.Text($"{entry.stage}단계", $"Stage {entry.stage}"), 13, Green, true);
             if (entry.stage == 1 && Action("album.egg", new Rect(details.xMax - 120, y - 3, 106, 29),
-                albumEgg ? "새싹기 보기" : "부화 알 보기"))
+                albumEgg ? GameLanguage.Text("새싹기 보기", "View sprout") : GameLanguage.Text("부화 알 보기", "View egg")))
             {
                 albumEgg = !albumEgg;
                 albumPreviewError = null;
@@ -97,7 +97,7 @@ namespace NoteBuddy.UnityGame
             y += 38 + labelHeight;
             string date = AlbumDate(entry.achievedAt);
             string element = GrowthElementName(entry.element);
-            ink.Text(new Rect(x, y, textWidth, 24), string.IsNullOrEmpty(element) ? "속성 기록 없음" : element + " 속성", 15, Ink);
+            ink.Text(new Rect(x, y, textWidth, 24), string.IsNullOrEmpty(element) ? GameLanguage.Text("속성 기록 없음", "No element recorded") : element + GameLanguage.Text(" 속성", " element"), 15, Ink);
             ink.Text(new Rect(x, y + 24, textWidth, 24), date, 13, Dim);
             y += 56;
             if (titleHeight > 0 || descHeight > 0)
@@ -119,8 +119,8 @@ namespace NoteBuddy.UnityGame
         private static string AlbumDate(double seconds)
         {
             if (double.IsNaN(seconds) || seconds <= 0 || seconds > 253402300799d)
-                return "날짜 기록 없음";
-            return DateTimeOffset.FromUnixTimeSeconds((long)seconds).ToLocalTime().ToString("yyyy. M. d.  HH:mm");
+                return GameLanguage.Text("날짜 기록 없음", "No date recorded");
+            return DateTimeOffset.FromUnixTimeSeconds((long)seconds).ToLocalTime().ToString(GameLanguage.Text("yyyy. M. d.  HH:mm", "yyyy-MM-dd  HH:mm"), System.Globalization.CultureInfo.InvariantCulture);
         }
 
         private void DrawAlbumModel(Rect area, GrowthEntry entry)
@@ -163,26 +163,26 @@ namespace NoteBuddy.UnityGame
                     var view = albumTurntable.Render(record.recipeJson, record.species,
                         albumEgg && entry.stage == 1 ? 0 : entry.stage, entry.element, albumYaw);
                     if (view != null) GUI.DrawTexture(pose, view, ScaleMode.ScaleToFit, true);
-                    else albumPreviewError = "3D 도안을 불러오지 못했어요.";
+                    else albumPreviewError = GameLanguage.Text("3D 도안을 불러오지 못했어요.", "Couldn't load the 3D model.");
                 }
                 catch (Exception ex)
                 {
                     Debug.LogWarning("성장 앨범의 모델을 열 수 없어요. " + ex.Message);
-                    albumPreviewError = "3D 도안을 불러오지 못했어요.";
+                    albumPreviewError = GameLanguage.Text("3D 도안을 불러오지 못했어요.", "Couldn't load the 3D model.");
                 }
             }
             if (albumPreviewError != null)
             {
                 ink.Text(new Rect(pose.x, pose.center.y - 38, pose.width, 30), albumPreviewError, 15, Ink,
                     anchor:TextAnchor.MiddleCenter);
-                if (Action("album.retry", new Rect(pose.center.x - 65, pose.center.y, 130, 36), "다시 열기"))
+                if (Action("album.retry", new Rect(pose.center.x - 65, pose.center.y, 130, 36), GameLanguage.Text("다시 열기", "Try again")))
                 {
                     albumTurntable?.Dispose();
                     albumTurntable = null;
                     albumPreviewError = null;
                 }
             }
-            ink.Text(new Rect(area.x, area.yMax - 36, area.width, 28), "좌우로 드래그해 360° 돌려보기", 14, Green,
+            ink.Text(new Rect(area.x, area.yMax - 36, area.width, 28), GameLanguage.Text("좌우로 드래그해 360° 돌려보기", "Drag left or right to rotate 360°"), 14, Green,
                 anchor:TextAnchor.MiddleCenter);
         }
     }

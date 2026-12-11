@@ -11,15 +11,22 @@ namespace NoteBuddy.UnityGame
     // Read-only instrumentation for the isolated Windows player smoke test.
     public sealed partial class BirthScreen
     {
+        private Dictionary<string, string> smokeLabels;
+
+        partial void ObserveButtonLabel(string id, string label)
+        {
+            if (smokeLabels != null) smokeLabels[id] = label;
+        }
+
         [Serializable] private sealed class HitArea
         {
-            public string id;
+            public string id, label;
             public float x, y, w, h;
         }
 
         [Serializable] private sealed class StudioState
         {
-            public string phase, working, error, provider, name, species, element, draftId, zone;
+            public string language, phase, working, error, provider, name, species, element, draftId, zone;
             public bool hasInk, canUndo, erasing, preview, walkTarget, settingsOpen, uploadReady, uploadMode;
             public string settingsStatus, settingsProvider, settingsPath, settingsModel;
             public string interaction, interactionError, line, input;
@@ -62,6 +69,7 @@ namespace NoteBuddy.UnityGame
 
         private IEnumerator Observe(string directory)
         {
+            smokeLabels = new Dictionary<string, string>();
             string lastState = null, statePath = Path.Combine(directory, "ui.json");
             string captureRequest = Path.Combine(directory, "capture.request");
             var audio = AtelierAudio.Current;
@@ -81,7 +89,8 @@ namespace NoteBuddy.UnityGame
                     foreach (var pair in controls)
                     {
                         Rect a = pair.Value;
-                        hits.Add(new HitArea { id = pair.Key, x = a.x, y = a.y, w = a.width, h = a.height });
+                        smokeLabels.TryGetValue(pair.Key, out string label);
+                        hits.Add(new HitArea { id = pair.Key, label = label, x = a.x, y = a.y, w = a.width, h = a.height });
                     }
                     var snapshot = new StudioState {
                         phase = phase, working = working ?? "", error = failure ?? "", provider = settings.active,
@@ -179,6 +188,7 @@ namespace NoteBuddy.UnityGame
                     AudioListener.GetOutputData(samples, 0);
                     foreach (float sample in samples) peak = Mathf.Max(peak, Mathf.Abs(sample));
                     snapshot.audioPeak = peak;
+                    snapshot.language = GameLanguage.Code;
                     string json = JsonUtility.ToJson(snapshot);
                     if (lastState != json)
                     {

@@ -43,7 +43,7 @@ namespace NoteBuddy.UnityGame
             selectedFurniture = null;
             shop = false;
             housingScroll = Vector2.zero;
-            housingMessage = "가구를 고른 뒤 원하는 칸에 놓으세요.";
+            housingMessage = GameLanguage.Text("가구를 고른 뒤 원하는 칸에 놓으세요.", "Select a piece of furniture, then choose a square.");
             world.BeginHousingEdit(p => {
                 selectedFurniture = p.itemId;
                 _ = ChangeHousing("place", p.itemId, p);
@@ -91,14 +91,14 @@ namespace NoteBuddy.UnityGame
         private void DrawHousingButton()
         {
             housingButton = new Rect(homeInfo.x, Mathf.Max(homeInfo.yMax, homeSaveError.yMax) + 7, 131, 34);
-            if (Action("housing.open", housingButton, "방 꾸미기", InteractionFree && !world.InteractionBusy))
+            if (Action("housing.open", housingButton, GameLanguage.Text("방 꾸미기", "Decorate"), InteractionFree && !world.InteractionBusy))
                 OpenHousing();
         }
 
         private void DrawHousingEditor()
         {
             housingButton = new Rect(14, 14, 131, 36);
-            if (Action("housing.close", housingButton, "꾸미기 마치기", !housingBusy, primary:true))
+            if (Action("housing.close", housingButton, GameLanguage.Text("꾸미기 마치기", "Finish"), !housingBusy, primary:true))
             {
                 world.EndHousingEdit();
                 housingPanel = Rect.zero;
@@ -109,12 +109,12 @@ namespace NoteBuddy.UnityGame
             housingPanel = new Rect(vw - width - 14, 14, width, Mathf.Min(vh - 28, 440));
             Frame(housingPanel, DarkLine, Paper, 10);
             float x = housingPanel.x + 12, y = housingPanel.y + 8, inner = width - 24;
-            ink.Text(new Rect(x, y, inner, 28), world.Zone == "room" ? "오두막 가구" : "마당 가구", 19, Forest, true);
-            ink.Text(new Rect(x, y + 32, inner, 20), state.coins + " 코인", 13, Dim);
+            ink.Text(new Rect(x, y, inner, 28), world.Zone == "room" ? GameLanguage.Text("오두막 가구", "Cabin Furniture") : GameLanguage.Text("마당 가구", "Yard Furniture"), 19, Forest, true);
+            ink.Text(new Rect(x, y + 32, inner, 20), state.coins + GameLanguage.Text(" 코인", " coins"), 13, Dim);
             float half = (inner - 5) / 2;
-            if (Action("housing.owned", new Rect(x,y+57,half,30), "보관함", !housingBusy, !shop) && shop)
+            if (Action("housing.owned", new Rect(x,y+57,half,30), GameLanguage.Text("보관함", "Storage"), !housingBusy, !shop) && shop)
             { shop = false; housingScroll = Vector2.zero; }
-            if (Action("housing.shop", new Rect(x+half+5,y+57,half,30), "상점", !housingBusy, shop) && !shop)
+            if (Action("housing.shop", new Rect(x+half+5,y+57,half,30), GameLanguage.Text("상점", "Shop"), !housingBusy, shop) && !shop)
             { shop = true; housingScroll = Vector2.zero; }
             var items = Array.FindAll(state.items, i => i.zone == world.Zone && (shop ? i.count == 0 : i.count > 0));
             Rect list = new Rect(x, y + 94, inner, housingPanel.height - 225);
@@ -131,27 +131,27 @@ namespace NoteBuddy.UnityGame
                     if (!shop) world.SelectHousingItem(item.id);
                 }
             }
-            if (items.Length == 0) ink.Text(new Rect(0,0,inner-18,60), shop ? "모두 보유하고 있어요." : "상점에서 가구를 골라 보세요.", 13, Dim, wrap:true);
+            if (items.Length == 0) ink.Text(new Rect(0,0,inner-18,60), shop ? GameLanguage.Text("모두 보유하고 있어요.", "You own everything here.") : GameLanguage.Text("상점에서 가구를 골라 보세요.", "Visit the shop to choose some furniture."), 13, Dim, wrap:true);
             GUI.EndScrollView();
             registrationOffset = Vector2.zero;
             float bottom = list.yMax + 8;
             var selected = Array.Find(items, i => i.id == selectedFurniture);
             if (shop)
             {
-                if (Action("housing.buy", new Rect(x,bottom,inner,32), "구매하기",
+                if (Action("housing.buy", new Rect(x,bottom,inner,32), GameLanguage.Text("구매하기", "Buy"),
                     !housingBusy && selected != null && state.coins >= selected.price, primary:true))
                     _ = ChangeHousing("buy", selected.id);
             }
             else
             {
-                if (Action("housing.rotate", new Rect(x,bottom,half,32), "회전 (R)", !housingBusy))
+                if (Action("housing.rotate", new Rect(x,bottom,half,32), GameLanguage.Text("회전 (R)", "Rotate (R)"), !housingBusy))
                     world.RotateHousing();
-                if (Action("housing.store", new Rect(x+half+5,bottom,half,32), "보관하기",
+                if (Action("housing.store", new Rect(x+half+5,bottom,half,32), GameLanguage.Text("보관하기", "Store"),
                     !housingBusy && selected != null && Array.Exists(state.placements, v => v.itemId == selected.id)))
                     _ = ChangeHousing("store", selected.id);
             }
-            ink.Text(new Rect(x,bottom + 37,inner,37), "드래그로 이동 · R로 90° 회전\n빨간 칸에는 놓을 수 없어요.", 12, Dim, wrap:true);
-            ink.Text(new Rect(x,bottom + 76,inner,39), housingBusy ? "공책을 확인하는 중…" : housingMessage, 12, Forest, wrap:true);
+            ink.Text(new Rect(x,bottom + 37,inner,37), GameLanguage.Text("드래그로 이동 · R로 90° 회전\n빨간 칸에는 놓을 수 없어요.", "Drag to move · R to turn 90°\nRed squares are blocked."), 12, Dim, wrap:true);
+            ink.Text(new Rect(x,bottom + 76,inner,39), housingBusy ? GameLanguage.Text("공책을 확인하는 중…", "Checking notebook…") : housingMessage, 12, Forest, wrap:true);
         }
     }
 }

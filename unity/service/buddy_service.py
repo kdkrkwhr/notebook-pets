@@ -27,6 +27,7 @@ import buddy_guard
 import buddy_housing
 import buddy_lab
 import buddy_memories
+import buddy_locale
 import art
 from domain import GameError
 from ports import ExecutionContext
@@ -241,7 +242,9 @@ def analyze(db, req, previous, infer, pending):
         if infer is None:
             from vision_cli import analyze as infer
         catalog = rules()
-        prompt = (PROMPT + '\nSpecies keys: ' + ', '.join(catalog['species'])
+        name_language = 'English' if buddy_locale.language() == 'en' else 'Korean'
+        prompt = (PROMPT + f'\nGive the companion a short {name_language} name.'
+                  + '\nSpecies keys: ' + ', '.join(catalog['species'])
                   + '\nElement keys: ' + ', '.join(catalog['elements']))
         recipe, species, element = parse_analysis(infer(provider, reference, prompt, profile['path'], profile['model']), catalog)
         draft = dict(id=uuid.uuid4().hex, previousId=previous['draftId'], image=req['image'],
@@ -292,11 +295,12 @@ def seed_lab(db):
              part('새싹', '#487e44', [.14, 1.82, 0], [.34, .63, .24], 'crest', 'leaf')]
     for x in (-.25, .25):
         parts.append(part('왼눈' if x < 0 else '오른눈', '#302936', [x, 1.05, .52], [.12, .18, .08]))
-    recipe = recipe_json(dict(name='새싹이', gait='hover', parts=parts))
+    name = 'Sprout' if buddy_locale.language() == 'en' else '새싹이'
+    recipe = recipe_json(dict(name=name, gait='hover', parts=parts))
     draft_id = digest(data)[:32]
     insert_drawing(db, dict(id=draft_id, imageHash=digest(data), recipe=recipe, recipeHash=digest(recipe.encode()),
                             species='plant', element='nature'), data)
-    birth(db, dict(name='새싹이', species='plant', element='nature'), dict(phase='draft', draftId=draft_id))
+    birth(db, dict(name=name, species='plant', element='nature'), dict(phase='draft', draftId=draft_id))
 
 
 def save_position(db, req):
@@ -484,6 +488,16 @@ def verify_notebook(db):
 
 
 def handle(store, req, infer=None, chat=None, *, lab=False):
+    with buddy_locale.request_language(req):
+        result = _handle(store, req, infer, chat, lab=lab)
+        if 'backupWarning' in result:
+            result['backupWarning'] = buddy_locale.text(result['backupWarning'])
+        if 'line' in result and req.get('op') != 'chat':
+            result['line'] = buddy_locale.feedback(result['line'])
+        return result
+
+
+def _handle(store, req, infer, chat, *, lab):
     op = req.get('op') if isinstance(req, dict) else None
     store = Path(store)
     if op == 'adventure' and req.get('action') in ('debug-ready', 'debug-enter', 'debug-rebirth') and not lab:
@@ -562,6 +576,7 @@ def main():
     parser.add_argument('--lab', action='store_true')
     args = parser.parse_args()
     result = empty()
+    request = None
     try:
         limit = 4 * ((MAX_UPLOAD + 2) // 3) + 8000
         data = sys.stdin.buffer.read(limit + 1)
@@ -582,6 +597,9 @@ def main():
         result.update(ok=False, error='그림 분석 또는 저장 기록을 확인할 수 없습니다. 원본은 보존됩니다.')
     except Exception:
         result.update(ok=False, error='요청을 완료하지 못했습니다. 원본 저장을 보존했습니다.')
+    if result.get('error'):
+        with buddy_locale.request_language(request):
+            result['error'] = buddy_locale.feedback(result['error'])
     sys.stdout.buffer.write((json.dumps(result, ensure_ascii=False, allow_nan=False) + '\n').encode('utf-8'))
 
 

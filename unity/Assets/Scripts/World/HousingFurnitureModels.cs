@@ -139,7 +139,7 @@ namespace NoteBuddy.UnityGame
                             P(.38f*Mathf.Cos(b),.36f+.30f*Mathf.Sin(b),0),.05f,1,Wood);
                     }
                     break;
-                default: throw new System.ArgumentOutOfRangeException(nameof(id), id, "가구 도안이 없습니다.");
+                default: throw new System.ArgumentOutOfRangeException(nameof(id), id, GameLanguage.Text("가구 도안이 없습니다.", "Furniture design unavailable."));
             }
         }
 
@@ -331,7 +331,7 @@ namespace NoteBuddy.UnityGame
                     for(int i=-1;i<=1;i++) g.Block(P(i*.13f,.51f,-.20f),.046f,.21f,.022f,Dark);
                     Roof(g,.76f,Rose);
                     break;
-                default: throw new System.ArgumentOutOfRangeException(nameof(kind), kind, "정원 도안이 없습니다.");
+                default: throw new System.ArgumentOutOfRangeException(nameof(kind), kind, GameLanguage.Text("정원 도안이 없습니다.", "Garden design unavailable."));
             }
         }
 
