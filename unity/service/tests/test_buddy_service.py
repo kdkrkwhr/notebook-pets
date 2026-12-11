@@ -67,6 +67,21 @@ class BuddyTests(unittest.TestCase):
     def reset_request(self, saved):
         return dict(op='reset', notebookId=saved['notebookId'], draftId=saved['draftId'], expectedPhase=saved['phase'])
 
+    def test_offline_figurine_birth_never_invokes_a_provider(self):
+        request = dict(self.request, offlineDesign=True, localDesign=json.dumps(recipe()))
+        with self.assertRaises(ValueError):
+            self.call(dict(request, localDesign='{}'))
+        with self.assertRaises(ValueError):
+            self.call(dict(request, offlineDesign='true'))
+        draft = self.call(request)
+        self.assertEqual(draft['phase'], 'draft')
+        self.assertEqual(draft['draftId'], self.call(request)['draftId'])
+        born = self.call(self.confirm(draft))
+        reopened = self.call(dict(op='load'))
+        self.assertEqual(born['draftId'], reopened['draftId'])
+        self.assertEqual(request['image'], reopened['image'])
+        self.infer.assert_not_called()
+
     def test_care_persists_engine_rules_refusals_and_replays(self):
         draft = self.call(self.request)
         req = dict(op='care', notebookId=draft['notebookId'], draftId=draft['draftId'], action='feed', requestId='meal')

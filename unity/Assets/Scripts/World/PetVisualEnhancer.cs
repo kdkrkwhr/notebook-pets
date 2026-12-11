@@ -25,22 +25,13 @@ namespace NoteBuddy.UnityGame
         private bool shadowVisible;
 
         // Each returned material belongs to its recipe, which reuses it per color.
-        public Material CreatePetMaterial(Color color)
+        public Material CreatePetMaterial(Color color, bool chibi = false)
         {
-            if (!petShader)
-            {
-                const string urpLit = "Universal Render Pipeline/Lit";
-                var pipeline = GraphicsSettings.currentRenderPipeline;
-                if (pipeline)
-                {
-                    var pipelineShader = pipeline.defaultShader;
-                    petShader = pipelineShader && pipelineShader.name == urpLit ? pipelineShader : Shader.Find(urpLit);
-                }
-                if (!petShader) petShader = Resources.Load<Shader>("Hideout/PetLit");
-            }
-            var material = new Material(petShader);
+            if (!petShader) petShader = Resources.Load<Shader>("Hideout/PetLit");
+            var shader = chibi ? petShader : GraphicsSettings.currentRenderPipeline.defaultShader;
+            var material = new Material(shader);
             material.SetColor("_BaseColor", color);
-            material.SetFloat("_Smoothness", smoothness);
+            if (!chibi) material.SetFloat("_Smoothness", smoothness);
             return material;
         }
 

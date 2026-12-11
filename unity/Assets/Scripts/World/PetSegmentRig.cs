@@ -67,6 +67,37 @@ namespace NoteBuddy.UnityGame
             return bounds;
         }
 
+        internal PetSegmentRig() { }
+
+        // Juveniles have a stationary egg torso and a separately articulated, three-piece tail.
+        // The drawing rig below still fits its pivots to recorded segments at later stages.
+        internal void BindJuvenileTail(Transform frame, Transform tail)
+        {
+            foreach (var part in tail.GetComponentsInChildren<MeshFilter>())
+            {
+                Bounds bounds = Measure(part, frame);
+                var link = AddLink(frame, bounds, part.name + " pivot");
+                part.transform.SetParent(link.Pivot, true);
+            }
+        }
+
+        private Link AddLink(Transform frame, Bounds bounds, string name)
+        {
+            var center = bounds.center;
+            var offset = Links.Count == 0 ? Vector3.zero : center - Links[Links.Count - 1].Center;
+            var side = Vector3.Cross(Vector3.up, offset.normalized);
+            if (side.sqrMagnitude < .01f) side = Vector3.right;
+            side.Normalize();
+            var pivot = new GameObject(name).transform;
+            pivot.SetParent(frame, false);
+            pivot.localPosition = center;
+            var link = new Link { Pivot = pivot, Center = center, Offset = offset, Side = side,
+                BendAxis = Vector3.Cross(offset.normalized, side).normalized,
+                Skin = new Bounds(Vector3.zero, bounds.size) };
+            Links.Add(link);
+            return link;
+        }
+
         internal PetSegmentRig(Transform frame, Transform body, Transform tail, MeshFilter[] original)
         {
             foreach (var filter in original)
@@ -195,17 +226,7 @@ namespace NoteBuddy.UnityGame
             foreach (var p in spine)
             {
                 int i = Links.Count;
-                var center = p.Bounds.center;
-                var offset = i == 0 ? Vector3.zero : center - Links[i - 1].Center;
-                var side = Vector3.Cross(Vector3.up, offset.normalized);
-                if (side.sqrMagnitude < .01f) side = Vector3.right;
-                side.Normalize();
-                var pivot = new GameObject(i == 0 ? "Head" : i == spine.Count - 1 ? "TailEnd" : "Segment " + i).transform;
-                pivot.SetParent(frame, false);
-                pivot.localPosition = center;
-                Links.Add(new Link { Pivot = pivot, Center = center, Offset = offset, Side = side,
-                    BendAxis = Vector3.Cross(offset.normalized, side).normalized,
-                    Skin = new Bounds(Vector3.zero, p.Bounds.size) });
+                AddLink(frame, p.Bounds, i == 0 ? "Head" : i == spine.Count - 1 ? "TailEnd" : "Segment " + i);
             }
             foreach (var p in parts)
             {

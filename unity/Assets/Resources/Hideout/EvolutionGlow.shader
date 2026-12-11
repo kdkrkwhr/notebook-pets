@@ -2,27 +2,27 @@ Shader "NoteBuddy/Evolution Glow"
 {
     SubShader
     {
-        Tags { "Queue"="Transparent+20" "RenderType"="Transparent" "IgnoreProjector"="True" }
+        Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent+20" "RenderType"="Transparent" }
         Pass
         {
-            Lighting Off Cull Off ZWrite Off
+            Tags { "LightMode"="SRPDefaultUnlit" }
+            Cull Off ZWrite Off
             Blend SrcAlpha One
             ColorMask RGB
-            CGPROGRAM
-            #pragma vertex vert
-            #pragma fragment frag
-            #include "UnityCG.cginc"
-            struct Input { float4 vertex : POSITION; fixed4 color : COLOR; };
-            struct Output { float4 vertex : SV_POSITION; fixed4 color : COLOR; };
-            Output vert(Input v)
+            HLSLPROGRAM
+            #pragma vertex Vertex
+            #pragma fragment Fragment
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            struct Varyings { float4 positionCS : SV_POSITION; half4 color : COLOR; };
+            Varyings Vertex(float3 positionOS : POSITION, half4 color : COLOR)
             {
-                Output o;
-                o.vertex = UnityObjectToClipPos(v.vertex);
-                o.color = v.color;
+                Varyings o;
+                o.positionCS = TransformObjectToHClip(positionOS);
+                o.color = color;
                 return o;
             }
-            fixed4 frag(Output i) : SV_Target { return i.color; }
-            ENDCG
+            half4 Fragment(Varyings i) : SV_Target { return i.color; }
+            ENDHLSL
         }
     }
 }

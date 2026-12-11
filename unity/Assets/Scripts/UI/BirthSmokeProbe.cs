@@ -34,7 +34,8 @@ namespace NoteBuddy.UnityGame
             public int fullness, bond, turns;
             public string adventurePage, adventureMessage, dungeonPhase, dungeonName, rewardItem;
             public int stage, room, rooms, coins, playbackSpeed;
-            public float albumAngle;
+            public float albumAngle, birthAngle;
+            public string renderPipeline;
             public string albumError;
             public string catalogItem, catalogError, walkKind, walkToken, storyToken, dailyDate;
             public string[] equippedItems;
@@ -44,6 +45,9 @@ namespace NoteBuddy.UnityGame
             public bool laboratory, readyToEvolve, adventureBusy, paused, bossCleared;
             public int width, height, color, size;
             public float x, z, walkX, walkY, petX, petY, petHeight;
+            public float manualSpeed;
+            public bool textFocused;
+            public string imeMode;
             public HitArea[] controls;
             public string music;
             public float audioPeak;
@@ -107,6 +111,9 @@ namespace NoteBuddy.UnityGame
                         Vector2 p = world.CurrentPosition;
                         snapshot.x = p.x;
                         snapshot.z = p.y;
+                        snapshot.manualSpeed = world.ManualSpeed;
+                        snapshot.textFocused = textFocused;
+                        snapshot.imeMode = Input.imeCompositionMode.ToString();
                         var buddy = world.PetScreenPoint;
                         snapshot.petX = buddy.x;
                         snapshot.petY = Screen.height - buddy.y;
@@ -188,6 +195,8 @@ namespace NoteBuddy.UnityGame
                     AudioListener.GetOutputData(samples, 0);
                     foreach (float sample in samples) peak = Mathf.Max(peak, Mathf.Abs(sample));
                     snapshot.audioPeak = peak;
+                    snapshot.birthAngle = previewYaw;
+                    snapshot.renderPipeline = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline?.GetType().Name ?? "BuiltIn";
                     snapshot.language = GameLanguage.Code;
                     string json = JsonUtility.ToJson(snapshot);
                     if (lastState != json)

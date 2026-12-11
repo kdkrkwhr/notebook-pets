@@ -1,6 +1,6 @@
 # NoteBuddy Atelier
 
-**Windows x64 · Game 0.5.1 · Unity 6000.3.30f1**　[한국어](README.ko.md)
+**Windows x64 · Game 0.5.2 · Unity 6000.3.30f1**　[한국어](README.ko.md)
 
 Draw a buddy in your notebook and meet it as a 3D character. Click the yard to watch it find a path across the creek. Follow it through the book-roof cottage door to see your drawing framed on the wall.
 
@@ -20,8 +20,8 @@ Starting with 0.5.1, the game opens in Korean on Korean Windows and in English o
 
 1. [Download the Windows x64 installer](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe), run it and open **NoteBuddy Atelier** from the Windows Start menu. For a source checkout, use the build steps below.
 2. Choose **Draw** to sketch, or **Upload Image** for a still PNG, JPEG or WebP. Files can be up to 16 MiB and 4096 pixels on each side. The game preserves the aspect ratio and prepares a PNG of up to 2048 pixels per side and 4 MiB.
-3. Open **AI Settings** and select **Claude Code** or **Codex CLI**, installed and signed in on this PC. Each provider has its own executable path and model setting. When you request analysis, the active CLI sends the drawing to its service, using your internet connection and account allowance.
-4. Compare the drawing with the 3D preview, then confirm the buddy’s name, species and element. The model interprets the shape, colors and features it can see and infers the back of the character.
+3. Choose **Bring My Drawing to Life**. Unity samples the drawing’s colors and silhouette on this PC and builds a baby figurine with a round head, bright eyes and a compact body.
+4. Drag the 3D preview to turn the figurine. Adjust its name, species and element, then confirm. **AI Settings** connects Claude Code or Codex for optional chat.
 
 | Drawing | Importing a picture |
 | --- | --- |
@@ -31,7 +31,7 @@ Starting with 0.5.1, the game opens in Korean on Korean Windows and in English o
 
 ## In the cottage
 
-**Click** a spot on the ground to walk there. Your buddy goes around furniture and crosses the creek at the bridge. **Drag** to rotate the camera and **scroll** to zoom. Click the door or use the on-screen door button to walk between the yard and the room. The game saves the drawing, character and last position under your Windows user profile. You can return to the cottage offline.
+Hold **WASD** or the **arrow keys** to steer, or click the ground to walk to a spot. While typing in chat, press **Escape** to return to movement. Your buddy goes around furniture and crosses the creek at the bridge. **Drag** to rotate the camera and **scroll** to zoom. Click the door or use the on-screen door button to walk between the yard and the room. The game saves the drawing, character and last position under your Windows user profile. You can return to the cottage offline.
 
 ![Inside the cottage, with the buddy on a rug and its drawing on the wall](unity/Captures/room.png)
 

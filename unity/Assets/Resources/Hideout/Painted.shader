@@ -2,7 +2,7 @@ Shader "NoteBuddy/Painted"
 {
     Properties
     {
-        _MainTex ("Illustration", 2D) = "white" {}
+        [MainTexture] _MainTex ("Illustration", 2D) = "white" {}
         _Tint ("Paint", Color) = (1,1,1,1)
         _Cutoff ("Cutout", Float) = -1
         _SrcBlend ("Source blend", Float) = 1
@@ -11,80 +11,87 @@ Shader "NoteBuddy/Painted"
     }
     SubShader
     {
-        Tags { "RenderType"="Opaque" "Queue"="Geometry" }
-        Pass
-        {
-            Tags { "LightMode"="ForwardBase" }
-            Blend [_SrcBlend] [_DstBlend]
-            ZWrite [_ZWrite]
-            CGPROGRAM
-            #pragma vertex vert
-            #pragma fragment frag
-            #pragma multi_compile_fwdbase
-            #include "UnityCG.cginc"
-            #include "Lighting.cginc"
-            #include "AutoLight.cginc"
-            sampler2D _MainTex;
+        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+        TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
+        CBUFFER_START(UnityPerMaterial)
             half4 _Tint;
             half _Cutoff;
-            struct interpolators
+        CBUFFER_END
+        struct Attributes { float3 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; half4 paint : COLOR; };
+        struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1;
+            float2 uv : TEXCOORD2; half4 paint : COLOR; };
+        Varyings Vertex(Attributes input)
+        {
+            Varyings output;
+            output.positionWS = TransformObjectToWorld(input.positionOS);
+            output.positionCS = TransformWorldToHClip(output.positionWS);
+            output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+            output.uv = input.uv;
+            output.paint = input.paint;
+            #ifndef UNITY_COLORSPACE_GAMMA
+                output.paint.rgb = SRGBToLinear(output.paint.rgb);
+            #endif
+            return output;
+        }
+        half4 Paint(Varyings input)
+        {
+            half4 albedo = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv) * input.paint * _Tint;
+            clip(albedo.a - _Cutoff);
+            return albedo;
+        }
+        ENDHLSL
+        Pass
+        {
+            Name "Paint"
+            Tags { "LightMode"="UniversalForward" }
+            Blend [_SrcBlend] [_DstBlend], One OneMinusSrcAlpha
+            ZWrite [_ZWrite]
+            HLSLPROGRAM
+            #pragma vertex Vertex
+            #pragma fragment Fragment
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            half4 Fragment(Varyings input) : SV_Target
             {
-                float4 pos : SV_POSITION;
-                float2 uv : TEXCOORD0;
-                half3 normal : TEXCOORD1;
-                half4 paint : COLOR;
-                SHADOW_COORDS(2)
-            };
-            interpolators vert(appdata_full v)
-            {
-                interpolators o;
-                o.pos = UnityObjectToClipPos(v.vertex);
-                o.uv = v.texcoord.xy;
-                o.normal = UnityObjectToWorldNormal(v.normal);
-                o.paint = v.color;
-                #ifndef UNITY_COLORSPACE_GAMMA
-                    o.paint.rgb = GammaToLinearSpace(o.paint.rgb);
-                #endif
-                TRANSFER_SHADOW(o);
-                return o;
-            }
-            half4 frag(interpolators i) : SV_Target
-            {
-                half4 albedo = tex2D(_MainTex, i.uv) * i.paint * _Tint;
-                clip(albedo.a - _Cutoff);
-                half3 n = normalize(i.normal);
+                half4 albedo = Paint(input);
+                half3 n = normalize(input.normalWS);
                 half sky = saturate(n.y * .5h + .5h);
-                half3 ambient = lerp(half3(.44h,.42h,.42h),half3(.69h,.69h,.65h),sky);
-                half sun = saturate(dot(n, _WorldSpaceLightPos0.xyz)) * SHADOW_ATTENUATION(i);
-                return half4(albedo.rgb * (ambient + sun * _LightColor0.rgb * .55h),albedo.a);
+                half3 light = lerp(half3(.44h,.42h,.42h), half3(.69h,.69h,.65h), sky);
+                Light sun = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
+                light += saturate(dot(n, sun.direction)) * sun.shadowAttenuation * sun.color * .55h;
+                #if defined(_ADDITIONAL_LIGHTS)
+                    uint count = GetAdditionalLightsCount();
+                    for (uint i = 0; i < count; ++i)
+                    {
+                        Light lamp = GetAdditionalLight(i, input.positionWS);
+                        light += lamp.color * lamp.distanceAttenuation * saturate(dot(n,lamp.direction)) * .3h;
+                    }
+                #endif
+                return half4(albedo.rgb * light, albedo.a);
             }
-            ENDCG
+            ENDHLSL
         }
         Pass
         {
+            Name "ShadowCaster"
             Tags { "LightMode"="ShadowCaster" }
-            ZWrite On ZTest LEqual
-            CGPROGRAM
-            #pragma vertex vert
-            #pragma fragment frag
-            #pragma multi_compile_shadowcaster
-            #include "UnityCG.cginc"
-            struct interpolators { V2F_SHADOW_CASTER; float2 uv : TEXCOORD1; };
-            sampler2D _MainTex;
-            float _Cutoff;
-            interpolators vert(appdata_base v)
+            ColorMask 0 ZWrite On
+            HLSLPROGRAM
+            #pragma vertex ShadowVertex
+            #pragma fragment ShadowFragment
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #include "BuddyShadowPosition.hlsl"
+            Varyings ShadowVertex(Attributes input)
             {
-                interpolators o;
-                TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
-                o.uv = v.texcoord.xy;
-                return o;
+                Varyings output = Vertex(input);
+                output.positionCS = BuddyShadowPosition(input.positionOS, input.normalOS);
+                return output;
             }
-            float4 frag(interpolators i) : SV_Target
-            {
-                clip(tex2D(_MainTex,i.uv).a - _Cutoff);
-                SHADOW_CASTER_FRAGMENT(i)
-            }
-            ENDCG
+            half4 ShadowFragment(Varyings input) : SV_Target { Paint(input); return 0; }
+            ENDHLSL
         }
     }
 }

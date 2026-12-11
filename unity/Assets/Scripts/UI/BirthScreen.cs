@@ -15,7 +15,12 @@ namespace NoteBuddy.UnityGame
         private SketchPage page;
         private GameReply record;
         private HideoutWorld world;
-        private Texture2D original, model;
+        private Texture2D original;
+        private Texture model;
+        private GrowthTurntable birthTurntable;
+        private Texture2D studioPaper;
+        private float previewYaw;
+        private int previewDrag;
         private string previewError, failure, lastOp, working, chosenName = "", phase = "loading";
         private int speciesIndex, elementIndex, pigment, brush = 1;
         private bool erasing;
@@ -29,6 +34,9 @@ namespace NoteBuddy.UnityGame
         private Vector2 registrationOffset, scroll, errorScroll;
         private Rect homeInfo, homeDoor, homeHint, homeSaveError;
         private bool narrow;
+        private bool textFocused;
+        private bool HomeKeysAvailable => phase == "born" && !textFocused && InteractionFree && !IsBusy &&
+            !settingsOpen && !resetOpen && !AdventureOpen && recoveryNotice == null && failure == null;
 
         public string CurrentPhase => phase;
         public bool IsBusy => working != null;
@@ -70,7 +78,7 @@ namespace NoteBuddy.UnityGame
             current = this;
             ink = new BookInk();
             page = new SketchPage();
-            Input.imeCompositionMode = IMECompositionMode.On;
+            Input.imeCompositionMode = IMECompositionMode.Off;
 #if UNITY_STANDALONE_WIN
             StartSmokeProbe();
 #endif
@@ -85,7 +93,7 @@ namespace NoteBuddy.UnityGame
             CloseCatalogPreview();
             ink?.Dispose();
             page?.Dispose();
-            if (model != null) Destroy(model);
+            CloseBirthPreview();
             if (original != null) Destroy(original);
             if (uploaded != null) Destroy(uploaded);
         }
@@ -134,12 +142,12 @@ namespace NoteBuddy.UnityGame
                     Texture2D decoded = DecodeImage(reply.image);
                     if (original != null) Destroy(original);
                     original = decoded;
-                    if (model != null) Destroy(model);
-                    model = null;
+                    CloseBirthPreview();
                 }
                 record = reply;
                 if (reply.phase == "born")
                 {
+                    CloseBirthPreview();
                     lastOp = "load";
                     if (world == null)
                     {
@@ -153,8 +161,8 @@ namespace NoteBuddy.UnityGame
                         world.HousingPointerOverUI = HousingUiAt;
                         world.HousingHint += value => housingMessage = value;
                         world.CareCancelled += CancelPresentation;
-                        world.CanWander = () => InteractionFree && !IsBusy && !resetOpen && !settingsOpen &&
-                            failure == null && chatInput.Length == 0 && !bubble.Visible;
+                        world.CanUseMovementKeys = () => HomeKeysAvailable;
+                        world.CanWander = () => HomeKeysAvailable && chatInput.Length == 0 && !bubble.Visible;
                     }
                     world.SetHousing(reply.housing);
                     world.Open(reply.recipeJson, original, reply.zone, reply.x, reply.z,
@@ -204,9 +212,9 @@ namespace NoteBuddy.UnityGame
                 world = null;
             }
             if (original != null) Destroy(original);
-            if (model != null) Destroy(model);
+            CloseBirthPreview();
             if (uploaded != null) Destroy(uploaded);
-            original = model = uploaded = null;
+            original = uploaded = null;
             page.Dispose();
             page = new SketchPage();
             record = null;
@@ -237,10 +245,24 @@ namespace NoteBuddy.UnityGame
             try
             {
                 previewError = null;
-                model = HideoutWorld.CreatePreview(record.recipeJson, original, record.species);
+                birthTurntable ??= new GrowthTurntable();
+                model = birthTurntable.Render(record.recipeJson, Species[speciesIndex], 1, Elements[elementIndex], previewYaw);
                 if (model == null) throw new InvalidOperationException(GameLanguage.Text("미리보기 이미지를 만들지 못했어요.", "Couldn't create the preview image."));
             }
-            catch (Exception ex) { previewError = ex.Message; }
+            catch (Exception ex) { model = null; previewError = ex.Message; }
+        }
+
+        private void CloseBirthPreview()
+        {
+            if (previewDrag != 0 && Event.current != null && GUIUtility.hotControl == previewDrag)
+                GUIUtility.hotControl = 0;
+            previewDrag = 0;
+            previewYaw = 0f;
+            model = null;
+            birthTurntable?.Dispose();
+            birthTurntable = null;
+            if (studioPaper) Destroy(studioPaper);
+            studioPaper = null;
         }
 
         private async Task RetryPreview()
@@ -282,6 +304,10 @@ namespace NoteBuddy.UnityGame
             if (resetOpen) DrawResetDialog();
             if (failure != null) DrawFailure();
             if (!string.IsNullOrEmpty(recoveryNotice)) DrawRecoveryNotice();
+            string focused = GUI.GetNameOfFocusedControl();
+            textFocused = focused == "chat.input" || focused == "name" || focused == "settings.path" || focused == "settings.model";
+            var ime = textFocused ? IMECompositionMode.On : IMECompositionMode.Off;
+            if (Input.imeCompositionMode != ime) Input.imeCompositionMode = ime;
             GUI.matrix = savedMatrix;
         }
 

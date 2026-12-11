@@ -1,0 +1,128 @@
+#if UNITY_EDITOR
+using System;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace NoteBuddy.UnityGame
+{
+    // Standalone play-mode checks in an empty scene, without opening a player's notebook.
+    public static class HideoutMovementChecks
+    {
+        private const string Pending = "NoteBuddy.HideoutMovementChecks";
+        private const string Recipe = "{\"gait\":\"biped\",\"parts\":[{\"name\":\"body\",\"joint\":\"body\",\"shape\":\"oval\",\"color\":\"#577e94\",\"p\":[0,0.5,0],\"s\":[0.7,1,0.7]}]}";
+
+        public static void Run()
+        {
+            if (!Application.isBatchMode) throw new InvalidOperationException("Run these checks in batch mode.");
+            SessionState.SetBool(Pending, true);
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            EditorApplication.EnterPlaymode();
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void AfterLoad()
+        {
+            if (!SessionState.GetBool(Pending, false)) return;
+            SessionState.EraseBool(Pending);
+            try
+            {
+                CheckTiming();
+                CheckSurfaces();
+                CheckController();
+                Debug.Log("Hideout movement checks passed.");
+                EditorApplication.Exit(0);
+            }
+            catch (Exception error) { Debug.LogException(error); EditorApplication.Exit(1); }
+        }
+
+        private static void Require(bool ok, string label)
+        {
+            if (!ok) throw new InvalidOperationException(label);
+        }
+
+        private static void CheckTiming()
+        {
+            foreach (int fps in new[] { 15, 30, 60, 144 })
+            {
+                Vector3 speed = Vector3.zero, acceleration = Vector3.zero, distance = Vector3.zero;
+                var direction = new Vector3(1, 0, 1).normalized;
+                const float pace = 2f;
+                for (int i = 0; i < fps; i++)
+                    distance += HideoutWorld.ManualDisplacement(ref speed, ref acceleration, direction * pace, pace, 1f / fps);
+                Require(Mathf.Abs(speed.magnitude - pace) < .0001f, "Full diagonal pace at " + fps);
+                // Integrating the critically damped step response loses speed * smoothTime
+                // on acceleration and covers speed * smoothTime on release.
+                Require(Mathf.Abs(distance.magnitude - 1.84f) < .0006f, "80 ms acceleration at " + fps);
+                for (int i = 0; i < fps; i++)
+                    distance += HideoutWorld.ManualDisplacement(ref speed, ref acceleration, Vector3.zero, pace, 1f / fps);
+                Require(speed == Vector3.zero && acceleration == Vector3.zero && Mathf.Abs(distance.magnitude - 2.04f) < .0006f,
+                    "100 ms release at " + fps);
+            }
+            // At one smoothTime a step from rest has moved 1 - 3/e² of the way to its target.
+            var response = Vector3.zero;
+            var rate = Vector3.zero;
+            HideoutWorld.ManualDisplacement(ref response, ref rate, Vector3.right, 1f, .08f);
+            Require(Mathf.Abs(response.x - .593994f) < .002f, "Acceleration response shape");
+            response = Vector3.right;
+            rate = Vector3.zero;
+            HideoutWorld.ManualDisplacement(ref response, ref rate, Vector3.zero, 1f, .10f);
+            Require(Mathf.Abs(response.x - .406006f) < .002f, "Release response shape");
+        }
+
+        private static void CheckSurfaces()
+        {
+            var room = new HideoutPaths(false);
+            var at = room.Slide(new Vector2(0, 2.97f), new Vector2(.4f, .4f));
+            Require(at.x > .398f && at.y <= 3.02f && room.Walkable(at), "Room wall tangent");
+            at = room.Slide(new Vector2(2.4f, .45f), new Vector2(.3f, .3f));
+            Require(at.x < 2.45f && at.y > .748f && room.Walkable(at), "Authored obstacle tangent");
+            var gap = new Vector2(3.03f, -.16f);
+            Require(room.Visible(gap, room.Slide(gap, new Vector2(.98f, .85f))), "No shortcut between adjacent obstacles");
+            room.SetFurniture(new[] { new Vector4(-.1f, .3f, 1f, 1.5f) });
+            at = room.Slide(new Vector2(-.15f, 1.1f), new Vector2(.3f, .3f));
+            Require(at.x < -.1f && at.y > 1.398f && room.Walkable(at), "Owned furniture tangent");
+
+            var yard = new HideoutPaths(true);
+            at = yard.Slide(new Vector2(2.8f, 1.27f), new Vector2(3.1f, 0));
+            Require(at.x > 5.89f && yard.Height(new Vector2(4.35f, at.y)) > .29f, "Open bridge crossing");
+            var start = new Vector2(3.2f, -1);
+            at = yard.Slide(start, new Vector2(.6f, .28f));
+            Require(at.y > start.y + .08f && at.x < 3.45f && yard.Walkable(at), "Sloped riverbank tangent");
+            var corner = new Vector2(4f, 2.95f);
+            for (int frame = 0; frame < 90; frame++)
+            {
+                corner = room.Slide(corner, new Vector2(.08f, .08f));
+                Require(room.Walkable(corner) && corner.x <= 4.02f && corner.y <= 3.02f, "Corner hold");
+            }
+        }
+
+        private static void CheckController()
+        {
+            var world = new GameObject("Movement check").AddComponent<HideoutWorld>();
+            Vector2 saved = Vector2.zero;
+            world.Open(Recipe, null, "room", 0f, 1.9f, (zone, x, y) => saved = new Vector2(x, y));
+            const float dt = 1f / 60f;
+            Vector2 old = world.CurrentPosition;
+            for (int frame = 0; frame < 36; frame++)
+                Require(world.StepManualMovement(Vector2.right, dt, out _), "Continuous manual ownership");
+            Require(Vector2.Distance(old, world.CurrentPosition) > .4f, "Held key exceeded one tap");
+            var cc = world.BuddyAnchor.GetComponent<CharacterController>();
+            var actual = world.BuddyAnchor.localPosition;
+            Require(cc && cc.enabled && Vector2.Distance(new Vector2(actual.x, -actual.z), world.CurrentPosition) < .00001f,
+                "Controller and canonical coordinates agree");
+            foreach (var behaviour in world.BuddyAnchor.GetComponentsInChildren<Behaviour>())
+                Require(behaviour.GetType().FullName != "UnityEngine.AI.NavMeshAgent" || !behaviour.enabled,
+                    "No active NavMeshAgent during manual movement");
+            for (int frame = 0; frame < 40; frame++) world.StepManualMovement(Vector2.zero, dt, out _);
+            Require(!cc.enabled && world.ManualSpeed == 0f && saved == world.CurrentPosition, "Stopped position persisted");
+            world.StepManualMovement(Vector2.right, dt, out _);
+            old = world.CurrentPosition;
+            world.CanUseMovementKeys = () => false;
+            Require(!world.StepManualMovement(Vector2.right, dt, out _) && world.CurrentPosition == old &&
+                world.ManualSpeed == 0f, "UI focus stops held input immediately");
+            UnityEngine.Object.Destroy(world.gameObject);
+        }
+    }
+}
+#endif

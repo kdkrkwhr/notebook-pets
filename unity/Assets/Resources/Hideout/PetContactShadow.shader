@@ -1,40 +1,35 @@
 Shader "NoteBuddy/Pet Contact Shadow"
 {
-    Properties
-    {
-        _Color ("Shadow color", Color) = (.22,.16,.12,.36)
-    }
+    Properties { [MainColor] _Color ("Shadow color", Color) = (.22,.16,.12,.36) }
     SubShader
     {
-        Tags { "Queue"="Transparent+1" "RenderType"="Transparent" "IgnoreProjector"="True" }
+        Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent+1" "RenderType"="Transparent" }
         Pass
         {
+            Tags { "LightMode"="SRPDefaultUnlit" }
             Blend SrcAlpha OneMinusSrcAlpha, One OneMinusSrcAlpha
             ZWrite Off
-            CGPROGRAM
-            #pragma vertex vert
-            #pragma fragment frag
-            #include "UnityCG.cginc"
-
-            fixed4 _Color;
-            struct Interpolators
+            HLSLPROGRAM
+            #pragma vertex Vertex
+            #pragma fragment Fragment
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            CBUFFER_START(UnityPerMaterial)
+                half4 _Color;
+            CBUFFER_END
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
+            Varyings Vertex(float3 positionOS : POSITION, float2 uv : TEXCOORD0)
             {
-                float4 pos : SV_POSITION;
-                float2 uv : TEXCOORD0;
-            };
-            Interpolators vert(appdata_base v)
-            {
-                Interpolators o;
-                o.pos = UnityObjectToClipPos(v.vertex);
-                o.uv = v.texcoord.xy * 2 - 1;
+                Varyings o;
+                o.positionCS = TransformObjectToHClip(positionOS);
+                o.uv = uv * 2 - 1;
                 return o;
             }
-            fixed4 frag(Interpolators i) : SV_Target
+            half4 Fragment(Varyings i) : SV_Target
             {
                 half fade = 1 - smoothstep(0, 1, length(i.uv));
-                return fixed4(_Color.rgb, _Color.a * fade);
+                return half4(_Color.rgb, _Color.a * fade);
             }
-            ENDCG
+            ENDHLSL
         }
     }
 }

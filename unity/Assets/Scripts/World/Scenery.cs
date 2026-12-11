@@ -146,6 +146,13 @@ namespace NoteBuddy.UnityGame
             Resources.UnloadAsset(asset);
         }
 
+        internal void IgnoreSampledFloors(CharacterController controller)
+        {
+            // SampleFloor already includes these meshes in the target height. Their vertical
+            // edges (in particular individual bridge planks) aren't walls in the route data.
+            foreach (var surface in floors) Physics.IgnoreCollision(controller, surface);
+        }
+
         // The route supplies the nominal floor and bridge height. Sample just the
         // walkable dressing so a foot or blob lands on top of a stone, mat or plank.
         public Vector3 SampleFloor(Vector3 nominal, out Vector3 normal)

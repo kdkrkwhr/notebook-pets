@@ -78,13 +78,20 @@ namespace NoteBuddy.UnityGame
 
         public static RecipeBuddy Spawn(Transform parent, string json, string species, int layer, bool showShadow,
                                         int stage, string element)
+            => SpawnModel(parent, json, species, layer, showShadow, Mathf.Clamp(stage, 1, 4), element);
+
+        internal static RecipeBuddy SpawnAlbumEgg(Transform parent, string json, int layer, string element)
+            => SpawnModel(parent, json, null, layer, false, 0, element);
+
+        private static RecipeBuddy SpawnModel(Transform parent, string json, string species, int layer, bool showShadow,
+                                              int stage, string element)
         {
             var prefab = Resources.Load<GameObject>("RecipeBuddy");
             var root = Instantiate(prefab, parent, false);
             try
             {
                 var actor = root.GetComponent<RecipeBuddy>();
-                actor.growthStage = Mathf.Clamp(stage, 1, 4);
+                actor.growthStage = stage;
                 actor.recipeJson = json;
                 actor.speciesKey = species;
                 actor.elementKey = element;
@@ -109,7 +116,7 @@ namespace NoteBuddy.UnityGame
             string gait = (string)recipe["gait"];
             if (parts == null || parts.Count < 1 || parts.Count > 60 ||
                 (gait != "hover" && gait != "biped" && gait != "quadruped")) throw Invalid();
-            hover = gait == "hover";
+            hover = gait == "hover" || growthStage == 1 && (species == "ghost" || species == "fairy");
             presentation = new GameObject("Presentation").transform;
             presentation.SetParent(transform, false);
             var visual = new GameObject("Visual Root").transform;
@@ -118,10 +125,15 @@ namespace NoteBuddy.UnityGame
             motion.SetParent(visual,false);
             enhancer = GetComponent<PetVisualEnhancer>();
             Animator = GetComponent<PetProceduralAnimator>();
-            foreach (JToken part in parts) BuildPart(part,layer);
+            var drawing = new List<RecipePiece>(parts.Count);
+            foreach (JToken part in parts) drawing.Add(ReadPiece(part));
+            bool juvenile = growthStage == 1;
+            if (juvenile) BuildJuvenile(drawing, species, layer);
+            else foreach (var part in drawing) BuildPart(part, layer);
             joints.TryGetValue("body", out var body);
             joints.TryGetValue("tail", out var tail);
-            var rig = new PetSegmentRig(motion, body?.Bone, tail?.Bone, motion.GetComponentsInChildren<MeshFilter>());
+            var rig = juvenile ? new PetSegmentRig() :
+                new PetSegmentRig(motion, body?.Bone, tail?.Bone, motion.GetComponentsInChildren<MeshFilter>());
 
             var all = new Bounds();
             bool firstJoint = true;
@@ -151,11 +163,12 @@ namespace NoteBuddy.UnityGame
                 foreach (Transform piece in joint.Bone) piece.localPosition -= joint.Pivot;
             }
             float baseScale = 1.36f / Mathf.Max(.02f,all.size.y);
-            scale = baseScale * (1f + .105f * (growthStage - 1));
+            scale = baseScale * (1f + .105f * Mathf.Max(0, growthStage - 1));
             BodyHeight = all.size.y * scale;
             var torso = FindGrowthJoint();
             FaceHeight = Mathf.Clamp((torso.RestBounds.center.y + torso.RestBounds.extents.y * .36f - all.min.y) * scale,
                 BodyHeight * .3f, BodyHeight * .93f);
+            if (juvenile) FaceHeight = (JuvenileEyeHeight - all.min.y) * scale;
             if (growthStage > 1) Grow(torso, all.size.y, layer);
             FeedingReach = Mathf.Clamp(all.extents.z * scale + .16f, .55f, 1.5f);
             motion.localPosition = new Vector3(-all.center.x, -all.min.y, -all.center.z) * scale;
@@ -164,10 +177,11 @@ namespace NoteBuddy.UnityGame
             Speed = hover || shortest >= 10 ? 1.6f : stride * baseScale / .84f * 2.35f;
             partRenderers = motion.GetComponentsInChildren<MeshRenderer>();
             Equipment = gameObject.AddComponent<PetEquipmentManager>();
-            if (!joints.ContainsKey("body")) Equipment.BindMissingBody(motion, all);
+            bool wearsBodyItems = drawing.Exists(part => part.Bone == "body");
+            if (!wearsBodyItems) Equipment.BindMissingBody(motion, all);
             foreach (var joint in joints.Values)
             {
-                if (joint.Body) Equipment.BindBody(joint.Bone, joint.RestBounds, joint.Pivot);
+                if (joint.Body && wearsBodyItems) Equipment.BindBody(joint.Bone, joint.RestBounds, joint.Pivot);
                 if (joint.Leg || joint.Arm)
                     Equipment.BindLimb(joint.Bone, joint.Foot - joint.Pivot, joint.RestBounds.size);
             }
@@ -188,10 +202,15 @@ namespace NoteBuddy.UnityGame
                 }
             }
             Equipment.BindAura(motion, visualBounds);
-            rig.BindLinks(motion, body?.Bone, tail?.Bone);
+            if (juvenile)
+            {
+                GroupJuvenileEyes(body.Bone);
+                if (tail != null) rig.BindJuvenileTail(motion, tail.Bone);
+            }
+            else rig.BindLinks(motion, body?.Bone, tail?.Bone);
             foreach (var joint in joints.Values)
             {
-                if (joint.Leg || joint.Arm || joint.Crest)
+                if (!juvenile && (joint.Leg || joint.Arm || joint.Crest))
                     rig.Attach(motion, joint.Bone, joint.Crest);
                 joint.RestLocalPosition = joint.Bone.localPosition;
             }
@@ -208,6 +227,11 @@ namespace NoteBuddy.UnityGame
         public void SetGround(Vector3 position, Vector3 normal)
         {
             transform.localPosition = position;
+            SetGroundNormal(normal);
+        }
+
+        internal void SetGroundNormal(Vector3 normal)
+        {
             groundNormal = (transform.parent ? transform.parent.TransformDirection(normal) : normal).normalized;
             if (groundNormal.sqrMagnitude < .5f) groundNormal = Vector3.up;
             enhancer.SetGroundNormal(normal);
@@ -276,12 +300,45 @@ namespace NoteBuddy.UnityGame
             return false;
         }
 
-        private void BuildPart(JToken part, int layer)
+        private sealed class RecipePiece
+        {
+            public string Name, Bone, Shape;
+            public Color Color;
+            public Vector3 Position, Size;
+            public Quaternion Rotation;
+            public Vector3[] Points;
+            public float Radius;
+        }
+
+        private static RecipePiece ReadPiece(JToken part)
         {
             if (!(part is JObject)) throw Invalid();
             string boneName = (string)part["joint"], kind = (string)part["shape"], hex = (string)part["color"];
             if (!ValidJoints.Contains(boneName) || !ValidShapes.Contains(kind) || hex == null || hex.Length != 7 ||
-                hex[0] != '#' || !ColorUtility.TryParseHtmlString(hex,out var color)) throw Invalid();
+                hex[0] != '#' || !ColorUtility.TryParseHtmlString(hex, out var color)) throw Invalid();
+            var piece = new RecipePiece { Name = (string)part["name"] ?? kind, Bone = boneName, Shape = kind, Color = color };
+            if (kind == "stroke")
+            {
+                if (!(part["points"] is JArray coords) || coords.Count < 2 || coords.Count > 12) throw Invalid();
+                piece.Points = new Vector3[coords.Count];
+                for (int i = 0; i < coords.Count; i++) piece.Points[i] = Mirror(ReadVector(coords[i], 5));
+                piece.Radius = (float?)part["radius"] ?? 0;
+                if (!(piece.Radius > 0 && piece.Radius <= 1)) throw Invalid();
+            }
+            else
+            {
+                piece.Position = Mirror(ReadVector(part["p"], 5));
+                piece.Size = ReadVector(part["s"], 5, true);
+                Vector3 rot = part["r"] == null ? Vector3.zero : ReadVector(part["r"], 360);
+                piece.Rotation = Quaternion.AngleAxis(-rot.x, Vector3.right) *
+                    Quaternion.AngleAxis(-rot.y, Vector3.up) * Quaternion.AngleAxis(rot.z, Vector3.forward);
+            }
+            return piece;
+        }
+
+        private Transform BuildPart(RecipePiece piece, int layer)
+        {
+            string boneName = piece.Bone, kind = piece.Shape;
             if (!joints.TryGetValue(boneName,out var joint))
             {
                 var bone = new GameObject(boneName).transform;
@@ -293,38 +350,36 @@ namespace NoteBuddy.UnityGame
                     Crest = boneName == "crest", Tail = boneName == "tail", Body = boneName == "body" };
                 joints.Add(boneName,joint);
             }
-            var obj = new GameObject((string)part["name"] ?? kind) { layer = layer };
-            obj.transform.SetParent(joint.Bone,false);
-            if (!paints.TryGetValue(hex,out var paint))
+            var obj = new GameObject(piece.Name) { layer = layer };
+            obj.transform.SetParent(joint.Bone, false);
+            string hex = ColorUtility.ToHtmlStringRGB(piece.Color);
+            if (!paints.TryGetValue(hex, out var paint))
             {
-                paint = enhancer.CreatePetMaterial(color);
-                paints.Add(hex,paint); owned.Add(paint);
+                paint = enhancer.CreatePetMaterial(piece.Color, growthStage == 1);
+                paints.Add(hex, paint);
+                owned.Add(paint);
             }
             Mesh mesh;
             if (kind == "stroke")
             {
-                if (!(part["points"] is JArray coords) || coords.Count < 2 || coords.Count > 12) throw Invalid();
-                var points = new Vector3[coords.Count];
-                for (int i = 0; i < points.Length; i++) points[i] = Mirror(ReadVector(coords[i],5));
-                float radius = (float?)part["radius"] ?? 0;
-                if (!(radius > 0 && radius <= 1)) throw Invalid();
-                mesh = BuddyGeometry.Stroke(points,radius); owned.Add(mesh);
+                mesh = BuddyGeometry.Stroke(piece.Points, piece.Radius, growthStage == 1 ? 32 : 8);
+                owned.Add(mesh);
             }
             else
             {
-                if (!solids.TryGetValue(kind,out mesh))
+                if (!solids.TryGetValue(kind, out mesh))
                 {
                     mesh = BuddyGeometry.Solid(kind);
-                    solids.Add(kind,mesh); owned.Add(mesh);
+                    solids.Add(kind, mesh);
+                    owned.Add(mesh);
                 }
-                obj.transform.localPosition = Mirror(ReadVector(part["p"],5));
-                obj.transform.localScale = ReadVector(part["s"],5,true);
-                Vector3 rot = part["r"] == null ? Vector3.zero : ReadVector(part["r"],360);
-                obj.transform.localRotation = Quaternion.AngleAxis(-rot.x,Vector3.right) *
-                    Quaternion.AngleAxis(-rot.y,Vector3.up) * Quaternion.AngleAxis(rot.z,Vector3.forward);
+                obj.transform.localPosition = piece.Position;
+                obj.transform.localScale = piece.Size;
+                obj.transform.localRotation = piece.Rotation;
             }
             obj.AddComponent<MeshFilter>().sharedMesh = mesh;
             obj.AddComponent<MeshRenderer>().sharedMaterial = paint;
+            return obj.transform;
         }
 
         public void Pose(float dt, Vector3 planarVelocity, Camera idleView = null)

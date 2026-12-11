@@ -556,10 +556,10 @@ class Smoke:
             self.observe(lambda s:not s['uploadMode'] and s['hasInk'], 'finished drawing')
             self.capture('02-drawing')
         ready = self.state()
-        self.require(ready['provider'] == self.args.provider, 'The analysis control uses the wrong profile.')
+        self.require(ready['provider'] == self.args.provider, 'The selected chat profile changed before figurine creation.')
         self.remember(analysisInput=dict(provider=ready['provider'], uploadMode=ready['uploadMode'],
                                          uploadReady=ready['uploadReady'], canvasHasInk=ready['hasInk']))
-        print('Sending one analysis request via ' + self.args.provider, flush=True)
+        print('Building one offline figurine', flush=True)
         self.click('analyze')
         self.analyze_clicks += 1
         self.remember(provider=self.args.provider, analyzeClicks=1)
@@ -706,7 +706,7 @@ def main():
     parser.add_argument('--cli-path', type=Path, help='Explicit executable for the provider profile; defaults to the detected installation')
     parser.add_argument('--model', default='', help='Provider model ID; the empty default uses the CLI default')
     parser.add_argument('--name', default='잉크별', help='Name typed into the real review form')
-    parser.add_argument('--timeout', type=int, default=350, help='Seconds to wait for the one explicit AI analysis')
+    parser.add_argument('--timeout', type=int, default=350, help='Seconds to wait for local figurine creation')
     args = parser.parse_args()
     if sys.platform != 'win32':
         parser.error('The Windows desktop player requires Windows.')

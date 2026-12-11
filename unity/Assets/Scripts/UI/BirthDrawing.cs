@@ -147,12 +147,13 @@ namespace NoteBuddy.UnityGame
             bool ready = uploadMode ? uploaded != null : page.HasInk;
             ink.Text(new Rect(x, second.y + 11, width, 32), GameLanguage.Text("3D 버디 생성", "Create a 3D Buddy"), 20, Forest, true);
             bool compact = second.height < 225;
-            if (!compact) ink.Text(new Rect(x, second.y + 52, width, 23), GameLanguage.Text("활성 AI", "Active AI"), 13, Dim);
-            string modelName = settings.Profile(settings.active).model;
-            ink.Text(new Rect(x, second.y + (compact ? 45 : 77), width, 35), (compact ? GameLanguage.Text("활성 AI  ·  ", "Active AI  ·  ") : "") + AiLabel(settings.active) +
-                (string.IsNullOrEmpty(modelName) ? "" : " · " + modelName), 18, Forest, true);
-            string hint = working == "analyze" ? GameLanguage.Text("버디의 모습을 만드는 중이에요.", "Your buddy is taking shape.") : ready ?
-                GameLanguage.Text("생성을 누르면 활성 AI에 이 그림을 한 번 보냅니다.", "Creating your buddy sends this drawing to your selected AI once.") : uploadMode ? GameLanguage.Text("사용할 이미지 파일을 골라 주세요.", "Choose an image for your buddy.") : GameLanguage.Text("공책에 버디를 그려 주세요.", "Draw your buddy in the sketchbook.");
+            ink.Text(new Rect(x, second.y + (compact ? 44 : 64), width, 38),
+                GameLanguage.Text("내 그림으로 만든 아기 피규어", "A Baby Figurine from Your Drawing"), 17, Forest, true);
+            string hint = ready
+                ? GameLanguage.Text("이 PC에서 그림의 색과 특징으로 만듭니다. 다음 장에서 종족을 바꿀 수 있어요.",
+                    "Made on this PC from your drawing’s colors and features. You can change the species on the next page.")
+                : uploadMode ? GameLanguage.Text("사용할 이미지 파일을 골라 주세요.", "Choose an image for your buddy.")
+                : GameLanguage.Text("공책에 버디를 그려 주세요.", "Draw your buddy in the sketchbook.");
             float hintY = compact ? 82 : 118;
             ink.Text(new Rect(x, second.y + hintY, width, second.height - hintY - 66), hint,
                 13, Dim, wrap:true);
@@ -160,7 +161,8 @@ namespace NoteBuddy.UnityGame
             if (Action("analyze", submit, working == "analyze" ? GameLanguage.Text("버디 생성 중…", "Creating buddy…") : GameLanguage.Text("이 그림으로 버디 만들기", "Bring My Drawing to Life"), ready, primary:true))
             {
                 page.End();
-                _ = Request(new GameRequest { op = "analyze",
+                _ = Request(new GameRequest { op = "analyze", offlineDesign = true,
+                    localDesign = DrawingFeatures.Read(uploadMode ? uploaded : page.Texture),
                     image = uploadMode ? uploadPng : Convert.ToBase64String(ImageConversion.EncodeToPNG(page.Texture)) });
             }
         }
