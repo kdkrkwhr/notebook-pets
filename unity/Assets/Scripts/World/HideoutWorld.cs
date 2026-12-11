@@ -12,6 +12,7 @@ namespace NoteBuddy.UnityGame
         private const float HomeCameraDistance = 27f;
         private Camera view;
         private Light sun;
+        private AtelierVisualMaster visuals;
         private Transform stage;
         private Scenery yard, room;
         private RecipeBuddy pet;
@@ -191,8 +192,8 @@ namespace NoteBuddy.UnityGame
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = .68f;
             sun.shadowBias = .035f; sun.shadowNormalBias = .12f;
-            sun.shadowResolution = LightShadowResolution.High;
 
+            visuals = AtelierVisualMaster.Attach(view, sun);
             stage = GameObject.CreatePrimitive(PrimitiveType.Plane).transform;
             stage.name = "공책 배경";
             stage.SetParent(transform,false);
@@ -246,6 +247,7 @@ namespace NoteBuddy.UnityGame
 
         private void Enter(string zone,Vector2 at,bool persist)
         {
+            ExitPhotoMode();
             EndManualMovement();
             CancelCare();
             touch.Clear();
@@ -279,6 +281,7 @@ namespace NoteBuddy.UnityGame
             bookPaper.SetFloat("_Room",outside ? 0 : 1);
             var towardSun = outside ? new Vector3(-8,15,-9) : new Vector3(3,10,-7);
             sun.transform.rotation = Quaternion.LookRotation(-towardSun,Vector3.up);
+            visuals.SetZone(zone, room ? room.transform : null);
             yaw = outside ? .39f : .42f; elevation = outside ? .48f : .53f; zoom = 1;
             CameraPose();
             dirty = persist || location != at;
@@ -716,6 +719,7 @@ namespace NoteBuddy.UnityGame
         private void Update()
         {
             if (!pet || Zone == null) return;
+            if (UpdatePhotoCapture()) return;
             if (evolution != null) { AdvanceEvolution(); return; }
             float dt = Mathf.Min(Time.deltaTime,.12f);
             juice.Advance(dt); chatCloseup=Mathf.Max(0,chatCloseup-dt);
@@ -872,6 +876,7 @@ namespace NoteBuddy.UnityGame
         }
         private void OnDisable()
         {
+            ExitPhotoMode();
             EndManualMovement();
             EndHousingEdit();
             EndEvolution();
@@ -885,6 +890,8 @@ namespace NoteBuddy.UnityGame
         private void OnDestroy()
         {
             DisposeHousing();
+            if (desktopPaperPaint) Destroy(desktopPaperPaint);
+            if (desktopPaperMesh) Destroy(desktopPaperMesh);
             if (bookPaper) Destroy(bookPaper);
             if (markerPaint) Destroy(markerPaint);
             if (markerMesh) Destroy(markerMesh);

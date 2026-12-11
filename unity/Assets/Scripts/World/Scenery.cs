@@ -47,6 +47,8 @@ namespace NoteBuddy.UnityGame
         {
             var asset = Resources.Load<TextAsset>("Hideout/" + zone);
             if (!asset) throw new InvalidDataException(GameLanguage.Text("은신처 리소스를 찾을 수 없습니다: ", "Couldn't find the hideout assets for ") + zone);
+            var timber = StorybookScenery.Surface(StorybookScenery.Finish.Timber, owned);
+            var paving = zone == "yard" ? StorybookScenery.Surface(StorybookScenery.Finish.Paving, owned) : null;
             using (var reader = new BinaryReader(new MemoryStream(asset.bytes, false)))
             {
                 if (Encoding.ASCII.GetString(reader.ReadBytes(4)) != "NBW1")
@@ -70,8 +72,11 @@ namespace NoteBuddy.UnityGame
                     int texture = reader.ReadInt32();
                     byte alphaMode = reader.ReadByte();
                     float cutoff = reader.ReadSingle();
-                    var material = Paint();
-                    owned.Add(material);
+                    Material material;
+                    if (texture < 0 && alphaMode == 0) material = timber;
+                    else if (zone == "yard" && alphaMode == 1)
+                        material = StorybookScenery.Surface(StorybookScenery.Finish.Meadow, owned);
+                    else { material = Paint(); owned.Add(material); }
                     if (texture >= 0) material.mainTexture = textures[texture];
                     if (alphaMode == 1)
                     {
@@ -90,7 +95,8 @@ namespace NoteBuddy.UnityGame
                     int vertices = reader.ReadInt32(), corners = reader.ReadInt32();
                     var mesh = new Mesh { name = path };
                     owned.Add(mesh);
-                    mesh.vertices = ReadVectors(reader, vertices);
+                    var positions = ReadVectors(reader, vertices);
+                    mesh.vertices = positions;
                     mesh.normals = ReadVectors(reader, vertices);
                     var uvs = new Vector2[vertices];
                     for (int j = 0; j < vertices; j++)
@@ -113,6 +119,8 @@ namespace NoteBuddy.UnityGame
                     obj.transform.SetParent(transform, false);
                     obj.AddComponent<MeshFilter>().sharedMesh = mesh;
                     var renderer = obj.AddComponent<MeshRenderer>();
+                    if (path.Contains("/디딤돌/")) material = paving;
+                    if (path.Contains("/물가와 돌다리/")) StorybookScenery.Creek(transform, owned, positions, colors);
                     renderer.sharedMaterial = material;
                     if (path.Contains("/디딤돌/") || path.Contains("/물가와 돌다리/") ||
                         path.Contains("/현관 매트/") || path.EndsWith("/직조 러그", StringComparison.Ordinal))
@@ -144,6 +152,8 @@ namespace NoteBuddy.UnityGame
                 }
             }
             Resources.UnloadAsset(asset);
+            if (zone == "yard") StorybookScenery.PlantYard(transform, owned, timber);
+            else StorybookScenery.Cabin(transform, owned, timber);
         }
 
         internal void AddFloor(MeshCollider surface) => floors.Add(surface);

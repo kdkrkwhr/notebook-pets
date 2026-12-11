@@ -7,7 +7,9 @@ namespace NoteBuddy.UnityGame
     {
         // Fixed world scale keeps a standing 1.36-unit recipe about 120 pixels
         // tall even on an ultrawide desktop or when the taskbar changes size.
-        private const float DesktopPixelsPerUnit = 96f;
+        private float DesktopPixelsPerUnit => 96f * desktopPetScale;
+        private float desktopPetScale = 1;
+        private bool desktopPaper;
         private bool desktop;
         private Vector2 desktopFoot, homeLocation;
         private float desktopSpeed, homeFacing;
@@ -17,6 +19,10 @@ namespace NoteBuddy.UnityGame
         {
             if (ActivityBlocked || !pet || !view || Zone == null || !isActiveAndEnabled) return;
             if (desktop) { PoseDesktop(footPixels, 0); return; }
+            ExitPhotoMode();
+            visuals.SetWorldVisible(false);
+            desktopPetScale = DesktopAppearance.Scale;
+            desktopPaper = DesktopAppearance.Paper;
             EndHousingEdit();
             CancelCare();
             touch.Clear();
@@ -55,6 +61,7 @@ namespace NoteBuddy.UnityGame
             Vector2 offset = (desktopFoot - view.pixelRect.center) / DesktopPixelsPerUnit;
             cameraPose.position = transform.position - cameraPose.forward * 27f - cameraPose.right * offset.x - cameraPose.up * offset.y;
             pet.Segments.SetScreenFloor(view, DesktopPetOverlay.GroundLine);
+            UpdateDesktopPaper();
         }
 
         private List<Vector2> DesktopServingRoute(out Vector2 meal)
@@ -81,6 +88,8 @@ namespace NoteBuddy.UnityGame
             StopWalking();
             effects.Clear();
             desktop = false;
+            if (paperBacking) paperBacking.SetActive(false);
+            visuals.SetWorldVisible(true);
             pet.Segments.SetScreenFloor(null, 0f);
             desktopSpeed = 0;
             location = homeLocation;

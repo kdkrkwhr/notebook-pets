@@ -19,7 +19,6 @@ namespace NoteBuddy.UnityGame
         private float shownCoins, startingCoins, coinAnimationTime;
         private int coinTarget = -1;
         private Vector2 workScroll;
-        private Rect workButton;
         private VillageRole? journalHost;
         private bool boughtAccessory, boughtFurniture;
 

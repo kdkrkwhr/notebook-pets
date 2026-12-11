@@ -2,7 +2,7 @@
 
 Walk east from the cottage, cross the creek, then pass through the timber arch. Hold WASD or the arrow keys, or click a clear patch of ground. Click a villager to approach them, or press **F** within three metres. Drag to orbit the camera and scroll to zoom.
 
-![Atelier Village with the cottage footbridge, stalls, fountain, residents and hilltop portal](Captures/atelier-village.png)
+![Atelier Village with market stalls, the fountain and its residents](Captures/0.7.0/square.jpg)
 
 ## Village directory
 
@@ -23,7 +23,7 @@ The camera follows the buddy as it crosses the arch. The hill rises 1.45 units b
 
 ## Work and the village shops
 
-Open **Buddy Work** at home or talk to Oliver. Enter a writing, translation or planning task and select **Quick** or **Thorough**. Your active Claude Code or Codex CLI returns a written answer. The notebook keeps it ready to rate across restarts. The elapsed time is measured by the service.
+Open **Journal → Buddy Work** at home or talk to Oliver. Enter a writing, translation or planning task and select **Quick** or **Thorough**. Your active Claude Code or Codex CLI returns a written answer. The notebook keeps it ready to rate across restarts. The elapsed time is measured by the service.
 
 | Rating and mode | Under 15 s | 15–44 s | 45 s and over |
 | --- | --- | --- | --- |

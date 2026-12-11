@@ -24,11 +24,26 @@ namespace NoteBuddy.UnityGame
         private int[] elements = Array.Empty<int>(), pageOffsets = Array.Empty<int>();
         private int pageStart, pageEnd, revealed, layoutWidth, layoutLines;
         private float pageSince, readUntil;
+        private bool photoHidden;
+        private float photoStarted;
         private Vector2 cardSize;
 
         public bool Visible => canvas && canvas.isActiveAndEnabled;
         public event Action Spoke;
         public Rect ScreenBounds { get; private set; }
+
+        internal void SetPhotoHidden(bool hidden)
+        {
+            if (hidden == photoHidden) return;
+            photoHidden = hidden;
+            if (hidden) photoStarted = Time.unscaledTime;
+            else
+            {
+                float elapsed = Time.unscaledTime - photoStarted;
+                pageSince += elapsed;
+                if (readUntil > 0) readUntil += elapsed;
+            }
+        }
 
         public void Bind(Camera camera, Func<Vector3> anchor)
         {
@@ -44,7 +59,7 @@ namespace NoteBuddy.UnityGame
             AtelierAudio.Current?.Bubble();
             thinking = true;
             Spoke?.Invoke();
-            pageSince = Time.unscaledTime;
+            pageSince = photoHidden ? photoStarted : Time.unscaledTime;
             Refresh();
         }
 
@@ -117,7 +132,7 @@ namespace NoteBuddy.UnityGame
 
         private void Refresh()
         {
-            if ((!thinking && message.Length == 0) || !view || head == null || !isActiveAndEnabled) return;
+            if (photoHidden || (!thinking && message.Length == 0) || !view || head == null || !isActiveAndEnabled) return;
             Vector3 anchor = view.WorldToScreenPoint(head());
             Rect viewport = view.pixelRect;
             if (anchor.z <= 0 || viewport.width < 72 || viewport.height < 64)

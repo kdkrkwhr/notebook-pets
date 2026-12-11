@@ -5,14 +5,6 @@ namespace NoteBuddy.UnityGame
 {
     public sealed partial class BirthScreen
     {
-        private void DrawWorkButton()
-        {
-            float y = Mathf.Max(homeInfo.yMax, homeSaveError.yMax) + 7;
-            workButton = new Rect(world.InVillage ? homeInfo.x : housingButton.xMax + 6, y, 124, 34);
-            if (Action("work.open", workButton, GameLanguage.Text("업무 시키기", "Buddy Work"),
-                InteractionFree && !world.InteractionBusy)) OpenBuddyWork();
-        }
-
         private void DrawBuddyWork()
         {
             Fill(new Rect(0, 0, vw, vh), Sage);

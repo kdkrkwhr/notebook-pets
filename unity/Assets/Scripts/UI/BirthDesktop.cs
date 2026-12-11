@@ -14,13 +14,12 @@ namespace NoteBuddy.UnityGame
 
         private void DrawDesktopButton()
         {
-            desktopButton = new Rect(homeReset.x, homeReset.yMax + 6, homeReset.width, 34);
 #if UNITY_EDITOR
             string label = GameLanguage.Text("바탕화면 미리보기", "Desktop Preview");
 #else
             string label = GameLanguage.Text("밖으로 부르기", "Visit Desktop");
 #endif
-            if (!Action("desktop.open", desktopButton, label, InteractionFree)) return;
+            if (!HudButton("desktop.open", desktopButton, HudIcon.Desktop, narrow ? "" : GameLanguage.Text("바탕화면","Desktop"), label, InteractionFree)) return;
             try
             {
                 if (!desktop)
@@ -42,7 +41,7 @@ namespace NoteBuddy.UnityGame
             if (!panelWasOpen) openingSpeechBounds = bubble && bubble.Visible ? bubble.ScreenBounds : Rect.zero;
             panelWasOpen = true;
             float width = Mathf.Min(vw - 16, chat ? 360 : 204);
-            float height = chat ? 81 : 210;
+            float height = chat ? 81 : 174;
             Vector2 foot = new Vector2(desktop.Foot.x, Screen.height - desktop.Foot.y) / scale;
             float right = foot.x + 58, leftEdge = foot.x - 58;
             if (openingSpeechBounds.width > 0)
@@ -75,7 +74,6 @@ namespace NoteBuddy.UnityGame
             { desktop.OpenChat(); focusDesktopChat = true; }
             if (Action("desktop.return", new Rect(left, panel.y + 125, inner, 37), GameLanguage.Text("마이홈으로 돌아가기", "Return Home"),
                 !world.InteractionBusy, primary:true)) desktop.Leave();
-            DrawLanguageToggle("language.toggle", new Rect(left, panel.y + 167, inner, 33));
         }
     }
 }

@@ -120,9 +120,9 @@ namespace NoteBuddy.UnityGame
 
         private void DrawHousingButton()
         {
-            housingButton = new Rect(homeInfo.x, Mathf.Max(homeInfo.yMax, homeSaveError.yMax) + 7, 131, 34);
+            housingButton = new Rect(homeInfo.x, Mathf.Max(homeInfo.yMax, homeSaveError.yMax) + 5, 109, 29);
             if (world.InVillage) { housingButton = default; return; }
-            if (Action("housing.open", housingButton, GameLanguage.Text("방 꾸미기", "Decorate"), InteractionFree && !world.InteractionBusy))
+            if (HudButton("housing.open",housingButton,HudIcon.Brush,GameLanguage.Text("방 꾸미기","Decorate"),GameLanguage.Text("방 꾸미기","Decorate"),InteractionFree && !world.InteractionBusy))
                 OpenHousing();
         }
 
