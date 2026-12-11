@@ -1,6 +1,6 @@
 # NoteBuddy Atelier
 
-**Windows x64 · Game 0.4.1 · Unity 6000.3.30f1**　[한국어](README.md)
+**Windows x64 · Game 0.4.2 · Unity 6000.3.30f1**　[한국어](README.md)
 
 Draw a buddy in your notebook and meet it as a 3D character. Click the yard to watch it find a path across the creek. Follow it through the book-roof cottage door to see your drawing framed on the wall.
 

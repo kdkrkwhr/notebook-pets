@@ -40,6 +40,7 @@ namespace NoteBuddy.UnityGame
         public event Action CareCancelled;
         public Func<bool> CanWander { private get; set; }
         public bool InteractionBusy => carePhase != CarePhase.None;
+        internal void Greet() { if (pet) pet.Segments.Greet(); }
         public Camera ViewCamera => view;
         public Transform BuddyAnchor => pet ? pet.transform : null;
         public Vector3 BubbleAnchorPosition => pet ? pet.transform.position + Vector3.up * (pet.BodyHeight + .1f + pet.Animator.HeightAboveGround) : transform.position;
@@ -285,6 +286,7 @@ namespace NoteBuddy.UnityGame
             nextSymbol = .08f;
             symbolsEmitted = 0;
             pet.Animator.PlayCare(careAction, performDuration);
+            if (careAction == "pet") Greet();
             AtelierAudio.Current?.Care(careAction);
         }
 
@@ -430,7 +432,7 @@ namespace NoteBuddy.UnityGame
             if (!pet || Zone == null) return;
             if (evolution != null) { AdvanceEvolution(); return; }
             float dt = Mathf.Min(Time.deltaTime,.12f);
-            if (activityPaused) { pet.Pose(dt, Vector3.zero); return; }
+            if (activityPaused) { pet.Pose(dt, Vector3.zero, view); return; }
             if (!desktop)
             {
                 ReadInput();
@@ -474,7 +476,7 @@ namespace NoteBuddy.UnityGame
             }
             StepCare(dt);
             float previousStride = pet.Animator.StridePhase;
-            pet.Pose(dt,velocity);
+            pet.Pose(dt,velocity, InteractionBusy ? null : view);
             if (!desktop && !pet.Hovers && pet.Animator.StridePhase < previousStride && velocity.sqrMagnitude > .0001f)
                 AtelierAudio.Current?.Footstep();
             effects.Step(dt, view);

@@ -27,6 +27,7 @@ namespace NoteBuddy.UnityGame
         private Vector2 cardSize;
 
         public bool Visible => canvas && canvas.isActiveAndEnabled;
+        public event Action Spoke;
         public Rect ScreenBounds { get; private set; }
 
         public void Bind(Camera camera, Func<Vector3> anchor)
@@ -42,6 +43,7 @@ namespace NoteBuddy.UnityGame
             Dismiss();
             AtelierAudio.Current?.Bubble();
             thinking = true;
+            Spoke?.Invoke();
             pageSince = Time.unscaledTime;
             Refresh();
         }
@@ -51,6 +53,7 @@ namespace NoteBuddy.UnityGame
             bool alreadyVisible = Visible;
             Dismiss();
             if (string.IsNullOrWhiteSpace(line)) return;
+            Spoke?.Invoke();
             if (!alreadyVisible) AtelierAudio.Current?.Bubble();
             message = line.Trim().Replace("\r\n", "\n").Replace('\r', '\n').Normalize();
             elements = StringInfo.ParseCombiningCharacters(message);

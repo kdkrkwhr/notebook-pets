@@ -25,6 +25,9 @@ Shapes are oval, box, cone (point at +Y), leaf (both ends pointed, long axis Y),
 A curved marking uses {"name":"label","shape":"stroke","joint":"body","points":[[x,y,z],...],
 "radius":0.025,"color":"#RRGGBB"}. Use 2–12 points for a stroke. Joints: body, crest, tail,
 armL, armR, legFL, legFR, legBL, legBR. Facial features belong to body. Left is negative X.
+For a visibly segmented creature, label its head "Head", successive trunk volumes "Body Segment 01",
+"Body Segment 02", etc., and its tail volumes "Tail 01" through "TailEnd" in anatomical order.
+Keep markings separate. Only represent segments actually visible in the drawing.
 Assign each walking limb and paw to its own joint: biped legFL/legFR, quadruped all four legs
 on two distinct Z planes. Keep dominant colors recognizable in daylight. No markdown or commentary."""
 

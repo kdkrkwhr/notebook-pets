@@ -53,6 +53,7 @@ namespace NoteBuddy.UnityGame
             cameraPose.rotation = Quaternion.LookRotation(new Vector3(0, -.38f, 1f), Vector3.up);
             Vector2 offset = (desktopFoot - view.pixelRect.center) / DesktopPixelsPerUnit;
             cameraPose.position = transform.position - cameraPose.forward * 27f - cameraPose.right * offset.x - cameraPose.up * offset.y;
+            pet.Segments.SetScreenFloor(view, DesktopPetOverlay.GroundLine);
         }
 
         private List<Vector2> DesktopServingRoute(out Vector2 meal)
@@ -79,6 +80,7 @@ namespace NoteBuddy.UnityGame
             StopWalking();
             effects.Clear();
             desktop = false;
+            pet.Segments.SetScreenFloor(null, 0f);
             desktopSpeed = 0;
             location = homeLocation;
             stage.gameObject.SetActive(true);

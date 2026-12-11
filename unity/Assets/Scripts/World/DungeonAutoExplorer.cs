@@ -139,7 +139,7 @@ namespace NoteBuddy.UnityGame
             effects.BeginFrame(view);
             if (Phase == "travel") StepTravel(dt);
             else if (run != null) StepResult(dt);
-            else buddy.Pose(dt, Vector3.zero);
+            else buddy.Pose(dt, Vector3.zero, view);
             if (!scene) return; // A completion callback can return directly to the home.
             effects.EndFrame();
             FrameCamera(dt);

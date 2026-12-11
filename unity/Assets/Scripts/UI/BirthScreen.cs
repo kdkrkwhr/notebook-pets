@@ -140,6 +140,7 @@ namespace NoteBuddy.UnityGame
                         root.transform.SetParent(transform, false);
                         world = root.AddComponent<HideoutWorld>();
                         bubble = root.AddComponent<PetSpeechBubbleUI>();
+                        bubble.Spoke += world.Greet;
                         world.CareRequested += StartCare;
                         world.CareCancelled += CancelPresentation;
                         world.CanWander = () => InteractionFree && !IsBusy && !resetOpen && !settingsOpen &&

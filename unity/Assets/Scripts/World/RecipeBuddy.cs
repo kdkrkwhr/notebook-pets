@@ -11,7 +11,7 @@ namespace NoteBuddy.UnityGame
         private sealed class Joint
         {
             public Transform Bone;
-            public Vector3 Pivot, Foot;
+            public Vector3 Pivot, Foot, RestLocalPosition;
             public Bounds RestBounds;
             public bool Leg, Arm, Crest, Tail, Body;
             public int Side, Diagonal;
@@ -35,6 +35,8 @@ namespace NoteBuddy.UnityGame
         public float FaceHeight { get; private set; }
         private MeshRenderer[] partRenderers;
         public PetProceduralAnimator Animator { get; private set; }
+        internal PetSegmentWaveAnimator Segments { get; private set; }
+        private Vector3 groundNormal = Vector3.up;
         private PetVisualEnhancer enhancer;
         internal PetEquipmentManager Equipment { get; private set; }
         private bool hover;
@@ -117,6 +119,9 @@ namespace NoteBuddy.UnityGame
             enhancer = GetComponent<PetVisualEnhancer>();
             Animator = GetComponent<PetProceduralAnimator>();
             foreach (JToken part in parts) BuildPart(part,layer);
+            joints.TryGetValue("body", out var body);
+            joints.TryGetValue("tail", out var tail);
+            var rig = new PetSegmentRig(motion, body?.Bone, tail?.Bone, motion.GetComponentsInChildren<MeshFilter>());
 
             var all = new Bounds();
             bool firstJoint = true;
@@ -183,6 +188,17 @@ namespace NoteBuddy.UnityGame
                 }
             }
             Equipment.BindAura(motion, visualBounds);
+            rig.BindLinks(motion, body?.Bone, tail?.Bone);
+            foreach (var joint in joints.Values)
+            {
+                if (joint.Leg || joint.Arm || joint.Crest)
+                    rig.Attach(motion, joint.Bone, joint.Crest);
+                joint.RestLocalPosition = joint.Bone.localPosition;
+            }
+            motion.localRotation = rig.FrontCorrection;
+            motion.localPosition = rig.FrontCorrection * motion.localPosition;
+            Segments = GetComponent<PetSegmentWaveAnimator>();
+            Segments.Bind(motion, rig);
             Animator.Bind(visual, hover, species == "slime");
             GetComponent<PetBlinkController>().Bind(visual);
             enhancer.Bind(all.size.x * scale, all.size.z * scale, layer, showShadow);
@@ -192,6 +208,8 @@ namespace NoteBuddy.UnityGame
         public void SetGround(Vector3 position, Vector3 normal)
         {
             transform.localPosition = position;
+            groundNormal = (transform.parent ? transform.parent.TransformDirection(normal) : normal).normalized;
+            if (groundNormal.sqrMagnitude < .5f) groundNormal = Vector3.up;
             enhancer.SetGroundNormal(normal);
         }
 
@@ -309,9 +327,11 @@ namespace NoteBuddy.UnityGame
             obj.AddComponent<MeshRenderer>().sharedMaterial = paint;
         }
 
-        public void Pose(float dt, Vector3 planarVelocity)
+        public void Pose(float dt, Vector3 planarVelocity, Camera idleView = null)
         {
             Equipment.Advance(dt);
+            if (idleView && planarVelocity.sqrMagnitude < .000001f)
+                Animator.Face(transform.InverseTransformDirection(-idleView.transform.forward), dt);
             Animator.Step(dt, planarVelocity, Speed, stride * scale);
             enhancer.SetHeight(Animator.HeightAboveGround + presentationLift);
             effort = Mathf.MoveTowards(effort, Mathf.Clamp01(planarVelocity.magnitude / Speed), dt * 7);
@@ -331,8 +351,8 @@ namespace NoteBuddy.UnityGame
                 if (joint.Arm) pitch = Mathf.Lerp(.035f*Mathf.Sin(idle),.20f*wave,effort)*joint.Side;
                 float roll = 0;
                 if (joint.Crest) roll = Mathf.Lerp(.035f*Mathf.Sin(idle-.7f),.085f*Mathf.Sin(angle-.7f),effort);
-                if (joint.Tail) roll = Mathf.Lerp(.065f*Mathf.Sin(idle-.4f),.13f*Mathf.Sin(angle-.4f),effort);
-                if (hover && joint.Body) roll = .025f*Mathf.Sin(idle);
+                if (Segments.SegmentCount == 0 && joint.Tail) roll = Mathf.Lerp(.065f*Mathf.Sin(idle-.4f),.13f*Mathf.Sin(angle-.4f),effort);
+                if (Segments.SegmentCount == 0 && hover && joint.Body) roll = .025f*Mathf.Sin(idle);
                 var rotation = Quaternion.AngleAxis(pitch*Mathf.Rad2Deg,Vector3.right) *
                                Quaternion.AngleAxis(roll*Mathf.Rad2Deg,Vector3.forward);
                 joint.Bone.localRotation = rotation;
@@ -342,8 +362,9 @@ namespace NoteBuddy.UnityGame
                 float travel = stride*(.25f-u+smooth);
                 float lift = Mathf.Min(.13f,stride*.19f)*Mathf.Pow(Mathf.Sin(Mathf.PI*swing),2);
                 Vector3 foot = joint.Foot + new Vector3(0,lift,-travel);
-                joint.Bone.localPosition = Vector3.Lerp(joint.Pivot,foot - rotation*(joint.Foot-joint.Pivot),effort);
+                joint.Bone.localPosition = joint.RestLocalPosition + (foot - joint.Pivot - rotation*(joint.Foot-joint.Pivot)) * effort;
             }
+            Segments.Step(dt, effort, Animator.FacingYaw, planarVelocity, groundNormal);
         }
 
         private void OnDestroy()
