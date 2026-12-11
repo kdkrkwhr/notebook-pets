@@ -7,7 +7,7 @@ namespace NoteBuddy.UnityGame
     // World-space silhouettes stay legible when the camera orbits or zooms.
     internal sealed class PetCareEffects : MonoBehaviour
     {
-        internal enum Symbol { Heart, Note, Sleep }
+        internal enum Symbol { Heart, Note, Sleep, Spark, Alert, Crumb }
 
         private struct Mote
         {
@@ -20,7 +20,7 @@ namespace NoteBuddy.UnityGame
         private Material paint;
         private int count;
 
-        public void Emit(Symbol symbol, Vector3 anchor, Camera camera)
+        public void Emit(Symbol symbol, Vector3 anchor, Camera camera, float scatter=0)
         {
             if (!paint) paint = Scenery.Paint();
             if (!meshes.TryGetValue(symbol, out var mesh)) meshes.Add(symbol, mesh = MakeSymbol(symbol));
@@ -32,7 +32,7 @@ namespace NoteBuddy.UnityGame
             renderer.sharedMaterial = paint;
             renderer.receiveShadows = false;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
-            var mote = new Mote { Origin = anchor, Shape = shape, Side = count++ % 2 == 0 ? 1f : -1f };
+            var mote = new Mote { Origin = anchor + camera.transform.right*scatter, Shape = shape, Side = count++ % 2 == 0 ? 1f : -1f };
             Draw(mote, camera);
             motes.Add(mote);
         }
@@ -109,6 +109,32 @@ namespace NoteBuddy.UnityGame
                 Line(new Vector2(-.04f,-.28f), new Vector2(-.04f,.51f), .12f);
                 Face(new Vector2(-.10f,.52f), new Vector2(.34f,.31f), new Vector2(.32f,.08f));
                 Face(new Vector2(.32f,.08f), new Vector2(-.10f,.32f), new Vector2(-.10f,.52f));
+            }
+            else if(kind==Symbol.Spark)
+            {
+                color=new Color(1,.84f,.33f);
+                for(int i=0;i<4;i++)
+                {
+                    float a=i*Mathf.PI/2;
+                    var tip=new Vector2(Mathf.Cos(a),Mathf.Sin(a))*.51f;
+                    var side=Vector2.Perpendicular(tip)*.29f;
+                    Face(tip,side,-side);
+                }
+            }
+            else if(kind==Symbol.Alert)
+            {
+                color=new Color(1,.53f,.24f);
+                Line(new Vector2(0,.45f),new Vector2(0,-.11f),.16f);
+                Line(new Vector2(0,-.24f),new Vector2(0,-.38f),.15f);
+            }
+            else if(kind==Symbol.Crumb)
+            {
+                color=new Color(.86f,.61f,.32f);
+                for(int i=0;i<4;i++)
+                {
+                    var c=new Vector2(Mathf.Cos(i*2.4f)*.32f,Mathf.Sin(i*2.4f)*.31f);
+                    Face(c+new Vector2(-.07f,-.04f),c+new Vector2(.01f,.11f),c+new Vector2(.10f,-.06f));
+                }
             }
             else
             {

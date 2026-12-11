@@ -10,9 +10,11 @@ import buddy_routines
 from buddy_locale import language, text
 import collectibles
 import dungeons
+import engine
 import evolution
 import memories
 from game_api import transition, wardrobe_transition
+from ports import execution
 
 
 def saved_status(core, context):
@@ -101,7 +103,7 @@ def resolve_evolution(core, action, req, context):
     return outcome.state, outcome.result
 
 
-def walk_view(core, status):
+def walk_view(core, status, context):
     wild, treasure, story = status['encounter'], status['walk_choice'], status['journey']
     if wild:
         token = wild.get('choice_id')
@@ -111,7 +113,12 @@ def walk_view(core, status):
             token = hashlib.sha256(seed.encode()).hexdigest()[:32]
         description = (f"{text(wild['element'])} · Level {wild['level']}" if language() == 'en'
                        else f"{wild['element']} 속성 · 레벨 {wild['level']}")
-        return dict(kind='wild', choiceId=token, title=text(wild['species']), description=description)
+        with execution(context):
+            outgoing = engine.type_mult(core['element'], wild['element_key'])
+            incoming = engine.type_mult(wild['element_key'], core['element'])
+        return dict(kind='wild', choiceId=token, title=text(wild['species']), description=description,
+                    species=wild['species_key'], element=wild['element_key'], level=wild['level'],
+                    attackMultiplier=outgoing, enemyMultiplier=incoming)
     if treasure:
         description = (f"Collect {treasure['reward']} XP or leave it here." if language() == 'en'
                        else f"경험치 {treasure['reward']}을 챙기거나 자리에 두고 갈 수 있어요.")
@@ -119,6 +126,12 @@ def walk_view(core, status):
     if story and story['state'] == 'pending':
         return dict(kind='story', **buddy_routines.story_view(story))
     return dict(kind='none', choiceId='', title='', description='')
+
+
+def combat_turns(combat):
+    return [dict(round=f.get('round', i + 1), hp=f['hp_me'], enemyHp=f['hp_enemy'], damage=f.get('damage_me', 0),
+                 enemyDamage=f.get('damage_enemy', 0), dodged=f.get('dodged_me', False),
+                 enemyDodged=f.get('dodged_enemy', False)) for i, f in enumerate(combat.get('turns', [])[:20])]
 
 
 def run_view(run):
@@ -129,9 +142,6 @@ def run_view(run):
     combat = room.get('combat', run)
     item = run.get('item_awarded') or ''
     key = run['dungeon_id']
-    turns = [dict(round=f.get('round', i + 1), hp=f['hp_me'], enemyHp=f['hp_enemy'], damage=f.get('damage_me', 0),
-                  enemyDamage=f.get('damage_enemy', 0), dodged=f.get('dodged_me', False),
-                  enemyDodged=f.get('dodged_enemy', False)) for i, f in enumerate(combat.get('turns', [])[:20])]
     return dict(id=run['id'], dungeonId=key, outcome=run['outcome'], complete=run.get('complete', run['outcome']=='win'),
                 roomKind=room.get('kind', 'boss'), enemy=room.get('enemy') or '', choice=run.get('choice', ''),
                 roomIndex=room.get('index', 0), roomCount=run.get('room_count', 1), coins=run['coins_awarded'],
@@ -140,7 +150,7 @@ def run_view(run):
                 itemRarity=text('희귀' if item == collectibles.REWARDS[key][-1] else '일반') if item else '',
                 bossElement=run['boss_element'], trapDamage=run.get('trap_damage', 0),
                 startHp=room.get('start_hp', combat['max_hp_me']), hp=combat['hp_me'], enemyHp=combat['hp_enemy'],
-                maxHp=combat['max_hp_me'], maxEnemyHp=combat['max_hp_enemy'], turns=turns)
+                maxHp=combat['max_hp_me'], maxEnemyHp=combat['max_hp_enemy'], turns=combat_turns(combat))
 
 
 def view(core, context, status, recipe):
@@ -162,7 +172,7 @@ def view(core, context, status, recipe):
                           hp=ex['hp'], maxHp=ex['max_hp'], bossElement=dungeons.boss_element(ex['dungeon_id'], ex['boss_date']))
     result.update(**buddy_routines.view(core, status, context.rules),
                   coins=state['coins'], wardrobe=buddy_collection.wardrobe(core, recipe, context.rules),
-                  walk=walk_view(core, status), dungeons=entries,
+                  walk=walk_view(core, status, context), lastWild=core.get('unity_last_wild'), dungeons=entries,
                   expedition=expedition, lastRun=run_view(state['last_run']))
     return result
 
@@ -172,7 +182,7 @@ def resolve(core, req, context, status, lab, recipe):
     if action in ('equip', 'unequip', 'buy'):
         outcome = wardrobe_transition(core, action, req.get('itemId'), context,
                                       entries=buddy_collection.catalog()['items'],
-                                      available_slots=buddy_collection.available_slots(recipe))
+                                      available_slots=buddy_collection.available_slots(recipe, core['species']))
         return outcome.state, outcome.result
     if action in ('attendance', 'claimquest') and req.get('day') != status['quest']['date']:
         return core, dict(ok=False, msg='게임 날짜가 바뀌었어요. 오늘 일과를 다시 확인해 주세요.')
@@ -187,13 +197,15 @@ def resolve(core, req, context, status, lab, recipe):
         raise ValueError('던전 이름을 확인해 주세요.')
     ex = status['dungeons']['expedition']
     command, args = action, []
-    walk = walk_view(core, status)
-    if action in ('collect', 'leave', 'battle', 'flee'):
+    walk = walk_view(core, status, context)
+    if action in ('collect', 'leave', 'battle', 'flee', 'greet'):
         kinds = ('story', 'treasure') if action in ('collect', 'leave') else ('wild',)
         if walk['kind'] not in kinds or not token or token != walk['choiceId']:
             return core, dict(ok=False, msg='이미 마친 산책 선택이에요.')
         if action in ('collect', 'leave'):
             command, args = 'walk_' + action, [token]
+        elif action == 'greet':
+            command = 'flee'  # A friendly send-off resolves the same non-combat choice.
     elif action == 'walk':
         command = 'walk_begin'
     elif action in ('enter', 'debug-enter'):
@@ -213,6 +225,13 @@ def resolve(core, req, context, status, lab, recipe):
         command, args = 'dungeon_' + action, [token]
 
     outcome = transition(core, command, context, arguments=args)
+    if outcome.result['ok'] and action in ('battle', 'flee', 'greet'):
+        result = outcome.result
+        loot = result.get('loot', {})
+        outcome.state['unity_last_wild'] = dict(
+            choiceId=token, outcome=result.get('outcome', action), xp=result.get('xp_result', {}).get('gained', 0),
+            food=loot.get('normal_feed', 0), rareFood=loot.get('rare_feed', 0), maxHp=result.get('max_hp_me', 0),
+            maxEnemyHp=result.get('max_hp_enemy', 0), turns=combat_turns(result))
     if outcome.result['ok'] and command == 'walk_begin' and outcome.state.get('_wild'):
         outcome.state['_wild']['choice_id'] = context.new_id()
     if (outcome.result['ok'] and command == 'walk_begin' and status['journey']
@@ -251,7 +270,7 @@ def message(result, action):
     return result['msg']
 
 
-ACTIONS = {'attendance', 'claimquest', 'equip', 'unequip', 'buy', 'prepare', 'evolve', 'train', 'walk', 'collect', 'leave', 'battle', 'flee',
+ACTIONS = {'attendance', 'claimquest', 'equip', 'unequip', 'buy', 'prepare', 'evolve', 'train', 'walk', 'collect', 'leave', 'battle', 'flee', 'greet',
            'enter', 'safe', 'risk', 'debug-ready', 'debug-enter'}
 
 

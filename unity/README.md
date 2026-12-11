@@ -4,15 +4,17 @@ Windows용 Unity 3D 게임입니다. 공책에 그린 버디를 탄생시키고,
 
 0.5.1부터 공방·마이홈 또는 AI 설정의 **English / 한국어** 버튼으로 게임 언어를 바꿀 수 있습니다. 처음에는 Windows 표시 언어를 따르며, 이후에는 마지막 선택을 기억합니다. 버디 이름과 저장한 대화는 작성한 언어로 유지됩니다. [English game guide](../README.md)
 
+[마을 지도와 던전·산책 몬스터 도감](VILLAGE-AND-ENCOUNTERS.md)
+
 ## 처음 플레이하기
 
 1. `NoteBuddy-Atelier-Setup.exe`를 실행하고 시작 메뉴에서 **NoteBuddy Atelier**를 엽니다.
 2. **직접 그리기**로 512×512 공책에 버디를 그리거나 **이미지 업로드 → 이미지 선택**에서 PNG·JPEG·WebP 한 장을 엽니다. 파일 미리보기를 확인하고 그대로 생성할 수 있습니다. **공책에 덧그리기**를 누르면 편집용 복사본을 만듭니다.
 3. **이 그림으로 버디 만들기**를 누르면 **활성 AI 설정**에서 연결한 Claude Code 또는 Codex가 원본을 보고 입체 피규어 도안을 그립니다. 게임이 검증한 파츠와 원본을 로컬 공책에 저장합니다.
-4. 턴테이블을 드래그해 앞·뒤를 확인하고, 이름·종족·속성을 확정하세요. 이전 미확정 도안은 **AI로 다시 그리기**로 같은 원본을 다시 해석할 수 있습니다. 이미 탄생한 버디는 기존 외형과 진행 상태로 열립니다.
+4. 턴테이블을 드래그해 앞·뒤를 확인하고, 이름·종족·속성을 확정하세요. 0.5.3 미확정 AI 도안은 **AI로 SD 만들기**, 이전 로컬 도안은 **AI로 다시 그리기**로 같은 원본을 다시 해석할 수 있습니다. 이미 탄생한 버디는 기존 외형과 진행 상태로 열립니다.
 5. 바닥을 클릭해 걷고 드래그로 시점을 돌립니다. 휠은 확대·축소, WASD와 방향키를 누르고 있으면 연속 이동입니다. 현관을 클릭하거나 오른쪽 위 버튼을 누르면 버디가 문으로 걸어가 방과 마당을 오갑니다. 방 액자에서 처음 그린 그림을 볼 수 있습니다. 채팅 입력 중 Esc를 누르면 다시 이동할 수 있습니다.
 
-모델이 그림에서 읽은 색, 몸통, 팔다리, 귀, 꼬리 등을 입체 부품으로 조합합니다. 다리가 있는 버디는 관절을 움직여 걷고 공중형 버디는 떠서 이동합니다. 한 장에서 보이지 않는 뒷면과 세밀한 손그림 무늬는 추정되며 모양 재현에는 차이가 있습니다. 탄생한 버디와 집은 오프라인으로 열 수 있습니다.
+AI가 입력에서 4종 체형과 머리·등·꼬리 소켓별 장식을 선택합니다. 종족 화살표는 9종 프리셋, 속성 화살표는 8종 배지를 미리 봅니다. 원래 종족으로 돌아가면 AI가 고른 조합을 복원합니다. 다리가 있는 버디는 관절을 움직여 걷고 공중형 버디는 떠서 이동합니다. 한 장에서 보이지 않는 뒷면과 세밀한 손그림 무늬는 추정되며 모양 재현에는 차이가 있습니다. 탄생한 버디와 집은 오프라인으로 열 수 있습니다.
 
 게임은 개인 Windows 계정의 `%USERPROFILE%\AppData\LocalLow\NotebookPets\NoteBuddy Atelier\notebook`에 원본 그림, 3D 구성, 탄생 기록, 구역과 위치를 저장합니다. 개발·테스트에서는 `NOTEBUDDY_UNITY_STORE`로 별도 폴더를 지정할 수 있습니다.
 
@@ -37,7 +39,7 @@ Windows에서 **밖으로 부르기**를 누르면 같은 버디가 작업 표�
 | [PetBlinkController](Assets/Scripts/World/PetBlinkController.cs) | 2.5~5초 간격에 0.12초 동안 눈을 감았다 뜹니다. 감았을 때 높이는 원래 눈 높이의 10%입니다. |
 | [PetVisualEnhancer](Assets/Scripts/World/PetVisualEnhancer.cs) | 광택 0.20, 그림자는 지면 위 0.01에 표시합니다. 높이 0.45에서 그림자 폭과 농도가 착지 때의 70%, 40%에 이릅니다. |
 
-Windows판은 URP에서 버디에 부드러운 2단 명암, 가장자리 역광, 갈색 외곽선을 그립니다. 유년기 버디는 활성 AI가 정한 몸의 곡선, 얼굴, 색과 무늬를 도안대로 조립합니다. 탄생 화면에서는 세 방향의 조명 아래 피규어를 드래그해 한 바퀴 돌려 볼 수 있습니다.
+Windows판은 URP에서 버디에 부드러운 2단 명암, 가장자리 역광, 갈색 외곽선을 그립니다. 유년기 버디는 하나의 곡면에 몸·목·볼을 이어 만들고 AI가 고른 무늬를 표면에 입힙니다. 탄생 화면에서는 세 방향의 조명 아래 피규어를 드래그해 한 바퀴 돌려 볼 수 있습니다.
 
 [같은 아기 용의 옆모습](Captures/figurine-turned.png) · [탄생 후 마당에서](Captures/figurine-home.png)
 
@@ -199,7 +201,9 @@ python -X utf8 unity/Tools/Smoke-Onboarding.py --player $player --out ".local/�
 
 Unity 에디터에서 작업할 때는 `unity`를 프로젝트로 열고 `Assets/Scenes/Notebook.unity`를 실행합니다. 로컬 서비스의 별도 빌드·테스트 방법과 저장 규약은 [서비스 문서](service/README.md)에 있습니다.
 
-화면이나 마우스를 사용하지 않고 AI 도안을 검사하려면 Unity 배치 모드에서 `-batchmode -force-d3d11 -executeMethod NoteBuddy.UnityGame.DrawingIdentityChecks.Run`을 실행합니다. 환경 변수 `BUDDY_CHECK_RECIPE`는 검증한 `recipe` 객체와 `species`, `element`가 든 JSON 파일, `BUDDY_CHECK_SPECIES`는 기대 종족, `BUDDY_CHECK_RENDER`는 PNG 출력 경로입니다. 검사는 저장된 도안으로 턴테이블을 렌더링하고 메시 이름과 색상을 비교합니다.
+새 카탈로그 검사는 `python unity/Tools/Render-ModularSamples.py --editor "<Unity.exe>" --out .local/catalog-check`로 실행합니다. 임시 공책을 사용해 네 체형과 모든 소켓 옵션, 종족 전환, 속성, 성장을 확인하고 정면·측면·후면 PNG를 기록합니다. `--record <JSON>`으로 실제 서비스 응답을 추가할 수 있습니다.
+
+0.5.3의 좌표 도안을 화면이나 마우스를 사용하지 않고 검사하려면 Unity 배치 모드에서 `-batchmode -force-d3d11 -executeMethod NoteBuddy.UnityGame.DrawingIdentityChecks.Run`을 실행합니다. 환경 변수 `BUDDY_CHECK_RECIPE`는 검증한 `recipe` 객체와 `species`, `element`가 든 JSON 파일, `BUDDY_CHECK_SPECIES`는 기대 종족, `BUDDY_CHECK_RENDER`는 PNG 출력 경로입니다. 검사는 저장된 도안으로 턴테이블을 렌더링하고 메시 이름과 색상을 비교합니다.
 
 플레이어 검증 도구는 빈 테스트 저장소에서 실제 마우스와 키보드로 그림을 그리고 선택한 AI에 실제 3D 도안을 한 번 요청합니다. `--out`에는 새 폴더를 지정합니다. 이미 분석한 테스트를 이어갈 때는 같은 경로에 `--resume`을 추가해 저장된 결과로 검증합니다.
 

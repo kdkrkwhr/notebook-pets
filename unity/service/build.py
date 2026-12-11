@@ -24,7 +24,8 @@ def main():
                '--paths', str(repo), '--exclude-module', 'tkinter', '--log-level', 'WARN']
         for source in ('game_data.json', 'image_prompts.json'):
             cmd += ['--add-data', f'{repo / "data" / source}:data']
-        cmd += ['--add-data', f'{here / "catalog_ko.json"}:.',
+        cmd += ['--add-data', f'{repo / "unity/Assets/Resources/ModularBuddyCatalog.json"}:.',
+                '--add-data', f'{here / "catalog_ko.json"}:.',
                 '--add-data', f'{here / "catalog_en.json"}:.',
                 '--add-data', f'{repo / "unity/Assets/Resources/Hideout/HousingGrid.json"}:.']
         subprocess.run([*cmd, str(here / 'buddy_service.py')], check=True, cwd=scratch)

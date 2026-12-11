@@ -12,6 +12,7 @@ namespace NoteBuddy.UnityGame
         public GrowthOption[] options;
         public GrowthEntry[] album;
         public WalkEvent walk;
+        public WildOutcome lastWild;
         public DungeonEntry[] dungeons;
         public ExpeditionState expedition;
         public DungeonRun lastRun;
@@ -50,7 +51,19 @@ namespace NoteBuddy.UnityGame
     {
         public string kind, choiceId, title, description;
         public string arc, firstLabel, secondLabel, influence, setting;
+        public string species, element;
+        public int level;
+        public float attackMultiplier, enemyMultiplier;
         public int chapter;
+    }
+
+    [Serializable]
+    public sealed class WildOutcome
+    {
+        public string choiceId, outcome;
+        public int xp, food, rareFood;
+        public float maxHp, maxEnemyHp;
+        public DungeonTurn[] turns;
     }
 
     [Serializable]

@@ -87,6 +87,7 @@ namespace NoteBuddy.UnityGame
             stage.gameObject.SetActive(true);
             if (yard) yard.gameObject.SetActive(Zone == "yard");
             if (room) room.gameObject.SetActive(Zone == "room");
+            hasCameraPose=false;
             view.backgroundColor = homeBackground;
             PlacePet();
             pet.Animator.ResetFacing(homeFacing);

@@ -28,6 +28,8 @@ namespace NoteBuddy.UnityGame
             if (state.daily != null && state.daily.date != now.AddHours(9).ToString("yyyy-MM-dd",
                 System.Globalization.CultureInfo.InvariantCulture)) nextDayUtc = now;
             nextClockCheckUtc = now.AddSeconds(1);
+            if (phase != "born" && world && state.walk?.kind == "wild")
+                OpenWildEncounter(state.walk, "growth");
         }
 
         private void Update()
@@ -42,6 +44,22 @@ namespace NoteBuddy.UnityGame
             RunAdventure("status");
         }
 
+        private void OpenVillageService(VillageRole role)
+        {
+            if (!HomeKeysAvailable || record?.adventure == null) return;
+            if (role == VillageRole.Carpenter)
+            {
+                OpenHousing(true);
+                return;
+            }
+            string panel = role == VillageRole.Board ? "routine" : role == VillageRole.Tailor ? "catalog" :
+                role == VillageRole.Captain ? "growth" : "dungeons";
+            ShowAdventurePanel(panel);
+            if (panel == "growth" && record.adventure.walk?.kind == "wild")
+                OpenWildEncounter(record.adventure.walk, "growth");
+            RunAdventure("status");
+        }
+
         private void DrawAdventureButton()
         {
             adventureButton = new Rect(desktopButton.x, desktopButton.yMax + 6, desktopButton.width, 38);
@@ -49,6 +67,8 @@ namespace NoteBuddy.UnityGame
                 InteractionFree && world != null && !world.InteractionBusy, primary:true))
             {
                 ShowAdventurePanel("growth");
+                if (record.adventure.walk?.kind == "wild")
+                    OpenWildEncounter(record.adventure.walk, "growth");
                 RunAdventure("status");
             }
         }
@@ -59,6 +79,7 @@ namespace NoteBuddy.UnityGame
             {
                 if (adventurePanel == "album") CloseAlbumPreview();
                 if (adventurePanel == "catalog") CloseCatalogPreview();
+                if (adventurePanel == "wild") CloseWildEncounter();
                 if (Event.current != null) GUI.FocusControl(null);
                 journalScroll = Vector2.zero;
                 adventureNotice = "";
@@ -71,6 +92,7 @@ namespace NoteBuddy.UnityGame
         private void CloseAdventure()
         {
             CloseDungeonScene();
+            CloseWildEncounter();
             CloseAlbumPreview();
             CloseCatalogPreview();
             adventurePanel = adventureNotice = "";
@@ -145,9 +167,11 @@ namespace NoteBuddy.UnityGame
                 if (request.action == "walk" && reply.accepted)
                 {
                     if (state.walk?.kind == "story") ShowAdventurePanel("story");
+                    else if (state.walk?.kind == "wild") OpenWildEncounter(state.walk, adventurePanel);
                     else if (adventurePanel == "story") ShowAdventurePanel("growth");
                     adventureNotice = reply.line ?? "";
                 }
+                HandleWildReply(reply);
                 if (reply.accepted && (request.action == "collect" || request.action == "leave") &&
                     !string.IsNullOrEmpty(request.choiceId) && request.choiceId == state.lastStory?.choiceId)
                     PlayStoryOutcomeFeedback(request.choiceId);
@@ -160,6 +184,12 @@ namespace NoteBuddy.UnityGame
                     retryAdventure = request;
                     adventureNotice = string.IsNullOrEmpty(ex.Message) ? GameLanguage.Text("수첩을 읽을 수 없어요.", "Couldn't read the journal.") : ex.Message;
                     if (adventurePanel == "transform") adventurePanel = "growth";
+                    if (adventurePanel == "wild")
+                    {
+                        string message = adventureNotice;
+                        ShowAdventurePanel("growth");
+                        adventureNotice = message;
+                    }
                 }
             }
             finally { adventureLoading = false; }
@@ -174,6 +204,7 @@ namespace NoteBuddy.UnityGame
                 case "album": DrawGrowthAlbum(); return;
                 case "catalog": DrawItemCatalog(); return;
                 case "story": DrawWalkStoryModal(); return;
+                case "wild": DrawWildEncounter(); return;
                 case "routine": DrawDailyRoutine(); return;
                 case "transform": return;
                 case "dungeons": DrawDungeonMap(); return;
@@ -213,13 +244,17 @@ namespace NoteBuddy.UnityGame
                 if (Action("growth.story", new Rect(l.x, l.y, inner-28, l.height), GameLanguage.Text("산책 이야기 이어가기", "Continue Walk Story"), !AdventureBusy, primary:true))
                     ShowAdventurePanel("story");
             }
+            else if (walk?.kind == "wild")
+            {
+                if (Action("growth.wild", new Rect(l.x,l.y,inner-28,l.height), GameLanguage.Text("야생 친구 만나기", "Meet the wild buddy"), !AdventureBusy, primary:true))
+                    OpenWildEncounter(walk, "growth");
+            }
             else if (pending)
             {
-                bool wild = walk.kind == "wild";
-                if (Action("walk.first", l, wild ? GameLanguage.Text("대결하기", "Battle") : GameLanguage.Text("챙겨 가기", "Collect"), !AdventureBusy))
-                    RunAdventure(wild ? "battle" : "collect", walk.choiceId);
-                if (Action("walk.second", r, wild ? GameLanguage.Text("돌아가기", "Turn Back") : GameLanguage.Text("지나가기", "Pass By"), !AdventureBusy))
-                    RunAdventure(wild ? "flee" : "leave", walk.choiceId);
+                if (Action("walk.first", l, GameLanguage.Text("챙겨 가기", "Collect"), !AdventureBusy))
+                    RunAdventure("collect", walk.choiceId);
+                if (Action("walk.second", r, GameLanguage.Text("지나가기", "Pass By"), !AdventureBusy))
+                    RunAdventure("leave", walk.choiceId);
             }
             else
             {

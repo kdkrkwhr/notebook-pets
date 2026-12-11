@@ -56,3 +56,30 @@ class HousingTests(unittest.TestCase):
         homes = service.handle(self.store, {'op':'load'})['housing']
         self.assertEqual((homes['coins'], homes['revision'], len(homes['placements'])), (4,4,3))
         self.assertFalse(self.act('store', 'desk', 4)['accepted'])
+
+    def test_village_checkpoints_reopen_with_legacy_housing(self):
+        draft = self.born['draftId']
+        with closing(sqlite3.connect(self.store / service.DB_NAME)) as db, db:
+            core = json.loads(db.execute('SELECT core FROM companion').fetchone()[0])
+            core['coins'] = 15
+            db.execute('UPDATE companion SET core=?', (json.dumps(core),))
+        self.assertTrue(self.act('place', cellX=5, cellZ=3, rotation=90)['accepted'])
+        self.assertTrue(self.act('buy', 'yard-daisies', 1, 'yard')['accepted'])
+        self.assertTrue(self.act('place', 'yard-daisies', 2, 'yard', cellX=15, cellZ=13, rotation=270)['accepted'])
+        previous = service.handle(self.store, {'op': 'load'})
+        for zone, x, z in [('room', -0.25, 2.12), ('yard', -0.88, 2.46),
+                           ('yard', 8.12, 1.32), ('yard', 16.25, -0.75),
+                           ('yard', 27.2, 1.65), ('yard', -0.88, 2.46)]:
+            with self.subTest(zone=zone, x=x, z=z):
+                checkpoint = dict(op='position', draftId=draft, zone=zone, x=x, z=z)
+                self.assertTrue(service.handle(self.store, checkpoint)['ok'])
+                with closing(sqlite3.connect(self.store / service.DB_NAME)) as db:
+                    self.assertEqual(db.execute('SELECT zone,x,z FROM companion').fetchone(), (zone,x,z))
+                reopened = service.handle(self.store, {'op': 'load'})
+                for key in ('draftId', 'notebookId', 'image', 'recipeJson', 'housing'):
+                    self.assertEqual(reopened[key], previous[key])
+                self.assertEqual((reopened['zone'], reopened['x'], reopened['z']), (zone,x,z))
+        for zone, x, z in [('yard', 8, -2), ('yard', 32, 0), ('room', 16, 0)]:
+            with self.subTest(zone=zone, x=x, z=z), self.assertRaises(ValueError):
+                service.handle(self.store, dict(op='position', draftId=draft, zone=zone, x=x, z=z))
+        self.assertEqual(service.handle(self.store, {'op': 'load'}), reopened)

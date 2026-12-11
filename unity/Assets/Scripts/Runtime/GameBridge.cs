@@ -58,7 +58,7 @@ namespace NoteBuddy.UnityGame
         public AdventureState adventure;
         public HousingState housing;
         public MemoryNotebookState memories;
-        public bool accepted, needsNewRequest, needsAiDesign;
+        public bool accepted, needsNewRequest, needsAiDesign, canRemap;
         public string line;
         public string error, phase, name, species, element, recipeJson, image, zone, draftId, notebookId, backupName;
         public float x, z;

@@ -23,6 +23,7 @@ COLUMNS = {
     'notebook_reset': 'slot notebook_id backup_name',
     'ai_profiles': 'provider path model active',
     'ai_drawing_designs': 'draft_id recipe_hash',
+    'modular_figurines': 'draft_id design design_hash',
     'buddy_interactions': 'draft_id request_id op argument accepted line',
     'adventure_receipts': 'draft_id request_id arguments accepted line',
     'memory_quotes': 'draft_id turn_id speaker text',

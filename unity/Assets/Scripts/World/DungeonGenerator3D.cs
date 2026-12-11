@@ -9,13 +9,11 @@ namespace NoteBuddy.UnityGame
 {
     public sealed partial class DungeonGenerator3D : MonoBehaviour
     {
-        private sealed class Theme
+        internal sealed class Theme
         {
             public readonly Color floor, wall, edge, accent, light, haze;
-            public readonly string guardian;
-            public Theme(string guardian, string floor, string wall, string edge, string accent, string light, string haze)
+            public Theme(string floor, string wall, string edge, string accent, string light, string haze)
             {
-                this.guardian = guardian;
                 this.floor = BookInk.Hex(floor); this.wall = BookInk.Hex(wall);
                 this.edge = BookInk.Hex(edge); this.accent = BookInk.Hex(accent);
                 this.light = BookInk.Hex(light); this.haze = BookInk.Hex(haze);
@@ -23,18 +21,20 @@ namespace NoteBuddy.UnityGame
         }
 
         private static readonly Dictionary<string,Theme> Themes = new Dictionary<string,Theme> {
-            {"hellgate", new Theme("잿불의 문지기","765854","3E3446","AF795F","FF9B46","FFCEA1","82404A")},
-            {"icekingdom", new Theme("서리 왕관의 수호자","64899D","375871","A9DEE7","D9F7FF","C4F3FF","9CD5E5")},
-            {"dreamforest", new Theme("꿈을 먹는 사슴","66816D","384E50","98AF79","DAA7F1","DDDFB5","907EBA")},
-            {"sunkenpalace", new Theme("심해의 왕관지기","50878A","2B5469","85C9BE","FFC985","9EF5EB","5CAFB8")},
-            {"clockworkcity", new Theme("거대 태엽 골렘","8B755B","4B4543","D4A453","A3E8F1","FFE2A7","A79781")}
+            {"hellgate", new Theme("765854","3E3446","AF795F","FF9B46","FFCEA1","82404A")},
+            {"icekingdom", new Theme("64899D","375871","A9DEE7","D9F7FF","C4F3FF","9CD5E5")},
+            {"dreamforest", new Theme("66816D","384E50","98AF79","DAA7F1","DDDFB5","907EBA")},
+            {"sunkenpalace", new Theme("50878A","2B5469","85C9BE","FFC985","9EF5EB","5CAFB8")},
+            {"clockworkcity", new Theme("8B755B","4B4543","D4A453","A3E8F1","FFE2A7","A79781")}
         };
 
         private readonly List<Object> owned = new List<Object>();
         private readonly List<ParticleSystem> emitters = new List<ParticleSystem>();
         private readonly List<Transform> mists = new List<Transform>();
         private Transform scene, chest, lid, treasure;
-        private Material paint, mistPaint;
+        private Material paint, mistPaint, enemyPaint, lavaGlow;
+        private DungeonEnemyCatalog catalog;
+        private float buddyHeight;
         private Mesh mote;
         private Theme theme;
         private string region;
@@ -76,12 +76,9 @@ namespace NoteBuddy.UnityGame
         {
             bool resting = enemyKind == "rest" || string.IsNullOrEmpty(enemyKind);
             SetVisibleMarker(index,resting ? 0 : -1);
-            if (enemyKind == "guardian") return Guardian;
-            Transform previous = enemies[index];
-            if (previous && previous.name == enemyKind) return previous;
-            if (previous && previous != Guardian) previous.gameObject.SetActive(false);
-            if (resting) return null;
-            return enemies[index] = BuildEnemy(rooms[index],enemyKind);
+            var actor = enemyKind == "guardian" ? Guardian : enemies[index];
+            if (actor) actor.gameObject.SetActive(!resting);
+            return resting ? null : actor;
         }
 
         // Stable across processes, unlike string.GetHashCode on some Mono/.NET runtimes.
@@ -95,13 +92,22 @@ namespace NoteBuddy.UnityGame
             }
         }
 
-        public void Build(string dungeonId, int roomCount, string seed, int layer)
+        public void Build(string dungeonId, int roomCount, string seed, int layer, float measuredBuddyHeight = 1.36f)
         {
             if (!Themes.TryGetValue(dungeonId, out var palette)) throw new ArgumentException(GameLanguage.Text("알 수 없는 던전", "Unknown dungeon"), nameof(dungeonId));
             if (roomCount < 3 || roomCount > 6) throw new ArgumentOutOfRangeException(nameof(roomCount));
             if (layer < 0 || layer > 31) throw new ArgumentOutOfRangeException(nameof(layer));
             Release();
             region = dungeonId; theme = palette; sceneLayer = layer;
+            buddyHeight = Mathf.Max(.1f, measuredBuddyHeight);
+            catalog = new DungeonEnemyCatalog(region, theme);
+            enemyPaint = EncounterStyle.Material(Color.white, vertexPaint:true);
+            owned.Add(enemyPaint);
+            if (region == "hellgate")
+            {
+                lavaGlow = new Material(Resources.Load<Shader>("Hideout/EvolutionGlow"));
+                owned.Add(lavaGlow);
+            }
             scene = Node("던전 · " + region, transform, Vector3.zero);
             var rng = new Random(Seed(region + ":" + seed));
             paint = Scenery.Paint(); mistPaint = Scenery.Paint();
@@ -131,11 +137,11 @@ namespace NoteBuddy.UnityGame
                 AddAtmosphere(room, rng);
                 if (final)
                 {
-                    Guardian = BuildEnemy(room, "guardian");
+                    Guardian = BuildEnemy(room, true);
                     enemies[i] = Guardian;
                     BuildChest(room);
                 }
-                else enemies[i] = BuildEnemy(room,"slime");
+                else enemies[i] = BuildEnemy(room, false);
             }
         }
 
@@ -155,6 +161,22 @@ namespace NoteBuddy.UnityGame
             var renderer = node.gameObject.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        private Transform BuildEnemy(Transform room, bool guardian)
+        {
+            var body = new DungeonMesh();
+            var detail = new DungeonMesh();
+            string title = catalog.Draw(guardian, body, detail, out var pivot, out var part);
+            var root = Node(title, room, new Vector3(0, .035f, guardian ? 2.05f : 1.55f));
+            var model = Node("Figure", root, Vector3.zero);
+            Attach(model, body, enemyPaint);
+            var moving = Node(part, model, pivot);
+            Attach(moving, detail, region == "hellgate" && guardian ? lavaGlow : enemyPaint);
+            var actor = root.gameObject.AddComponent<DungeonEnemyActor>();
+            actor.Bind(model, moving, guardian, region, buddyHeight, title, sceneLayer);
+            root.gameObject.SetActive(false);
+            return root;
         }
 
         private void BuildRoom(Transform room, float w, Random random)
@@ -279,7 +301,7 @@ namespace NoteBuddy.UnityGame
                         g.Gem(P(s*.31f,.10f,-.04f),.52f,.12f,.63f,theme.light);
                     break;
                 case "sunkenpalace": g.Gem(Vector3.zero,.8f,1,.8f,theme.light); break;
-                default: Wheel(g, Vector3.zero, .54f, theme.edge); break;
+                default: Wheel(g, Vector3.zero, .54f, theme.edge, theme); break;
             }
         }
 

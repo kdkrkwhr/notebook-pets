@@ -220,7 +220,7 @@ namespace NoteBuddy.UnityGame
             switch (reaction)
             {
                 case Reaction.Eating:
-                    float bite = .5f - .5f*Mathf.Cos(t*10*Mathf.PI);
+                    float bite = .5f - .5f*Mathf.Cos(t*6*Mathf.PI);
                     pose.Pitch = -(12f + 17f*bite)*envelope;
                     pose.Stretch = -(.12f + .09f*bite)*envelope;
                     break;

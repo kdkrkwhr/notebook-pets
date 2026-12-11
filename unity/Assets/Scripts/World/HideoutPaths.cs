@@ -30,16 +30,18 @@ namespace NoteBuddy.UnityGame
             outside = yard;
             if (yard)
             {
-                limits = new Vector4(-7.05f,7.05f,-4.4f,4.55f);
+                limits = new Vector4(-7.05f,30f,-6f,7f);
                 Door = new Vector2(-2.53f,1.06f);
                 Spawn = new Vector2(-.88f,2.46f);
-                blocks = new[] {
+                var fixedYard = new List<Vector4> {
                     new Vector4(-4.96f,.97f,-3.65f,.74f), new Vector4(-6.51f,-5.65f,-3.45f,-2.25f),
                     new Vector4(-5.26f,-4.35f,-4.4f,-3.47f), new Vector4(1.47f,2.2f,-4.15f,-3.12f),
                     new Vector4(5.60f,6.38f,-2.13f,-1.22f), new Vector4(6.01f,6.73f,-3.85f,-3.07f),
                     new Vector4(-.93f,-.29f,.99f,1.65f), new Vector4(-5.05f,-4.28f,.80f,1.46f),
                     new Vector4(-4.29f,-3.58f,.40f,1.09f), new Vector4(-5.40f,-3.02f,2.04f,3.47f)
                 };
+                fixedYard.AddRange(VillageLayout.Obstacles());
+                blocks = fixedYard.ToArray();
             }
             else
             {
@@ -57,6 +59,7 @@ namespace NoteBuddy.UnityGame
 
         public float Height(Vector2 at)
         {
+            if (outside && at.x >= 22f) return VillageLayout.Height(at.x);
             if (!outside || at.y < .69f || at.y > 1.85f) return 0;
             if (at.x >= 2.88f && at.x < 3.24f) return .17f * (at.x - 2.88f) / .36f;
             if (at.x >= 3.24f && at.x <= 5.49f) return .17f + .13f * Mathf.Sin(Mathf.PI * (at.x-3.24f) / 2.25f);
@@ -189,11 +192,20 @@ namespace NoteBuddy.UnityGame
                 if (!found) return null;
             }
             var parents = new Dictionary<Vector2Int,Vector2Int> { [seed] = seed };
-            var queue = new Queue<Vector2Int>();
-            queue.Enqueue(seed);
+            // A* visits the bridge and village approach without flooding the entire enlarged map.
+            var costs = new Dictionary<Vector2Int,float> { [seed] = 0 };
+            var queue = new SortedSet<(float rank,int serial,Vector2Int cell)>(
+                Comparer<(float rank,int serial,Vector2Int cell)>.Create((a,b) =>
+                    a.rank == b.rank ? a.serial.CompareTo(b.serial) : a.rank.CompareTo(b.rank)));
+            var visited = new HashSet<Vector2Int>();
+            int serial = 0;
+            queue.Add((0,serial++,seed));
             while (queue.Count > 0)
             {
-                var current = queue.Dequeue();
+                var first = queue.Min;
+                queue.Remove(first);
+                var current = first.cell;
+                if (!visited.Add(current)) continue;
                 var here = Point(current);
                 if ((here-end).sqrMagnitude < Grid*Grid*2.75f && Visible(here,end))
                 {
@@ -213,9 +225,12 @@ namespace NoteBuddy.UnityGame
                 foreach (var direction in Directions)
                 {
                     var next = current + direction;
-                    if (parents.ContainsKey(next) || !Visible(here,Point(next))) continue;
-                    parents.Add(next,current);
-                    queue.Enqueue(next);
+                    float cost = costs[current] + (direction.x != 0 && direction.y != 0 ? 1.41421356f : 1f);
+                    if (visited.Contains(next) || costs.TryGetValue(next,out float previous) && previous <= cost ||
+                        !Visible(here,Point(next))) continue;
+                    parents[next] = current;
+                    costs[next] = cost;
+                    queue.Add((cost+Vector2.Distance(Point(next),end)/Grid,serial++,next));
                 }
             }
             return null;

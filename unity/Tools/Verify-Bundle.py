@@ -30,7 +30,7 @@ def verify(service, player=None):
             raise FileNotFoundError(managers)
     verify_x64(service)
     runtime = service.parent / 'BuddyRuntime'
-    for asset in ('HousingGrid.json', 'catalog_ko.json', 'catalog_en.json', 'data/game_data.json', 'data/image_prompts.json'):
+    for asset in ('ModularBuddyCatalog.json', 'HousingGrid.json', 'catalog_ko.json', 'catalog_en.json', 'data/game_data.json', 'data/image_prompts.json'):
         if not (runtime / asset).is_file():
             raise FileNotFoundError(runtime / asset)
     assets = player.parent / 'NoteBuddy Atelier_Data' if player else runtime
@@ -92,6 +92,10 @@ def verify(service, player=None):
         moved = call(move, True)
         if not moved['accepted'] or call(request, True)['housing'] != moved['housing']:
             raise ValueError('The installed service did not persist the room')
+        call(dict(op='position', zone='yard', x=25.6, z=2.4, **identity), True)
+        village = call(request, True)
+        if (village['zone'], village['x'], village['z']) != ('yard', 25.6, 2.4) or village['housing'] != moved['housing']:
+            raise ValueError('Village coordinates and original furniture failed the installed-service round trip')
         if not call(dict(op='memories', action='status', **identity), True)['memories']['milestones']:
             raise ValueError('The meeting is missing from the memory notebook')
         # Damage only this disposable lab database. The next launch must restore the same buddy and room.
