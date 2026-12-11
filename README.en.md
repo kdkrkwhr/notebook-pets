@@ -1,10 +1,12 @@
 # NoteBuddy Atelier
 
-**Windows x64 · Game 0.4.2 · Unity 6000.3.30f1**　[한국어](README.md)
+**Windows x64 · Game 0.5.0 · Unity 6000.3.30f1**　[한국어](README.md)
 
 Draw a buddy in your notebook and meet it as a 3D character. Click the yard to watch it find a path across the creek. Follow it through the book-roof cottage door to see your drawing framed on the wall.
 
 ![A 3D buddy outside the book-roof cottage, beside a creek and footbridge](unity/Captures/yard.png)
+
+Open **Decorate** to place and rotate room or garden furniture. The portrait on the cabin wall opens the memory notebook with your original drawing, past evolutions, first guardian victories and saved conversations.
 
 ## First play
 
@@ -45,6 +47,6 @@ Check out the `release-unity` branch. On Windows, install the pinned Unity Edito
 .\unity\Tools\Build-Windows.ps1
 ```
 
-The build produces `unity/Builds/Windows/NoteBuddy.exe` and `unity/Artifacts/NoteBuddy-Atelier-Setup.exe`. The installer includes the game and its local Python service. To work in the editor, open the [Unity project](unity) and run [the Notebook scene](unity/Assets/Scenes/Notebook.unity).
+The build produces `unity/Builds/Windows/NoteBuddy Atelier.exe` and `unity/Artifacts/NoteBuddy-Atelier-Setup.exe`. The installer includes the game and its local Python service. To work in the editor, open the [Unity project](unity) and run [the Notebook scene](unity/Assets/Scenes/Notebook.unity).
 
 [Unity game and build guide in Korean](unity/README.md) · [Local service and save format](unity/service/README.md) · [Shared engine API](engine/game_api.py) · [MIT license](LICENSE)

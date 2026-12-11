@@ -34,11 +34,18 @@ $arguments = @("-batchmode", "-nographics", "-quit", "-projectPath", ('"' + $pro
     "-buildTarget", "Win64", "-executeMethod", "NoteBuddy.Editor.WindowsPlayer.Build", "-logFile", ('"' + $log + '"'))
 $editorProcess = Start-Process -FilePath $UnityEditor -ArgumentList $arguments -PassThru -Wait -WindowStyle Hidden
 if ($editorProcess.ExitCode -ne 0) { throw "Unity exited with $($editorProcess.ExitCode). See $log" }
-foreach ($relative in @("NoteBuddy.exe", "UnityPlayer.dll", "NoteBuddy_Data/StreamingAssets/BuddyService.exe", "NoteBuddy_Data/globalgamemanagers")) {
+foreach ($relative in @("NoteBuddy Atelier.exe", "UnityPlayer.dll", "NoteBuddy Atelier_Data/StreamingAssets/BuddyService.exe", "NoteBuddy Atelier_Data/globalgamemanagers")) {
     if (!(Test-Path -LiteralPath (Join-Path "$project/Builds/Windows" $relative) -PathType Leaf)) { throw "Build is missing $relative" }
 }
-& $venvPython -X utf8 "$PSScriptRoot/Verify-Bundle.py" --player "$project/Builds/Windows/NoteBuddy.exe"
+& $venvPython -X utf8 "$PSScriptRoot/Verify-Bundle.py" --player "$project/Builds/Windows/NoteBuddy Atelier.exe"
 if ($LASTEXITCODE) { throw "The Windows player failed its bundled service or notebook isolation check." }
+# Retire only matching program files from pre-0.5 installations. Leave extra files in the old directory alone.
+$dataRoot = (Resolve-Path "$project/Builds/Windows/NoteBuddy Atelier_Data").Path
+$legacyFiles = foreach ($asset in Get-ChildItem -LiteralPath $dataRoot -Recurse -File) {
+    $suffix = $asset.FullName.Substring($dataRoot.Length)
+    'Type: files; Name: "{app}\NoteBuddy_Data' + $suffix + '"'
+}
+$legacyFiles | Set-Content -LiteralPath (Join-Path $artifacts "legacy-player-files.iss") -Encoding UTF8
 & $InnoSetup "/Q" "$PSScriptRoot/Atelier.iss"
 if ($LASTEXITCODE) { throw "Could not compile the installer." }
 Get-Item -LiteralPath "$artifacts/NoteBuddy-Atelier-Setup.exe"

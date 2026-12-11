@@ -136,6 +136,11 @@ class AdventureTests(unittest.TestCase):
             self.assertTrue(snapshot['reached'])
             self.assertEqual((snapshot['title'], snapshot['description']), (route['title'], route['description']))
             self.assertGreater(snapshot['achievedAt'], 0)
+            book = service.handle(self.lab, dict(op='memories', action='status', draftId=lab['draftId'],
+                                                 notebookId=lab['notebookId']), lab=True)['memories']
+            stages = [event for event in book['milestones'] if event['kind'] == 'evolved']
+            self.assertEqual([event['stage'] for event in stages], list(range(2, stage + 2)))
+            self.assertEqual(stages[-1]['at'], snapshot['achievedAt'])
             with closing(sqlite3.connect(self.lab / service.DB_NAME)) as db:
                 core = json.loads(db.execute('SELECT core FROM companion').fetchone()[0])
                 self.assertEqual(core['evolution']['records'][-1]['prose']['appearance'], snapshot['description'])
@@ -219,6 +224,12 @@ class AdventureTests(unittest.TestCase):
                 self.assertEqual(run['roomIndex'], room)
                 self.assertEqual(run['outcome'], 'win', run)
                 self.assertEqual(run['complete'], room == rounds - 1)
+                book = service.handle(self.real, dict(op='memories', action='status', draftId=buddy['draftId'],
+                                                      notebookId=buddy['notebookId']))['memories']
+                guardians = [m for m in book['milestones'] if m['kind'] == 'dungeon']
+                self.assertEqual([m['region'] for m in guardians], keys[:i + int(run['complete'])])
+                if run['complete']:
+                    self.assertEqual(guardians[-1]['at'], self.now)
                 self.assertEqual(run['coins'], 10 if run['complete'] else 0)
                 if run['roomKind'] == 'rest':
                     self.assertEqual(run['turns'], [])
@@ -261,6 +272,7 @@ class AdventureTests(unittest.TestCase):
 
     def test_lab_five_clears_have_three_standard_one_rare_then_coins_only(self):
         buddy = self.open_lab()
+        first_clear = None
         for expected in ('일반', '일반', '일반', '희귀', ''):
             expedition = self.act(buddy, 'debug-enter', dungeonId='dreamforest', lab=True)['adventure']['expedition']
             for room in range(expedition['roomCount']):
@@ -278,6 +290,13 @@ class AdventureTests(unittest.TestCase):
                     break
                 expedition = self.act(buddy, 'enter', dungeonId='dreamforest', choiceId=token, lab=True)['adventure']['expedition']
             self.assertTrue(run['complete'])
+            book = service.handle(self.lab, dict(op='memories', action='status', draftId=buddy['draftId'],
+                                                 notebookId=buddy['notebookId']), lab=True)['memories']
+            if first_clear is None:
+                first_clear = self.now
+            self.assertEqual([(m['region'], m['at']) for m in book['milestones'] if m['kind'] == 'dungeon'],
+                             [('dreamforest', first_clear)])
+            self.now += 60
 
     def test_normal_training_story_and_walk_progress_reach_all_stages(self):
         buddy = self.born()

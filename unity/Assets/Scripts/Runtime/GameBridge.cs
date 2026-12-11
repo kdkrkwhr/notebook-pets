@@ -13,7 +13,8 @@ namespace NoteBuddy.UnityGame
         public string op, image, provider, cliPath, model, name, species, element, draftId, zone, notebookId, expectedPhase;
         public string requestId, action, message;
         public string choiceId, routeId, dungeonId, sourceStore;
-        public string itemId, day;
+        public string itemId, day, turnId, speaker;
+        public int cellX, cellZ, rotation, revision;
         public int stage;
         public float x, z;
     }
@@ -50,9 +51,13 @@ namespace NoteBuddy.UnityGame
     public sealed class GameReply
     {
         public bool ok;
+        public int saveSchemaVersion;
+        public string recoveredFrom, backupWarning;
         public AiSettings settings;
         public CareState care;
         public AdventureState adventure;
+        public HousingState housing;
+        public MemoryNotebookState memories;
         public bool accepted, needsNewRequest;
         public string line;
         public string error, phase, name, species, element, recipeJson, image, zone, draftId, notebookId, backupName;
@@ -65,10 +70,13 @@ namespace NoteBuddy.UnityGame
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
         private static string toolPath, storePath, sourceStore, identity;
         public static bool Laboratory { get; private set; }
+        internal static string ProfileDirectory { get { Configure(); return storePath; } }
         private static GameRequest queued;
         private static Task writer = Task.CompletedTask;
         private static volatile string positionError;
         public static string PositionError => positionError;
+        private static string backupNotice;
+        internal static string TakeBackupWarning() => System.Threading.Interlocked.Exchange(ref backupNotice, null);
 
 #if UNITY_EDITOR
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -117,6 +125,7 @@ namespace NoteBuddy.UnityGame
             var json = JsonUtility.ToJson(request);
             int timeout = request.op == "analyze" || request.op == "chat" ? 360000 : 90000;
             var result = await Task.Run(() => Invoke(json, timeout));
+            SaveDataGuard.CheckOpenedNotebook(request.op, result);
             if (result.ok && !string.IsNullOrEmpty(result.phase))
             {
                 string nextIdentity = result.phase == "born" ? result.draftId : null;
@@ -171,6 +180,8 @@ namespace NoteBuddy.UnityGame
                     if (string.IsNullOrWhiteSpace(output.Result) || output.Result.Length > 24000000)
                         return Failed("버디 도구에서 결과를 읽을 수 없습니다.");
                     var result = JsonUtility.FromJson<GameReply>(output.Result);
+                    if (!string.IsNullOrEmpty(result?.backupWarning))
+                        System.Threading.Interlocked.Exchange(ref backupNotice, result.backupWarning);
                     return result ?? Failed("버디 도구의 응답 형식을 확인해 주세요.");
                 }
             }

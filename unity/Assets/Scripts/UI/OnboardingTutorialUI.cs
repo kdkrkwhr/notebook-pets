@@ -1,0 +1,89 @@
+using UnityEngine;
+using static NoteBuddy.UnityGame.BookInk;
+
+namespace NoteBuddy.UnityGame
+{
+    // The tutorial follows the same profile as the notebook, including isolated laboratory profiles.
+    public sealed partial class BirthScreen
+    {
+        private int tutorialStep;
+        private string tutorialKey;
+        private Rect tutorialPanel;
+        private string recoveryNotice;
+        private bool TutorialVisible => tutorialStep >= 1 && tutorialStep <= 3 && !AdventureOpen &&
+            !(desktop && desktop.Active) && !(world && world.HousingEditing);
+        private float StudioGuideHeight => TutorialVisible && !settingsOpen ? 79 : 0;
+
+        private void ReadTutorial(GameReply reply, string op)
+        {
+            if (tutorialKey == null)
+            {
+                tutorialKey = "atelier.tutorial.v1." + Hash128.Compute(GameBridge.ProfileDirectory);
+                int prior = PlayerPrefs.GetInt(tutorialKey, 0);
+                if (prior != 0) tutorialStep = prior;
+                else if (reply.phase == "empty" && string.IsNullOrEmpty(reply.backupName) && !GameBridge.Laboratory)
+                    SetTutorialStep(1);
+                else SetTutorialStep(4);
+            }
+            if (op == "reset" && TutorialVisible) SetTutorialStep(4);
+            if (reply.phase == "born" && tutorialStep > 0 && tutorialStep < 3) SetTutorialStep(3);
+            if (!string.IsNullOrEmpty(reply.recoveredFrom))
+                recoveryNotice = "최근 정상 백업에서 공책을 복구했어요. 버디와 마지막 배치를 확인해 주세요.";
+        }
+
+        private void SetTutorialStep(int step)
+        {
+            tutorialStep = step;
+            PlayerPrefs.SetInt(tutorialKey, step);
+            PlayerPrefs.Save();
+        }
+
+        private void ReplayTutorial()
+        {
+            settingsOpen = false;
+            SetTutorialStep(1);
+        }
+
+        private void DrawRecoveryNotice()
+        {
+            float width = Mathf.Min(vw - 24, 670);
+            var panel = new Rect((vw-width)/2, 4, width, 52);
+            Frame(panel, Amber, Paper, 7);
+            ink.Text(new Rect(panel.x+10,panel.y+4,width-84,43), recoveryNotice, 12, Forest, wrap:true);
+            if (Action("recovery.dismiss", new Rect(panel.xMax-65,panel.y+9,55,32), "확인")) recoveryNotice = null;
+        }
+
+        private void DrawTutorial()
+        {
+            tutorialPanel = Rect.zero;
+            if (!TutorialVisible || settingsOpen || resetOpen || failure != null || IsBusy || recoveryNotice != null) return;
+            bool home = phase == "born";
+            float width = home ? Mathf.Min(vw - 185, 404) : Mathf.Min(vw-24, 900);
+            tutorialPanel = home ? new Rect(homeInfo.x, housingButton.yMax + 7, width, narrow ? 158 : 116) :
+                new Rect((vw-width)/2, 72, width, 66);
+            Rect r = tutorialPanel;
+            Frame(r, Green, Paper, 8);
+            float x = r.x+12, y = r.y+6;
+            string title = tutorialStep == 1 ? "그림 준비" : tutorialStep == 2 ? "AI 연결" : "첫 돌봄과 바탕화면";
+            string detail = tutorialStep == 1 ? "공책에 그리거나 이미지 업로드로 원본을 골라 주세요." :
+                tutorialStep == 2 ? "PC에 설치된 Claude Code 또는 Codex 연결을 설정하세요." :
+                home ? "아래에서 밥을 주고, ‘밖으로 부르기’로 바탕화면에 데려가세요." :
+                "그림을 분석하고 탄생을 확정하면 밥을 주거나 바탕화면에 부를 수 있어요.";
+            bool stacked = home || narrow;
+            float copyWidth = stacked && home ? width-24 : width-(narrow ? 125 : 230);
+            ink.Text(new Rect(x,y,copyWidth,21), tutorialStep + " / 3    " + title, 15, Forest, true);
+            ink.Text(new Rect(x,y+22,copyWidth,home ? 47 : 33), detail, 12, Dim, wrap:true);
+            float buttonY = home ? r.yMax-37 : (narrow ? r.y+4 : r.y+15);
+            float bx = home ? x : r.xMax-(narrow ? 106 : 208);
+            float bw = narrow ? 90 : 94;
+            string next = tutorialStep == 1 ? "다음" : tutorialStep == 2 ? "AI 설정 열기" : "안내 완료";
+            if (Action("tutorial.next", new Rect(bx,buttonY,bw,narrow && !home ? 27 : 31), next))
+            {
+                if (tutorialStep == 2) OpenSettings();
+                else SetTutorialStep(tutorialStep == 1 ? 2 : 4);
+            }
+            Rect skip = narrow && !home ? new Rect(bx,buttonY+30,bw,26) : new Rect(bx+bw+7,buttonY,bw,31);
+            if (Action("tutorial.skip", skip, "건너뛰기")) SetTutorialStep(4);
+        }
+    }
+}

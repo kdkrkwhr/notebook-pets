@@ -104,15 +104,16 @@ namespace NoteBuddy.UnityGame
             float x = first.x + 21, width = first.width - 42;
             ink.Text(new Rect(x, first.y + 12, width, 31), "그리기 도구", 20, Forest, true);
             float third = (width - 12)/3;
-            float rowY = first.y + 53;
+            bool compact = first.height < 242;
+            float rowY = first.y + (compact ? 43 : 53);
             if (Action("brush", new Rect(x, rowY, third, 34), "펜", selected:!erasing)) erasing = false;
             if (Action("eraser", new Rect(x + third + 6, rowY, third, 34), "지우개", selected:erasing)) erasing = true;
             if (Action("undo", new Rect(x + 2*(third + 6), rowY, third, 34), "실행 취소", page.CanUndo)) page.Undo();
 
-            ink.Text(new Rect(x, first.y + 96, width, 26), "잉크 색", 13, Dim, true);
+            ink.Text(new Rect(x, first.y + (compact ? 79 : 96), width, 26), "잉크 색", 13, Dim, true);
             float slot = width / Pigments.Length;
             float radius = Mathf.Min(12, slot * 0.36f);
-            float py = first.y + 139;
+            float py = first.y + (compact ? 118 : 139);
             for (int i = 0; i < Pigments.Length; i++)
             {
                 float px = x + (i + 0.5f) * slot;
@@ -145,13 +146,15 @@ namespace NoteBuddy.UnityGame
             float x = second.x + 21, width = second.width - 42;
             bool ready = uploadMode ? uploaded != null : page.HasInk;
             ink.Text(new Rect(x, second.y + 11, width, 32), "3D 버디 생성", 20, Forest, true);
-            ink.Text(new Rect(x, second.y + 52, width, 23), "활성 AI", 13, Dim);
+            bool compact = second.height < 225;
+            if (!compact) ink.Text(new Rect(x, second.y + 52, width, 23), "활성 AI", 13, Dim);
             string modelName = settings.Profile(settings.active).model;
-            ink.Text(new Rect(x, second.y + 77, width, 35), AiLabel(settings.active) +
+            ink.Text(new Rect(x, second.y + (compact ? 45 : 77), width, 35), (compact ? "활성 AI  ·  " : "") + AiLabel(settings.active) +
                 (string.IsNullOrEmpty(modelName) ? "" : " · " + modelName), 18, Forest, true);
             string hint = working == "analyze" ? "버디의 모습을 만드는 중이에요." : ready ?
                 "생성을 누르면 활성 AI에 이 그림을 한 번 보냅니다." : uploadMode ? "사용할 이미지 파일을 골라 주세요." : "공책에 버디를 그려 주세요.";
-            ink.Text(new Rect(x, second.y + 118, width, Mathf.Max(32, second.height - 187)), hint,
+            float hintY = compact ? 82 : 118;
+            ink.Text(new Rect(x, second.y + hintY, width, second.height - hintY - 66), hint,
                 13, Dim, wrap:true);
             Rect submit = new Rect(x, second.yMax - 63, width, 45);
             if (Action("analyze", submit, working == "analyze" ? "버디 생성 중…" : "이 그림으로 버디 만들기", ready, primary:true))

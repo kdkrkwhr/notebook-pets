@@ -160,6 +160,7 @@ namespace NoteBuddy.UnityGame
                 world.UseDoor();
             DrawDesktopButton();
             DrawAdventureButton();
+            DrawHousingButton();
             DrawCareDesk(pad);
         }
     }

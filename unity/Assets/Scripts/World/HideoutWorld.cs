@@ -38,6 +38,7 @@ namespace NoteBuddy.UnityGame
         public string Zone { get; private set; }
         public event Action<string> CareRequested;
         public event Action CareCancelled;
+        public event Action MemoryRequested;
         public Func<bool> CanWander { private get; set; }
         public bool InteractionBusy => carePhase != CarePhase.None;
         internal void Greet() { if (pet) pet.Segments.Greet(); }
@@ -51,6 +52,24 @@ namespace NoteBuddy.UnityGame
         public Vector2 PetScreenPoint => view.WorldToScreenPoint(pet.transform.position +
             Vector3.up * (.68f + pet.Animator.HeightAboveGround));
         public float PetHeight => pet.Animator.HeightAboveGround;
+        internal bool TryHousingItemScreenPoint(string key, out Vector2 pixel)
+        {
+            pixel = default;
+            if (!view || !furnitureViews.TryGetValue(key,out var renderer) || !renderer || !renderer.enabled) return false;
+            pixel = view.WorldToScreenPoint(renderer.bounds.center);
+            return true;
+        }
+
+        internal bool TryMemoryScreenPoint(out Vector2 pixel)
+        {
+            pixel = default;
+            if (Zone != "room" || !view || !room || !room.MemoryFrame) return false;
+            pixel = view.WorldToScreenPoint(room.MemoryFrame.WorldCenter);
+            return true;
+        }
+
+        internal HousingPlacement PreviewHousingPlacement => ghost && ghost.activeSelf ? selection : null;
+        internal bool PreviewHousingValid => validSelection && PreviewHousingPlacement != null;
         public bool TryGetWalkProbePoint(out Vector2 screen)
         {
             screen = default;
@@ -72,7 +91,8 @@ namespace NoteBuddy.UnityGame
             return false;
         }
 #endif
-        private HideoutPaths Paths => Zone == "yard" ? HideoutPaths.Yard : HideoutPaths.Room;
+        private readonly HideoutPaths yardPaths = new HideoutPaths(true), roomPaths = new HideoutPaths(false);
+        private HideoutPaths Paths => Zone == "yard" ? yardPaths : roomPaths;
         private static Vector3 Place(Vector2 at, float height) => new Vector3(at.x,height,-at.y);
 
         public void Open(string recipeJson, Texture2D portrait, string zone, float x, float z,
@@ -190,7 +210,9 @@ namespace NoteBuddy.UnityGame
             }
             if (yard) yard.gameObject.SetActive(outside);
             if (room) room.gameObject.SetActive(!outside);
+            EndHousingEdit();
             Zone = zone;
+            RenderHousing();
             route.Clear(); entering = false; marker.SetActive(false);
             location = Paths.Walkable(at) ? at : Paths.Spawn;
             PlacePet();
@@ -228,7 +250,7 @@ namespace NoteBuddy.UnityGame
 
         public void UseDoor()
         {
-            if (ActivityBlocked || desktop || !pet || Zone == null || InteractionBusy) return;
+            if (HousingEditing || ActivityBlocked || desktop || !pet || Zone == null || InteractionBusy) return;
             // A release on the door button must not also set a floor destination that frame.
             touch.Clear();
             Go(Paths.Door,true);
@@ -236,7 +258,7 @@ namespace NoteBuddy.UnityGame
 
         public bool BeginCare(string action, Action onReadyToCommit)
         {
-            if (ActivityBlocked || !isActiveAndEnabled || !pet || Zone == null || InteractionBusy || onReadyToCommit == null) return false;
+            if (HousingEditing || ActivityBlocked || !isActiveAndEnabled || !pet || Zone == null || InteractionBusy || onReadyToCommit == null) return false;
             bool serving = action == "feed" || action == "snack";
             if (!serving && action != "play" && action != "sleep" && action != "pet") return false;
             List<Vector2> approach = null;
@@ -357,7 +379,7 @@ namespace NoteBuddy.UnityGame
 
         public void TalkReaction()
         {
-            if (ActivityBlocked || !isActiveAndEnabled || !pet || InteractionBusy) return;
+            if (HousingEditing || ActivityBlocked || !isActiveAndEnabled || !pet || InteractionBusy) return;
             pet.Animator.Listen();
         }
 
@@ -375,6 +397,7 @@ namespace NoteBuddy.UnityGame
         {
             var ray = view.ScreenPointToRay(pixel);
             var scene = Zone == "yard" ? yard : room;
+            if (scene.MemoryFrame && scene.MemoryFrame.Contains(ray)) { MemoryRequested?.Invoke(); return; }
             if (scene.DoorBounds.IntersectRay(ray)) { UseDoor(); return; }
             var floor = new Plane(Vector3.up,Vector3.zero);
             if (floor.Raycast(ray,out float distance))
@@ -432,6 +455,7 @@ namespace NoteBuddy.UnityGame
             if (!pet || Zone == null) return;
             if (evolution != null) { AdvanceEvolution(); return; }
             float dt = Mathf.Min(Time.deltaTime,.12f);
+            if (HousingEditing) { UpdateHousing(); pet.Pose(dt, Vector3.zero, view); return; }
             if (activityPaused) { pet.Pose(dt, Vector3.zero, view); return; }
             if (!desktop)
             {
@@ -465,7 +489,7 @@ namespace NoteBuddy.UnityGame
                         marker.SetActive(false);
                         if (entering)
                         {
-                            if (Zone == "yard") Enter("room",HideoutPaths.Room.Spawn,true);
+                            if (Zone == "yard") Enter("room",roomPaths.Spawn,true);
                             else Enter("yard",new Vector2(-2.53f,1.26f),true);
                             return;
                         }
@@ -513,7 +537,7 @@ namespace NoteBuddy.UnityGame
 
         private void OnApplicationFocus(bool focus)
         {
-            if (!focus) { touch.Clear(); SavePosition(); }
+            if (!focus) { CancelHousingSelection(); touch.Clear(); SavePosition(); }
         }
 
         private void OnApplicationQuit()
@@ -523,6 +547,7 @@ namespace NoteBuddy.UnityGame
         }
         private void OnDisable()
         {
+            EndHousingEdit();
             EndEvolution();
             if (desktop) ExitDesktop();
             CancelCare();
@@ -533,6 +558,7 @@ namespace NoteBuddy.UnityGame
 
         private void OnDestroy()
         {
+            DisposeHousing();
             if (bookPaper) Destroy(bookPaper);
             if (markerPaint) Destroy(markerPaint);
             if (markerMesh) Destroy(markerMesh);

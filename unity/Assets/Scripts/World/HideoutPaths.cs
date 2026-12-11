@@ -6,8 +6,7 @@ namespace NoteBuddy.UnityGame
     // Authored coordinates are (+X right, +Z toward viewer) in both zones.
     internal sealed class HideoutPaths
     {
-        internal static readonly HideoutPaths Yard = new HideoutPaths(true);
-        internal static readonly HideoutPaths Room = new HideoutPaths(false);
+        private readonly List<Vector4> furniture = new List<Vector4>();
         private const float Grid = .24f;
         private readonly Vector4 limits;
         private readonly Vector4[] blocks;
@@ -26,7 +25,7 @@ namespace NoteBuddy.UnityGame
             new Vector3(3.4f,4.05f,5.82f), new Vector3(5,4.15f,6f)
         };
 
-        private HideoutPaths(bool yard)
+        internal HideoutPaths(bool yard)
         {
             outside = yard;
             if (yard)
@@ -87,16 +86,25 @@ namespace NoteBuddy.UnityGame
                    Clip(right-p.x,rightSlope*d.y-d.x,ref begin,ref end);
         }
 
+        internal void SetFurniture(IEnumerable<Vector4> footprints)
+        {
+            furniture.Clear();
+            furniture.AddRange(footprints);
+        }
+
+        private static bool HitsBox(Vector2 a, Vector2 d, Vector4 box)
+        {
+            float begin = 0, end = 1;
+            return Clip(a.x-box.x,d.x,ref begin,ref end) && Clip(box.y-a.x,-d.x,ref begin,ref end) &&
+                Clip(a.y-box.z,d.y,ref begin,ref end) && Clip(box.w-a.y,-d.y,ref begin,ref end);
+        }
+
         internal bool Visible(Vector2 a, Vector2 b)
         {
             if (!(b.x >= limits.x && b.x <= limits.y && b.y >= limits.z && b.y <= limits.w)) return false;
             Vector2 d = b - a;
-            foreach (var box in blocks)
-            {
-                float begin = 0, end = 1;
-                if (Clip(a.x-box.x,d.x,ref begin,ref end) && Clip(box.y-a.x,-d.x,ref begin,ref end) &&
-                    Clip(a.y-box.z,d.y,ref begin,ref end) && Clip(box.w-a.y,-d.y,ref begin,ref end)) return false;
-            }
+            foreach (var box in blocks) if (HitsBox(a,d,box)) return false;
+            foreach (var box in furniture) if (HitsBox(a,d,box)) return false;
             if (outside)
                 for (int i = 1; i < Banks.Length; i++)
                 {

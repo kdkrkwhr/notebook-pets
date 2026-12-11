@@ -13,6 +13,8 @@ Windows 플레이어는 `BuddyService.exe --store "<개인 저장 폴더>"`를 �
 | `position` | `draftId`, `zone`, `x`, `z` | 현재 버디의 마당(`yard`) 또는 실내(`room`) 좌표를 저장합니다. |
 | `care` | `draftId`, `notebookId`, `requestId`, `action` | `feed`, `snack`, `play`, `sleep`, `pet` 중 하나를 공용 게임 엔진에 적용하고 결과를 저장합니다. |
 | `adventure` | `draftId`, `notebookId`, `action`, 쓰기의 `requestId` | 진화, 앨범, 산책 또는 던전의 현재 상태를 조회하거나 선택을 확정합니다. |
+| `housing` | `draftId`, `notebookId`, `action` | `status`로 48종의 목록·소유·배치를 읽습니다. `buy/place/store`는 `revision`, `itemId`, `zone`을 받고, `place`는 `cellX/cellZ/rotation`을 추가로 받습니다. |
+| `memories` | `draftId`, `notebookId`, `action` | `status`로 기억을 읽고 `save/remove`는 저장된 대화의 `turnId`와 `speaker`로 대사 보관 여부를 변경합니다. |
 | `lab-open` | `sourceStore` | `--lab`로 실행한 서비스가 실험 공책을 엽니다. 처음 열 때 탄생한 버디가 있으면 복사하고, 없으면 오프라인 샘플을 만듭니다. |
 | `chat` | `draftId`, `notebookId`, `requestId`, `message` | 활성 CLI에 1~300자의 메시지, 버디 상태와 최근 대화 최대 6쌍을 보내고 답변을 SQLite에 기록합니다. |
 | `reset` | `notebookId`, `draftId`, `expectedPhase` | 확인한 탄생 기록(`draft`)이나 은신처(`born`)를 백업하고 빈 공책을 엽니다. 활성 AI와 도구별 프로필은 이어서 사용합니다. |
@@ -28,6 +30,10 @@ Windows 플레이어는 `BuddyService.exe --store "<개인 저장 폴더>"`를 �
 돌봄·대화는 `phase`를 생략합니다. 돌봄 규칙상 거절은 `ok=true`, `accepted=false`이며 `line`에 이유가 담깁니다. 서비스 오류는 `ok=false`와 `error`로 전달합니다. 요청마다 새 `requestId`를 만들고 같은 동작의 결과를 다시 확인할 때만 재사용하세요. 완료된 요청을 재전송하면 저장한 대사와 최신 상태를 반환합니다. Claude Code와 Codex는 저장한 경로와 모델을 사용하며, 대화에는 그림을 전송하지 않습니다. 설치·로그인 점검 실패는 설정을 고친 뒤 같은 ID로 전송할 수 있습니다. 모델 전송 후 답변을 확인할 수 없는 경우 `needsNewRequest=true`를 반환합니다. 사용자가 다시 보내기를 선택하면 새 ID를 발급합니다. 새 공책 백업에는 이전 공책의 돌봄 영수증과 대화 기록도 함께 들어 있습니다.
 
 유효한 분석 결과와 원본 이미지를 로컬 저널에 기록한 뒤 SQLite 트랜잭션을 커밋합니다. 저장 중 프로세스가 종료되면 다음 공책 열기나 탄생 요청이 저널에서 이어서 처리합니다. 확정된 탄생 기록에는 원본 그림 ID와 공용 엔진의 처리 영수증이 함께 남습니다.
+
+### 3D 배치 저장
+
+공용 엔진의 `home.owned`와 코인을 사용합니다. 3D 좌표는 SQLite `companion.core` 안의 JSON `unityHousing = {version, revision, placements}`에 기록합니다. 각 가구 ID에는 `{x, z, rotation}`을 저장하고 구역과 크기는 `engine/home.py`에서 가져옵니다. 좌표는 0.5 Unity 단위 격자에서 가구가 차지하는 영역의 최소 셀입니다. 회전은 0·90·180·270도입니다. 실내 16×12칸과 마당 28×18칸의 고정 장애물은 플레이어와 서비스에 번들된 `HousingGrid.json`이 정의합니다. 구매와 배치는 SQLite 쓰기 트랜잭션에서 소유자와 배치 리비전을 확인합니다.
 
 ## 진화와 탐험
 
@@ -72,7 +78,7 @@ Windows 플레이어는 `BuddyService.exe --store "<개인 저장 폴더>"`를 �
 
 ## 새 버디와 공책 복구
 
-탄생 기록이나 은신처에서 **새 버디 만들기 → 백업하고 초기화**를 선택하면 원본 그림, 이전 도안, 버디의 진행 상태와 마지막 위치를 개인 저장 폴더의 `backups/`에 SQLite 파일 하나로 보관합니다. 자동 백업은 최신 3개를 보관하며, 네 번째부터 가장 오래된 자동 백업을 지웁니다. 오래 보관할 공책은 별도 폴더에 복사해 두세요. 빈 공책에서 **최근 백업 보기**를 누르면 탐색기가 이번 백업을 선택합니다.
+탄생 기록이나 은신처에서 **새 버디 만들기 → 백업하고 초기화**를 선택하면 원본 그림, 이전 도안, 버디의 진행 상태와 마지막 위치를 개인 저장 폴더의 `backups/`에 SQLite 파일 하나로 보관합니다. 일반 자동 스냅샷은 `save-guard/`, 초기화 직전 사본은 `backups/`에 두며 공책별로 두 종류를 합쳐 최대 3개를 유지합니다. 현재 공책에 연결된 최신 초기화 사본을 보존하고 나머지 자리에는 최근 복구 지점을 둡니다. 시작 및 진행 저장 시 구조·그림 지문·게임 JSON을 검사합니다. 이동만 반복되면 스냅샷 쓰기는 최대 분당 1회로 합칩니다. 손상된 공책은 열 때 같은 공책 세대의 최근 정상 스냅샷으로 자동 복구하고, 손상된 파일은 `save-guard/original.damaged`로 보존합니다. 새 버전 또는 다른 형식은 원본을 유지한 채 오류를 표시합니다. 오래 보관할 공책은 별도 폴더에 복사해 두세요. 빈 공책에서 **최근 백업 보기**를 누르면 탐색기가 이번 백업을 선택합니다.
 
 새 공책에서 같은 그림을 다시 생성할 때는 활성 AI가 새로 분석합니다. `load`와 `reset`은 현재 공책의 `notebookId`와 최근 자동 백업의 파일명 `backupName`을 반환합니다. 최초 공책의 ID는 빈 문자열입니다. 초기화 응답이 유실되면 `load`로 실제 상태를 읽습니다.
 

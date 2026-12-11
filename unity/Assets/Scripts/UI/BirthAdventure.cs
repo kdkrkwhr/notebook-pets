@@ -169,6 +169,7 @@ namespace NoteBuddy.UnityGame
         {
             switch (adventurePanel)
             {
+                case "memories": DrawMemoryNotebook(); return;
                 case "evolution": DrawEvolutionPanel(); return;
                 case "album": DrawGrowthAlbum(); return;
                 case "catalog": DrawItemCatalog(); return;

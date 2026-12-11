@@ -40,6 +40,12 @@ namespace NoteBuddy.UnityGame
             public HitArea[] controls;
             public string music;
             public float audioPeak;
+            public bool housingEditing, housingBusy, previewValid, memoryReady, nestVisible, frameVisible;
+            public int housingRevision, housingCoins, memoryPage;
+            public string memoryError, housingMessage;
+            public HousingPlacement[] placements;
+            public HousingPlacement housingPreview;
+            public Vector2 homeGrid00, homeGrid10, homeGrid01, nestScreen, frameScreen;
         }
 
         private static void LogAudioClip(AudioClip clip) => Debug.Log("[Audio probe] " + clip.name);
@@ -140,6 +146,25 @@ namespace NoteBuddy.UnityGame
                         snapshot.rewardItem = presentedRun?.itemName;
                         snapshot.paused = explorer && explorer.Paused;
                         snapshot.playbackSpeed = explorer ? explorer.PlaybackSpeed : 1;
+                        snapshot.housingEditing = world.HousingEditing;
+                        snapshot.housingBusy = housingBusy;
+                        snapshot.housingMessage = housingMessage;
+                        snapshot.housingRevision = record.housing?.revision ?? -1;
+                        snapshot.housingCoins = record.housing?.coins ?? 0;
+                        snapshot.placements = record.housing?.placements ?? Array.Empty<HousingPlacement>();
+                        snapshot.housingPreview = world.PreviewHousingPlacement;
+                        snapshot.previewValid = world.PreviewHousingValid;
+                        Vector2 ClientPoint(Vector2 at) => new Vector2(at.x,Screen.height-at.y);
+                        snapshot.homeGrid00 = ClientPoint(world.HousingCellScreenPoint(0,0));
+                        snapshot.homeGrid10 = ClientPoint(world.HousingCellScreenPoint(1,0));
+                        snapshot.homeGrid01 = ClientPoint(world.HousingCellScreenPoint(0,1));
+                        snapshot.nestVisible = world.TryHousingItemScreenPoint("nest",out var nestPixel);
+                        snapshot.nestScreen = ClientPoint(nestPixel);
+                        snapshot.frameVisible = world.TryMemoryScreenPoint(out var framePixel);
+                        snapshot.frameScreen = ClientPoint(framePixel);
+                        snapshot.memoryReady = memoryBook != null && !memoryLoading;
+                        snapshot.memoryPage = memoryPage;
+                        snapshot.memoryError = memoryError;
                         if (world.TryGetWalkProbePoint(out Vector2 target))
                         {
                             snapshot.walkTarget = true;

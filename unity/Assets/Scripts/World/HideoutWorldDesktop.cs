@@ -17,6 +17,7 @@ namespace NoteBuddy.UnityGame
         {
             if (ActivityBlocked || !pet || !view || Zone == null || !isActiveAndEnabled) return;
             if (desktop) { PoseDesktop(footPixels, 0); return; }
+            EndHousingEdit();
             CancelCare();
             touch.Clear();
             StopWalking();
