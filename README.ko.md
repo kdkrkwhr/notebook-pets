@@ -23,7 +23,7 @@
 | --- | --- |
 | ![색과 펜 굵기를 고를 수 있는 공책 그림판](unity/Captures/drawing.png) | ![파일에서 불러온 그림을 확인하는 화면](unity/Captures/upload.png) |
 | **AI 설정** | **탄생 확인** |
-| ![사용할 CLI와 모델을 선택하는 AI 설정](unity/Captures/settings.png) | ![원본 그림과 3D 버디를 함께 보는 탄생 화면](unity/Captures/birth.png) |
+| ![사용할 CLI와 모델을 선택하는 AI 설정](unity/Captures/settings.png) | ![원본 그림과 3D 버디를 함께 보는 탄생 화면](unity/Captures/figurine-birth.png) |
 
 ## 오두막에서
 

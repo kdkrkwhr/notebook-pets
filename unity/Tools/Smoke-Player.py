@@ -166,12 +166,19 @@ class Desktop:
             time.sleep(0.05)
 
     def file_dialog(self, pid):
-        hwnd = self.u.GetForegroundWindow()
-        owner = W.DWORD()
-        name = C.create_unicode_buffer(128)
-        self.u.GetWindowThreadProcessId(hwnd, C.byref(owner))
-        self.u.GetClassNameW(hwnd, name, len(name))
-        return hwnd if owner.value == pid and name.value == '#32770' else None
+        found = []
+        @self.callback
+        def inspect(hwnd, _):
+            owner = W.DWORD()
+            self.u.GetWindowThreadProcessId(hwnd, C.byref(owner))
+            if owner.value == pid and self.u.IsWindowVisible(hwnd):
+                name = C.create_unicode_buffer(128)
+                self.u.GetClassNameW(hwnd, name, len(name))
+                if name.value == '#32770' and self.u.GetDlgItem(hwnd, 1):
+                    found.append(hwnd)
+            return True
+        self.u.EnumWindows(inspect, 0)
+        return found[0] if len(found) == 1 else None
 
     def file_edit(self, hwnd):
         edits = []
@@ -187,6 +194,7 @@ class Desktop:
 
     def select_file(self, pid, path, wait):
         dialog = wait(lambda: self.file_dialog(pid), 'owned native file chooser', 20)
+        self.focus(dialog)
         edit = wait(lambda: self.file_edit(dialog), 'native filename field', 10)
         if self.file_dialog(pid) != dialog:
             raise RuntimeError('The file chooser changed before selection.')

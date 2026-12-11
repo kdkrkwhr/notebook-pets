@@ -27,7 +27,9 @@ Starting with 0.5.1, the game opens in Korean on Korean Windows and in English o
 | --- | --- |
 | ![Notebook drawing tools with ink colors and brush sizes](unity/Captures/drawing.png) | ![A picture loaded from a file in the game](unity/Captures/upload.png) |
 | **AI settings** | **Birth preview** |
-| ![Settings for the active CLI and model](unity/Captures/settings.png) | ![Original drawing beside the generated 3D buddy](unity/Captures/birth.png) |
+| ![Settings for the active CLI and model](unity/Captures/settings.png) | ![Original drawing beside the generated 3D buddy](unity/Captures/figurine-birth.png) |
+
+[Turned view of the same hatchling](unity/Captures/figurine-turned.png) · [The hatchling in its yard](unity/Captures/figurine-home.png)
 
 ## In the cottage
 

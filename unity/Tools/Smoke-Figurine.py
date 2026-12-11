@@ -51,7 +51,12 @@ def run(game):
         game.press("language.toggle")
         game.observe(lambda s: s["language"] == "en", "English sketchbook")
     game.press("mode.upload")
+    game.observe(lambda s: s["uploadMode"] and not s["working"], "ready upload page")
     game.press("import")
+    try:
+        game.wait(lambda: game.desktop.file_dialog(game.proc.pid), "opened chooser", 4)
+    except TimeoutError:
+        game.click("import")
     game.desktop.select_file(game.proc.pid, original, game.wait)
     game.observe(lambda s:s["uploadReady"] and not s["working"], "prepared PNG")
     game.press("analyze")
