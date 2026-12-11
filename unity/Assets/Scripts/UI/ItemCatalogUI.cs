@@ -179,7 +179,7 @@ namespace NoteBuddy.UnityGame
                 string id = "catalog.item." + item.id;
                 Register(id, card);
                 GUI.SetNextControlName(id);
-                if (GUI.Button(card, GUIContent.none, GUIStyle.none) && !AdventureBusy)
+                if (!AdventureBusy && BookButton(card))
                 {
                     SelectCatalogItem(item.id);
                     catalogSmallDetail = true;

@@ -150,6 +150,7 @@ namespace NoteBuddy.UnityGame
                         reply.adventure?.stage ?? 1, reply.element);
                     SyncAdventureView(reply.adventure);
                     bubble.Bind(world.ViewCamera, () => world.BubbleAnchorPosition);
+                    if (request.op == "birth" && phase == "draft") AtelierAudio.Current?.Birth();
                     phase = "born";
                 }
                 else
@@ -268,6 +269,20 @@ namespace NoteBuddy.UnityGame
             GUI.matrix = savedMatrix;
         }
 
+        private void LateUpdate()
+        {
+            bool homeVisible = phase == "born" && world && world.isActiveAndEnabled &&
+                world.ViewCamera && world.ViewCamera.isActiveAndEnabled && !(desktop && desktop.Active);
+            AtelierAudio.Current?.SetHome(homeVisible ? world.Zone : null);
+        }
+
+        private static bool BookButton(Rect area)
+        {
+            if (!GUI.Button(area, GUIContent.none, GUIStyle.none)) return false;
+            AtelierAudio.Current?.Click();
+            return true;
+        }
+
         private void DrawStudio()
         {
             Fill(new Rect(0, 0, vw, vh), Sage);
@@ -376,7 +391,7 @@ namespace NoteBuddy.UnityGame
             bool before = GUI.enabled;
             GUI.enabled = enabled;
             GUI.SetNextControlName(id);
-            bool pressed = GUI.Button(r, GUIContent.none, GUIStyle.none);
+            bool pressed = BookButton(r);
             GUI.enabled = before;
             return pressed;
         }

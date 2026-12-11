@@ -39,9 +39,10 @@
 | BGM (`BGM/*.mp3`) | Streaming | Vorbis | `Loop` 켬, `Preload Audio Data` 끔, Force To Mono 끔 |
 | SFX (`SFX/*.wav`) | Decompress On Load | PCM (길이 긴 `sfx_birth`는 ADPCM도 무방) | Force To Mono 켬, `Preload Audio Data` 켬 |
 
-- 임포트 설정은 Inspector의 AudioClip 항목에서 파일별로 지정한다. 기본값은 SFX 기준(Decompress On Load)이므로 BGM 4개만 Streaming/Vorbis로 바꾸면 된다.
-- BGM은 `AudioSource.loop = true`, 볼륨은 -6 dB 정도에서 시작해 SFX와 균형을 맞춘다.
+- 각 파일의 `.meta`에 위 설정을 저장했다. `Notebook.unity`의 `AtelierAudio`가 루프본 2개와 효과음 9개를 직접 참조한다. 원곡 2개는 일회성 연출용 소스다.
+- 마당과 작업실을 오가면 두 테마가 0.85초에 걸쳐 교차한다. 기본 BGM 볼륨은 0.5(약 -6 dB)이며 씬의 Inspector에서 조절할 수 있다. 던전과 바탕화면에 들어가면 아지트 음악이 잦아들고, 돌아오면 현재 장소의 음악이 재생된다.
+- 지상 보행의 착지에는 두 발소리가 번갈아 난다. 부유형과 바탕화면 이동은 조용하다. 탄생음은 새 버디를 확정했을 때 한 번, 돌봄 소리는 각 동작이 시작될 때 한 번 난다. 말풍선 효과음은 글자가 찍히는 동안 반복되지 않는다.
 
 ## `.meta` 파일
 
-Unity 에디터에서 이 폴더를 처음 열면 `.meta` 파일이 자동으로 생성된다. 생성된 `.meta`(위 임포트 설정 포함)는 프로젝트 규칙대로 소스와 함께 커밋한다. 에셋 파일만 있고 `.meta`가 없으면 다른 기기에서 GUID가 새로 발급되므로, 씬·프리팹에서 이 클립을 참조하기 전에 `.meta`를 먼저 커밋해 두는 편이 안전하다.
+씬은 클립의 GUID를 사용한다. 파일의 이름이나 위치를 바꿀 때는 해당 `.meta`도 함께 옮긴다.

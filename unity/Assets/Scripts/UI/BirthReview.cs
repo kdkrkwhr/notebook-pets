@@ -85,8 +85,8 @@ namespace NoteBuddy.UnityGame
             ink.Text(control, options[selected], 16, Ink, true, anchor:TextAnchor.MiddleCenter);
             Register(id + ".prev", prev);
             Register(id + ".next", next);
-            if (GUI.Button(prev, GUIContent.none, GUIStyle.none)) selected = (selected + options.Length - 1) % options.Length;
-            if (GUI.Button(next, GUIContent.none, GUIStyle.none)) selected = (selected + 1) % options.Length;
+            if (BookButton(prev)) selected = (selected + options.Length - 1) % options.Length;
+            if (BookButton(next)) selected = (selected + 1) % options.Length;
             return selected;
         }
 
