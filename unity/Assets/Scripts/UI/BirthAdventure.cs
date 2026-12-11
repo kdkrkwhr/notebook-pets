@@ -45,7 +45,7 @@ namespace NoteBuddy.UnityGame
         private void DrawAdventureButton()
         {
             adventureButton = new Rect(desktopButton.x, desktopButton.yMax + 6, desktopButton.width, 38);
-            if (Action("adventure.open", adventureButton, GameBridge.Laboratory ? "성장·탐험 실험실" : "성장·탐험 수첩",
+            if (Action("adventure.open", adventureButton, GameBridge.Laboratory ? GameLanguage.Text("성장·탐험 실험실", "Adventure Lab") : GameLanguage.Text("성장·탐험 수첩", "Adventure Journal"),
                 InteractionFree && world != null && !world.InteractionBusy, primary:true))
             {
                 ShowAdventurePanel("growth");
@@ -113,7 +113,7 @@ namespace NoteBuddy.UnityGame
                 GameReply reply = await GameBridge.CallAsync(request);
                 if (!this || record != owner) return;
                 if (reply == null || !reply.ok || reply.adventure == null)
-                    throw new InvalidOperationException(reply?.error ?? "수첩을 불러오지 못했어요.");
+                    throw new InvalidOperationException(reply?.error ?? GameLanguage.Text("수첩을 불러오지 못했어요.", "Couldn't load the journal."));
                 if (request.action != "status" || retryAdventure?.action == "status") retryAdventure = null;
                 if (request.action == "debug-rebirth" && reply.accepted)
                 {
@@ -137,7 +137,7 @@ namespace NoteBuddy.UnityGame
                     world.PlayEvolution(owner.recipeJson, owner.species, state.stage, state.element, () => {
                         if (!this || record != owner) return;
                         CloseAdventure();
-                        if (bubble) bubble.Say("한 뼘 더 자랐어!");
+                        if (bubble) bubble.Say(GameLanguage.Text("한 뼘 더 자랐어!", "Look how much I've grown!"));
                     });
                 }
                 else if (before != state.stage)
@@ -158,7 +158,7 @@ namespace NoteBuddy.UnityGame
                 if (this && record == owner)
                 {
                     retryAdventure = request;
-                    adventureNotice = string.IsNullOrEmpty(ex.Message) ? "수첩을 읽을 수 없어요." : ex.Message;
+                    adventureNotice = string.IsNullOrEmpty(ex.Message) ? GameLanguage.Text("수첩을 읽을 수 없어요.", "Couldn't read the journal.") : ex.Message;
                     if (adventurePanel == "transform") adventurePanel = "growth";
                 }
             }
@@ -186,23 +186,23 @@ namespace NoteBuddy.UnityGame
         {
             Fill(new Rect(0, 0, vw, vh), Sage);
             float w = Mathf.Min(vw - 32, 760), x = (vw - w) / 2;
-            ink.Text(new Rect(x, 10, w - 108, 41), GameBridge.Laboratory ? "성장·탐험 실험실" : "성장·탐험 수첩", 24, Forest, true, true);
-            if (Action("adventure.home", new Rect(x+w-94, 12, 94, 34), "마이홈", !AdventureBusy)) CloseAdventure();
+            ink.Text(new Rect(x, 10, w - 108, 41), GameBridge.Laboratory ? GameLanguage.Text("성장·탐험 실험실", "Adventure Lab") : GameLanguage.Text("성장·탐험 수첩", "Adventure Journal"), 24, Forest, true, true);
+            if (Action("adventure.home", new Rect(x+w-94, 12, 94, 34), GameLanguage.Text("마이홈", "Home"), !AdventureBusy)) CloseAdventure();
             var viewport = new Rect(x, 61, w, Mathf.Max(60, vh - 68));
             float inner = w - 18;
             journalScroll = GUI.BeginScrollView(viewport, journalScroll, new Rect(0,0,inner,GameBridge.Laboratory ? 550 : 500));
             registrationOffset = viewport.position - journalScroll;
             DrawGrowthSummary(new Rect(0, 0, inner, 185));
             float tab = (inner - 18) / 4;
-            if (Action("growth.album", new Rect(0, 194, tab, 37), "성장 앨범", !AdventureBusy)) ShowAdventurePanel("album");
-            if (Action("growth.dungeons", new Rect(tab+6, 194, tab, 37), "던전 지도", !AdventureBusy)) ShowAdventurePanel("dungeons");
-            if (Action("growth.catalog", new Rect(2*(tab+6), 194, tab, 37), "아이템 도감", !AdventureBusy)) ShowAdventurePanel("catalog");
-            if (Action("growth.routine", new Rect(3*(tab+6), 194, tab, 37), "오늘의 일과", !AdventureBusy)) ShowAdventurePanel("routine");
+            if (Action("growth.album", new Rect(0, 194, tab, 37), GameLanguage.Text("성장 앨범", "Growth Album"), !AdventureBusy)) ShowAdventurePanel("album");
+            if (Action("growth.dungeons", new Rect(tab+6, 194, tab, 37), GameLanguage.Text("던전 지도", "Dungeon Map"), !AdventureBusy)) ShowAdventurePanel("dungeons");
+            if (Action("growth.catalog", new Rect(2*(tab+6), 194, tab, 37), GameLanguage.Text("아이템 도감", "Item Catalog"), !AdventureBusy)) ShowAdventurePanel("catalog");
+            if (Action("growth.routine", new Rect(3*(tab+6), 194, tab, 37), GameLanguage.Text("오늘의 일과", "Daily Routine"), !AdventureBusy)) ShowAdventurePanel("routine");
             Frame(new Rect(0, 244, inner, 179), Line, Paper, 10);
             var walk = record.adventure?.walk;
             bool pending = walk != null && !string.IsNullOrEmpty(walk.kind) && walk.kind != "none";
-            string title = pending ? walk.title : "오늘의 활동";
-            string details = pending ? walk.description : $"산책 {record.care?.energy ?? 0} / {record.care?.energyMax ?? 5}회  ·  산책 중 새 이야기와 던전을 발견해요.";
+            string title = pending ? walk.title : GameLanguage.Text("오늘의 활동", "Today's Activities");
+            string details = pending ? walk.description : GameLanguage.Text($"산책 {record.care?.energy ?? 0} / {record.care?.energyMax ?? 5}회  ·  산책 중 새 이야기와 던전을 발견해요.", $"Walks: {record.care?.energy ?? 0}/{record.care?.energyMax ?? 5}. Go for a walk to discover stories and dungeons.");
             ink.Text(new Rect(14, 251, inner-28, 31), title, 18, Forest, true);
             ink.Text(new Rect(14, 287, inner-28, 64), details, 15, Ink, wrap:true);
             float b = (inner-38) / 2;
@@ -210,32 +210,32 @@ namespace NoteBuddy.UnityGame
             var r = new Rect(22+b, 363, b, 41);
             if (walk?.kind == "story")
             {
-                if (Action("growth.story", new Rect(l.x, l.y, inner-28, l.height), "산책 이야기 이어가기", !AdventureBusy, primary:true))
+                if (Action("growth.story", new Rect(l.x, l.y, inner-28, l.height), GameLanguage.Text("산책 이야기 이어가기", "Continue Walk Story"), !AdventureBusy, primary:true))
                     ShowAdventurePanel("story");
             }
             else if (pending)
             {
                 bool wild = walk.kind == "wild";
-                if (Action("walk.first", l, wild ? "대결하기" : "챙겨 가기", !AdventureBusy))
+                if (Action("walk.first", l, wild ? GameLanguage.Text("대결하기", "Battle") : GameLanguage.Text("챙겨 가기", "Collect"), !AdventureBusy))
                     RunAdventure(wild ? "battle" : "collect", walk.choiceId);
-                if (Action("walk.second", r, wild ? "돌아가기" : "지나가기", !AdventureBusy))
+                if (Action("walk.second", r, wild ? GameLanguage.Text("돌아가기", "Turn Back") : GameLanguage.Text("지나가기", "Pass By"), !AdventureBusy))
                     RunAdventure(wild ? "flee" : "leave", walk.choiceId);
             }
             else
             {
-                if (Action("growth.train", l, "훈련하기", !AdventureBusy)) RunAdventure("train");
-                if (Action("growth.walk", r, "산책하기", !AdventureBusy, primary:true)) RunAdventure("walk");
+                if (Action("growth.train", l, GameLanguage.Text("훈련하기", "Train"), !AdventureBusy)) RunAdventure("train");
+                if (Action("growth.walk", r, GameLanguage.Text("산책하기", "Go for a Walk"), !AdventureBusy, primary:true)) RunAdventure("walk");
             }
             bool history = !pending && !string.IsNullOrEmpty(record.adventure?.lastStory?.choiceId);
             float messageWidth = history ? inner-155 : inner-10;
-            ink.Text(new Rect(5, 429, messageWidth, 66), adventureLoading ? "수첩을 펼치는 중…" : adventureNotice, 15, Forest, wrap:true);
-            if (history && Action("growth.story", new Rect(inner-140, 438, 140, 36), "지난 이야기", !AdventureBusy))
+            ink.Text(new Rect(5, 429, messageWidth, 66), adventureLoading ? GameLanguage.Text("수첩을 펼치는 중…", "Opening journal…") : adventureNotice, 15, Forest, wrap:true);
+            if (history && Action("growth.story", new Rect(inner-140, 438, 140, 36), GameLanguage.Text("지난 이야기", "Last Story"), !AdventureBusy))
                 ShowAdventurePanel("story");
             if (GameBridge.Laboratory && record.adventure != null)
             {
                 bool finalStage = record.adventure.stage == 4;
                 if (Action(finalStage ? "lab.rebirth" : "lab.ready", new Rect(0, 500, inner, 40),
-                    finalStage ? "테스트 공책 · 새싹기부터 다시 테스트" : "테스트 공책 · 다음 진화 조건 채우기", !AdventureBusy))
+                    finalStage ? GameLanguage.Text("테스트 공책 · 새싹기부터 다시 테스트", "Test notebook · Restart from the first stage") : GameLanguage.Text("테스트 공책 · 다음 진화 조건 채우기", "Test notebook · Meet the next evolution requirements"), !AdventureBusy))
                     RunAdventure(finalStage ? "debug-rebirth" : "debug-ready");
             }
             GUI.EndScrollView();

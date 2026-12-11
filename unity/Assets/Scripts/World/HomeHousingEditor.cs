@@ -192,7 +192,7 @@ namespace NoteBuddy.UnityGame
             touch.Clear();
             onHousingDrop = onDrop;
             ShowHousingGrid();
-            HousingHint?.Invoke("보관함에서 고르거나, 놓인 가구를 잡아 옮기세요.");
+            HousingHint?.Invoke(GameLanguage.Text("보관함에서 고르거나, 놓인 가구를 잡아 옮기세요.", "Pick an item from storage or drag furniture to move it."));
         }
 
         private void ShowHousingGrid()
@@ -254,7 +254,7 @@ namespace NoteBuddy.UnityGame
             tileView = Overlay("가구가 차지할 칸",tileMesh,footprintPaint);
             if (existing != null) RefreshHousingPreview();
             else { ghost.SetActive(false); tileView.SetActive(false); }
-            HousingHint?.Invoke(item.label+" · R로 회전하고 원하는 칸에 놓으세요.");
+            HousingHint?.Invoke(item.label + GameLanguage.Text(" · R로 회전하고 원하는 칸에 놓으세요.", " · Press R to rotate, then place it on a tile."));
         }
 
         public void RotateHousing()
@@ -271,8 +271,8 @@ namespace NoteBuddy.UnityGame
             bool wasValid = validSelection;
             validSelection = CanPlaceHousing(selection);
             if (!selectionChecked || wasValid != validSelection)
-                HousingHint?.Invoke(validSelection ? "이 칸에 놓으려면 클릭하거나 드래그를 마치세요." :
-                    "빨간 칸에는 놓을 수 없어요. 가구와 버디의 출입길을 비워 주세요.");
+                HousingHint?.Invoke(validSelection ? GameLanguage.Text("이 칸에 놓으려면 클릭하거나 드래그를 마치세요.", "Click or release to place the furniture here.") :
+                    GameLanguage.Text("빨간 칸에는 놓을 수 없어요. 가구와 버디의 출입길을 비워 주세요.", "Red tiles are blocked. Keep the doorway clear and leave room for other furniture."));
             selectionChecked = true;
             var color = validSelection ? new Color(.30f,.93f,.68f,.66f) : new Color(.96f,.16f,.13f,.83f);
             footprintPaint.SetColor("_Tint",color);
@@ -349,7 +349,7 @@ namespace NoteBuddy.UnityGame
             if (pickedOnly) return;
             if (!validSelection)
             {
-                HousingHint?.Invoke("빨간 칸에는 놓을 수 없어요. 가구와 버디의 출입길을 비워 주세요.");
+                HousingHint?.Invoke(GameLanguage.Text("빨간 칸에는 놓을 수 없어요. 가구와 버디의 출입길을 비워 주세요.", "Red tiles are blocked. Keep the doorway clear and leave room for other furniture."));
                 return;
             }
             var saved = selection;

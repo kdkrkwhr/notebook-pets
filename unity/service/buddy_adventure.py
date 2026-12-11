@@ -7,6 +7,7 @@ import art
 import buddy_care
 import buddy_collection
 import buddy_routines
+from buddy_locale import language, text
 import collectibles
 import dungeons
 import evolution
@@ -29,8 +30,8 @@ def evolution_view(core, status, context):
     for key in pending.get('ids', []):
         prose = pending['prose'].get(key, {})
         entry = catalog[key]
-        options.append(dict(id=key, element=entry['element'], title=prose.get('title', entry['title']['ko']),
-                            description=prose.get('appearance', entry['appearance']['ko'])))
+        title, description = route_text(key, prose)
+        options.append(dict(id=key, element=entry['element'], title=title, description=description))
 
     records = {r['stage']: r for r in state['records']}
     dates = {r.get('stage', 1): r['at'] or 0 for r in memories.view(core) if r['kind'] in ('met', 'evolved')}
@@ -38,17 +39,14 @@ def evolution_view(core, status, context):
     original_element = state['records'][0]['from_element'] if records else core['element']
     element = original_element
     for stage in context.rules['stages']:
-        index, label = stage['stage'], stage['label']
+        index, label = stage['stage'], text(stage['label'])
         record = records.get(index)
         reached = index <= core['stage']
         title = label if reached else ''
-        description = '공책에서 처음 만난 모습이에요.' if index == 1 else ''
+        description = text('공책에서 처음 만난 모습이에요.') if index == 1 else ''
         if record:
             element = record['element']
-            route = evolution.ROUTES[record['route_id']]
-            prose = record['prose'] or {}
-            title = prose.get('title', route[1])
-            description = prose.get('appearance', route[3])
+            title, description = route_text(record['route_id'], record['prose'] or {})
         album.append(dict(stage=index, label=label, reached=reached, element=element if reached else '',
                           title=title, description=description, achievedAt=dates.get(index, 0)))
 
@@ -59,6 +57,16 @@ def evolution_view(core, status, context):
     requirements = [required.get(k, dict(key=k, current=v, target=0, complete=True)) for k, v in values.items()]
     return dict(stage=core['stage'], element=core['element'], ready=state['ready'], blocked=state['blocked'],
                 requirements=requirements, choiceId=pending.get('id', ''), options=options, album=album)
+
+
+def route_text(key, prose):
+    en_title, ko_title, en_description, ko_description = evolution.ROUTES[key]
+    title = prose.get('title', ko_title)
+    description = prose.get('appearance', ko_description)
+    # Only the built-in routes have translated counterparts. Keep personalized prose verbatim.
+    if language() == 'en' and (title, description) == (ko_title, ko_description):
+        return en_title, en_description
+    return title, description
 
 
 def resolve_evolution(core, action, req, context):
@@ -101,11 +109,13 @@ def walk_view(core, status):
             # Old encounters did not carry an ID. Their immutable start snapshot also works across restarts.
             seed = json.dumps([art.pet_identity(core), wild, status['memories']['counts'].get('walk', 0)], sort_keys=True)
             token = hashlib.sha256(seed.encode()).hexdigest()[:32]
-        return dict(kind='wild', choiceId=token, title=wild['species'],
-                    description=f"{wild['element']} 속성 · 레벨 {wild['level']}")
+        description = (f"{text(wild['element'])} · Level {wild['level']}" if language() == 'en'
+                       else f"{wild['element']} 속성 · 레벨 {wild['level']}")
+        return dict(kind='wild', choiceId=token, title=text(wild['species']), description=description)
     if treasure:
-        return dict(kind='treasure', choiceId=treasure['choice_id'], title='길에서 발견한 경험치',
-                    description=f"경험치 {treasure['reward']}을 챙기거나 자리에 두고 갈 수 있어요.")
+        description = (f"Collect {treasure['reward']} XP or leave it here." if language() == 'en'
+                       else f"경험치 {treasure['reward']}을 챙기거나 자리에 두고 갈 수 있어요.")
+        return dict(kind='treasure', choiceId=treasure['choice_id'], title=text('길에서 발견한 경험치'), description=description)
     if story and story['state'] == 'pending':
         return dict(kind='story', **buddy_routines.story_view(story))
     return dict(kind='none', choiceId='', title='', description='')
@@ -125,8 +135,9 @@ def run_view(run):
     return dict(id=run['id'], dungeonId=key, outcome=run['outcome'], complete=run.get('complete', run['outcome']=='win'),
                 roomKind=room.get('kind', 'boss'), enemy=room.get('enemy') or '', choice=run.get('choice', ''),
                 roomIndex=room.get('index', 0), roomCount=run.get('room_count', 1), coins=run['coins_awarded'],
-                itemId=item, itemName=next((i['name'] for i in buddy_collection.catalog()['items'] if i['id'] == item), ''),
-                itemRarity=('희귀' if item == collectibles.REWARDS[key][-1] else '일반') if item else '',
+                itemId=item, itemName=next((i['name'] for i in buddy_collection.catalog(language())['items'] if i['id'] == item), ''),
+                itemIsRare=item == collectibles.REWARDS[key][-1],
+                itemRarity=text('희귀' if item == collectibles.REWARDS[key][-1] else '일반') if item else '',
                 bossElement=run['boss_element'], trapDamage=run.get('trap_damage', 0),
                 startHp=room.get('start_hp', combat['max_hp_me']), hp=combat['hp_me'], enemyHp=combat['hp_enemy'],
                 maxHp=combat['max_hp_me'], maxEnemyHp=combat['max_hp_enemy'], turns=turns)
@@ -221,7 +232,7 @@ def message(result, action):
     if action == 'walk' and result.get('dungeon_discovered'):
         return result['msg'] + ' 던전으로 가는 입구도 발견했어요!'
     if action in ('collect', 'leave') and 'journey_result' in result:
-        story = buddy_routines.story_view(result['journey_result'])
+        story = buddy_routines.story_view(result['journey_result'], 'ko')
         return f"{story['chosenLabel']} · 경험치 +{story['xp']} · 친밀도 +{story['bond']} · 코인 +{story['coins']}"
     if action in ('attendance', 'claimquest'):
         loot = result['loot']

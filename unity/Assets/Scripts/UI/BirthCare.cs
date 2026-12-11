@@ -8,7 +8,8 @@ namespace NoteBuddy.UnityGame
     public sealed partial class BirthScreen
     {
         private static readonly string[] CareActions = { "feed", "snack", "pet", "play", "sleep" };
-        private static readonly string[] CareLabels = { "밥 주기", "간식 주기", "쓰다듬기", "놀아주기", "재우기" };
+        private static readonly string[] CareLabelsKo = { "밥 주기", "간식 주기", "쓰다듬기", "놀아주기", "재우기" };
+        private static readonly string[] CareLabelsEn = { "Feed", "Snack", "Pet", "Play", "Sleep" };
         private PetSpeechBubbleUI bubble;
         private GameRequest pendingInteraction, retryInteraction;
         private string chatInput = "", interactionError = "", lastLine = "";
@@ -29,7 +30,7 @@ namespace NoteBuddy.UnityGame
             if (!world.BeginCare(action, () => _ = CommitInteraction(request)))
             {
                 pendingInteraction = null;
-                interactionError = "여기서는 자리가 좁아요. 버디를 조금 옮긴 뒤 다시 눌러 주세요.";
+                interactionError = GameLanguage.Text("여기서는 자리가 좁아요. 버디를 조금 옮긴 뒤 다시 눌러 주세요.", "There's too little room here. Move your buddy and try again.");
                 bubble.Say(interactionError);
                 return;
             }
@@ -42,7 +43,7 @@ namespace NoteBuddy.UnityGame
             if (!committing && pendingInteraction?.op == "care")
             {
                 pendingInteraction = null;
-                interactionError = "버디가 목적지에 닿지 못했어요. 자리를 옮겨 다시 시도해 주세요.";
+                interactionError = GameLanguage.Text("버디가 목적지에 닿지 못했어요. 자리를 옮겨 다시 시도해 주세요.", "Your buddy couldn't get there. Move to another spot and try again.");
                 if (bubble) bubble.Say(interactionError);
             }
         }
@@ -89,7 +90,7 @@ namespace NoteBuddy.UnityGame
             {
                 if (this == null || target == null || world != target || pendingInteraction != request) return;
                 retryInteraction = needsNewRequest ? null : request;
-                interactionError = string.IsNullOrWhiteSpace(ex.Message) ? "공책의 응답을 읽지 못했어요." : ex.Message;
+                interactionError = string.IsNullOrWhiteSpace(ex.Message) ? GameLanguage.Text("공책의 응답을 읽지 못했어요.", "Couldn't read the notebook's response.") : ex.Message;
                 if (request.op == "care") target.FinishCare(false);
                 bubble.Say(interactionError);
             }
@@ -108,14 +109,14 @@ namespace NoteBuddy.UnityGame
             float x = homeHint.x + 10, y = homeHint.y + 8, inner = width - 20;
             float cell = (inner - 16) / CareActions.Length;
             for (int i = 0; i < CareActions.Length; i++)
-                if (Action("care." + CareActions[i], new Rect(x + i * (cell + 4), y, cell, 31), CareLabels[i], InteractionFree))
+                if (Action("care." + CareActions[i], new Rect(x + i * (cell + 4), y, cell, 31), GameLanguage.Text(CareLabelsKo[i], CareLabelsEn[i]), InteractionFree))
                     StartCare(CareActions[i]);
             DrawChatInput(new Rect(x, y + 37, inner, 33));
-            string caption = interactionError.Length > 0 ? "다시 시도하려면 같은 동작을 눌러 주세요. " + interactionError :
-                pendingInteraction?.op == "chat" ? "버디가 답장을 쓰고 있어요…" :
-                pendingInteraction != null ? "버디를 돌보는 중…" : "바닥 클릭 · 이동      드래그 · 회전      휠 · 확대";
+            string caption = interactionError.Length > 0 ? GameLanguage.Text("다시 시도하려면 같은 동작을 눌러 주세요. ", "Try the action again. ") + interactionError :
+                pendingInteraction?.op == "chat" ? GameLanguage.Text("버디가 답장을 쓰고 있어요…", "Your buddy is writing back…") :
+                pendingInteraction != null ? GameLanguage.Text("버디를 돌보는 중…", "Caring for your buddy…") : GameLanguage.Text("바닥 클릭 · 이동      드래그 · 회전      휠 · 확대", "Click to move · Drag to rotate · Scroll to zoom");
             ink.Text(new Rect(x + 2, y + 74, inner - 98, 20), caption, 12, Dim);
-            if (Action("chat.history", new Rect(x + inner - 91, y + 72, 91, 25), "대화 기록", InteractionFree))
+            if (Action("chat.history", new Rect(x + inner - 91, y + 72, 91, 25), GameLanguage.Text("대화 기록", "Chat History"), InteractionFree))
                 OpenMemoryPage(3, true);
         }
 
@@ -131,9 +132,9 @@ namespace NoteBuddy.UnityGame
             GUI.enabled = previous && InteractionFree;
             chatInput = SettingField("chat.input", field, chatInput, 300);
             if (chatInput.Length == 0 && !focused)
-                ink.Text(new Rect(field.x + 10, field.y, field.width - 20, field.height), "버디에게 말 걸기…", 14, Dim);
+                ink.Text(new Rect(field.x + 10, field.y, field.width - 20, field.height), GameLanguage.Text("버디에게 말 걸기…", "Talk to your buddy…"), 14, Dim);
             GUI.enabled = previous;
-            bool send = Action("chat.send", new Rect(field.xMax + 5, area.y, 64, area.height), "보내기",
+            bool send = Action("chat.send", new Rect(field.xMax + 5, area.y, 64, area.height), GameLanguage.Text("보내기", "Send"),
                 InteractionFree && !string.IsNullOrWhiteSpace(chatInput), primary:true);
             if (send || submit) StartChat();
         }

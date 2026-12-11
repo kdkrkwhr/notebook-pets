@@ -21,24 +21,24 @@ namespace NoteBuddy.UnityGame
         {
             switch (key)
             {
-                case "trail": return "산길";
-                case "garden": return "정원";
-                case "shelter": return "쉼터";
-                case "river": return "강가";
-                case "workshop": return "공방";
-                case "market": return "시장";
-                default: return "산책";
+                case "trail": return GameLanguage.Text("산길", "Mountain Trail");
+                case "garden": return GameLanguage.Text("정원", "Garden");
+                case "shelter": return GameLanguage.Text("쉼터", "Rest Stop");
+                case "river": return GameLanguage.Text("강가", "Riverbank");
+                case "workshop": return GameLanguage.Text("공방", "Workshop");
+                case "market": return GameLanguage.Text("시장", "Market");
+                default: return GameLanguage.Text("산책", "Walk");
             }
         }
 
         private string StoryEnergyText(WalkEnergy energy)
         {
             if (energy == null) return "";
-            string text = $"산책 에너지 {energy.charges} / {energy.capacity}";
+            string text = GameLanguage.Text($"산책 에너지 {energy.charges} / {energy.capacity}", $"Walk energy {energy.charges} / {energy.capacity}");
             if (energy.charges < energy.capacity)
             {
                 int seconds = EnergyWaitSeconds;
-                text += seconds > 0 ? $"    ·    다음 충전 {seconds / 60}분 {seconds % 60}초" : "    ·    충전 확인 중";
+                text += seconds > 0 ? GameLanguage.Text($"    ·    다음 충전 {seconds / 60}분 {seconds % 60}초", $"    ·    Next charge in {seconds / 60}m {seconds % 60}s") : GameLanguage.Text("    ·    충전 확인 중", "    ·    Checking recharge…");
             }
             return text;
         }
@@ -46,9 +46,9 @@ namespace NoteBuddy.UnityGame
         private static string StoryRewards(StoryOutcome result)
         {
             var changes = new List<string>();
-            if (result.xp > 0) changes.Add($"경험치 +{result.xp}");
-            if (result.bond > 0) changes.Add($"친밀도 +{result.bond}");
-            if (result.coins > 0) changes.Add($"코인 +{result.coins}");
+            if (result.xp > 0) changes.Add(GameLanguage.Text($"경험치 +{result.xp}", $"XP +{result.xp}"));
+            if (result.bond > 0) changes.Add(GameLanguage.Text($"친밀도 +{result.bond}", $"Bond +{result.bond}"));
+            if (result.coins > 0) changes.Add(GameLanguage.Text($"코인 +{result.coins}", $"Coins +{result.coins}"));
             return string.Join("   ·   ", changes);
         }
 
@@ -63,13 +63,13 @@ namespace NoteBuddy.UnityGame
 
         private void DrawStoryTraits(float y, float width, PersonalityScores scores, PersonalityScores delta)
         {
-            ink.Text(new Rect(0, y, width, 24), "현재 성격 · 괄호는 이 선택으로 바뀐 값", 14, Green, true);
+            ink.Text(new Rect(0, y, width, 24), GameLanguage.Text("현재 성격 · 괄호는 이 선택으로 바뀐 값", "Personality · Change shown in parentheses"), 14, Green, true);
             float w = width / 4f;
             Fill(new Rect(0, y + 25, width, 45), Mint, 5);
-            DrawStoryTrait(new Rect(0, y + 27, w, 41), "호기심", scores.curiosity, delta?.curiosity ?? 0);
-            DrawStoryTrait(new Rect(w, y + 27, w, 41), "친화성", scores.warmth, delta?.warmth ?? 0);
-            DrawStoryTrait(new Rect(2 * w, y + 27, w, 41), "활동성", scores.energy, delta?.energy ?? 0);
-            DrawStoryTrait(new Rect(3 * w, y + 27, w, 41), "신중함", scores.caution, delta?.caution ?? 0);
+            DrawStoryTrait(new Rect(0, y + 27, w, 41), GameLanguage.Text("호기심", "Curiosity"), scores.curiosity, delta?.curiosity ?? 0);
+            DrawStoryTrait(new Rect(w, y + 27, w, 41), GameLanguage.Text("친화성", "Warmth"), scores.warmth, delta?.warmth ?? 0);
+            DrawStoryTrait(new Rect(2 * w, y + 27, w, 41), GameLanguage.Text("활동성", "Energy"), scores.energy, delta?.energy ?? 0);
+            DrawStoryTrait(new Rect(3 * w, y + 27, w, 41), GameLanguage.Text("신중함", "Caution"), scores.caution, delta?.caution ?? 0);
         }
 
         private void DrawWalkStoryModal()
@@ -80,25 +80,33 @@ namespace NoteBuddy.UnityGame
             bool pending = walk?.kind == "story", finished = !pending && !string.IsNullOrEmpty(past?.choiceId);
             string token = pending ? walk.choiceId : finished ? past.choiceId + "-done" : "";
             if (token != storyPageToken) { storyPageToken = token; storyScroll = Vector2.zero; }
-            string title = pending ? walk.title : finished ? past.title : "함께 걸을 준비가 됐나요?";
-            string scene = pending ? walk.description : finished ? past.description : "산책길에서 새로운 이야기와 만날 수 있어요.";
+            string title = pending ? walk.title : finished ? past.title : GameLanguage.Text("함께 걸을 준비가 됐나요?", "Ready for a walk together?");
+            string scene = pending ? walk.description : finished ? past.description : GameLanguage.Text("산책길에서 새로운 이야기와 만날 수 있어요.", "A new story may be waiting along the way.");
             string influence = pending ? walk.influence : finished ? past.influence : "";
             string ending = finished ? past.ending : "";
             string gains = finished ? StoryRewards(past) : "";
-            string notice = AdventureBusy ? "산책 기록을 확인하는 중…" : adventureNotice;
+            string notice = AdventureBusy ? GameLanguage.Text("산책 기록을 확인하는 중…", "Checking your walk journal…") : adventureNotice;
             if (finished && !string.IsNullOrEmpty(notice) &&
                 notice.StartsWith(past.chosenLabel + " · ", System.StringComparison.Ordinal)) notice = "";
 
             Fill(new Rect(0, 0, vw, vh), new Color(.07f, .13f, .11f, .72f));
             float width = Mathf.Min(vw - 28, 680), inner = width - 55;
+            int chapter = pending ? walk.chapter : finished ? past.chapter : 0;
+            string setting = pending ? walk.setting : finished ? past.setting : "";
+            string heading = chapter > 0 ? StoryArcName(pending ? walk.arc : past.arc)
+                + GameLanguage.Text($" 이야기  ·  {chapter} / 3장", $"  ·  Chapter {chapter} of 3")
+                : GameLanguage.Text("오늘의 산책길", "Today's walk");
+            if (!string.IsNullOrEmpty(setting) && !(title ?? "").Contains(setting)) heading += "  ·  " + setting;
+            float headingH = Mathf.Max(27, GrowthTextHeight(heading, inner, 14, true));
             float titleH = Mathf.Max(38, GrowthTextHeight(title, inner, 24, true));
             float sceneH = GrowthTextHeight(scene, inner, 17);
             float influenceH = GrowthTextHeight(influence, inner - 24, 14);
             float endingH = GrowthTextHeight(ending, inner, 17);
             float gainsH = GrowthTextHeight(gains, inner - 20, 14, true);
-            float chosenH = finished ? GrowthTextHeight("선택 · " + past.chosenLabel, inner, 15, true) : 0;
+            string chosen = finished ? GameLanguage.Text("선택 · ", "Your choice · ") + past.chosenLabel : "";
+            float chosenH = GrowthTextHeight(chosen, inner, 15, true);
             float noticeH = GrowthTextHeight(notice, inner, 14);
-            float contentH = 32 + titleH + sceneH + 22;
+            float contentH = headingH + 5 + titleH + sceneH + 22;
             if (influenceH > 0) contentH += influenceH + 28;
             if (finished) contentH += 43 + chosenH + endingH + gainsH + (state.personality != null ? 75 : 0);
             if (noticeH > 0) contentH += noticeH + 10;
@@ -108,8 +116,8 @@ namespace NoteBuddy.UnityGame
             Frame(card, DarkLine, Paper, 12);
             float left = card.x + 18, y = card.y + 12;
             Mark(left, y + 6, 1.45f, Green);
-            ink.Text(new Rect(left + 33, y, width - 173, 32), "산책 이야기", 19, Forest, true);
-            if (Action("story.back", new Rect(card.xMax - 112, y, 94, 32), "수첩으로", !AdventureBusy))
+            ink.Text(new Rect(left + 33, y, width - 173, 32), GameLanguage.Text("산책 이야기", "Walk Stories"), 19, Forest, true);
+            if (Action("story.back", new Rect(card.xMax - 112, y, 94, 32), GameLanguage.Text("수첩으로", "Journal"), !AdventureBusy))
             {
                 storyFeedbackId = null;
                 ShowAdventurePanel("growth");
@@ -120,12 +128,8 @@ namespace NoteBuddy.UnityGame
             var previousOffset = registrationOffset;
             storyScroll = GUI.BeginScrollView(body, storyScroll, new Rect(0, 0, inner, contentH), false, false);
             registrationOffset = previousOffset + body.position - storyScroll;
-            int chapter = pending ? walk.chapter : finished ? past.chapter : 0;
-            string setting = pending ? walk.setting : finished ? past.setting : "";
-            string heading = chapter > 0 ? StoryArcName(pending ? walk.arc : past.arc) + $" 이야기  ·  {chapter} / 3장" : "오늘의 산책길";
-            if (!string.IsNullOrEmpty(setting) && !(title ?? "").Contains(setting)) heading += "  ·  " + setting;
-            ink.Text(new Rect(0, 0, inner, 27), heading, 14, Green, true);
-            float row = 33;
+            ink.Text(new Rect(0, 0, inner, headingH), heading, 14, Green, true, wrap:true);
+            float row = headingH + 6;
             ink.Text(new Rect(0, row, inner, titleH), title, 24, Forest, true, true, wrap:true);
             row += titleH + 7;
             ink.Text(new Rect(0, row, inner, sceneH), scene, 17, Ink, wrap:true);
@@ -140,7 +144,7 @@ namespace NoteBuddy.UnityGame
             {
                 Fill(new Rect(0, row + 1, inner, 1), Line);
                 row += 9;
-                ink.Text(new Rect(0, row, inner, chosenH), "선택 · " + past.chosenLabel, 15, Green, true, wrap:true);
+                ink.Text(new Rect(0, row, inner, chosenH), chosen, 15, Green, true, wrap:true);
                 row += chosenH + 4;
                 ink.Text(new Rect(0, row, inner, endingH), ending, 17, Ink, wrap:true);
                 row += endingH + 7;
@@ -177,7 +181,7 @@ namespace NoteBuddy.UnityGame
             else
             {
                 bool otherEncounter = !string.IsNullOrEmpty(walk?.kind) && walk.kind != "none";
-                string label = otherEncounter ? "진행 중인 만남으로" : chapter == 3 ? "새 산책 떠나기" : "산책 이어가기";
+                string label = otherEncounter ? GameLanguage.Text("진행 중인 만남으로", "Return to encounter") : chapter == 3 ? GameLanguage.Text("새 산책 떠나기", "Start a new walk") : GameLanguage.Text("산책 이어가기", "Continue walking");
                 if (Action("story.walk", new Rect(left, y, width - 36, 36), label,
                     !AdventureBusy && (otherEncounter || (state?.energy?.charges ?? 0) > 0), primary:true))
                 {

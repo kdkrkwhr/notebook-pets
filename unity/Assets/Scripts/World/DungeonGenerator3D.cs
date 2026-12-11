@@ -97,7 +97,7 @@ namespace NoteBuddy.UnityGame
 
         public void Build(string dungeonId, int roomCount, string seed, int layer)
         {
-            if (!Themes.TryGetValue(dungeonId, out var palette)) throw new ArgumentException("알 수 없는 던전", nameof(dungeonId));
+            if (!Themes.TryGetValue(dungeonId, out var palette)) throw new ArgumentException(GameLanguage.Text("알 수 없는 던전", "Unknown dungeon"), nameof(dungeonId));
             if (roomCount < 3 || roomCount > 6) throw new ArgumentOutOfRangeException(nameof(roomCount));
             if (layer < 0 || layer > 31) throw new ArgumentOutOfRangeException(nameof(layer));
             Release();

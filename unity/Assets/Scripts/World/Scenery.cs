@@ -11,10 +11,24 @@ namespace NoteBuddy.UnityGame
     {
         private readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         private readonly List<MeshCollider> floors = new List<MeshCollider>();
-        private Material portraitPaint;
+        private Material portraitPaint, signPaint;
+        private Texture koreanSign, englishSign;
         private Transform portraitSurface;
         public Bounds DoorBounds { get; private set; }
         public MemoryFrameInteractable MemoryFrame { get; private set; }
+
+        private void OnEnable()
+        {
+            GameLanguage.Changed += UpdateSignLanguage;
+            UpdateSignLanguage();
+        }
+
+        private void OnDisable() => GameLanguage.Changed -= UpdateSignLanguage;
+
+        private void UpdateSignLanguage()
+        {
+            if (signPaint) signPaint.mainTexture = GameLanguage.English ? englishSign : koreanSign;
+        }
 
         internal static Material Paint()
         {
@@ -32,11 +46,11 @@ namespace NoteBuddy.UnityGame
         public void Load(string zone)
         {
             var asset = Resources.Load<TextAsset>("Hideout/" + zone);
-            if (!asset) throw new InvalidDataException("은신처 리소스를 찾을 수 없습니다: " + zone);
+            if (!asset) throw new InvalidDataException(GameLanguage.Text("은신처 리소스를 찾을 수 없습니다: ", "Couldn't find the hideout assets for ") + zone);
             using (var reader = new BinaryReader(new MemoryStream(asset.bytes, false)))
             {
                 if (Encoding.ASCII.GetString(reader.ReadBytes(4)) != "NBW1")
-                    throw new InvalidDataException("은신처 메시 형식을 읽을 수 없습니다.");
+                    throw new InvalidDataException(GameLanguage.Text("은신처 메시 형식을 읽을 수 없습니다.", "Couldn't read the hideout mesh."));
                 var textures = new Texture2D[reader.ReadInt32()];
                 for (int i = 0; i < textures.Length; i++)
                 {
@@ -44,7 +58,7 @@ namespace NoteBuddy.UnityGame
                     var texture = new Texture2D(2, 2, TextureFormat.RGBA32, true, false);
                     owned.Add(texture);
                     if (!texture.LoadImage(reader.ReadBytes(reader.ReadInt32()), true))
-                        throw new InvalidDataException("은신처의 그림을 읽을 수 없습니다.");
+                        throw new InvalidDataException(GameLanguage.Text("은신처의 그림을 읽을 수 없습니다.", "Couldn't read the hideout artwork."));
                     texture.wrapMode = repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
                     texture.filterMode = FilterMode.Trilinear;
                     texture.anisoLevel = 4;
@@ -111,6 +125,13 @@ namespace NoteBuddy.UnityGame
                         renderer.shadowCastingMode = ShadowCastingMode.Off;
                     if (path.Contains("/현관/") || path.Contains("/현관 매트/"))
                         DoorBounds = mesh.bounds;
+                    if (path == "garden/나무 문패" && material.mainTexture)
+                    {
+                        signPaint = material;
+                        koreanSign = material.mainTexture;
+                        englishSign = Resources.Load<Texture2D>("Hideout/BookmarkHouseEn");
+                        UpdateSignLanguage();
+                    }
                     if (portrait)
                     {
                         MemoryFrame = obj.AddComponent<MemoryFrameInteractable>();

@@ -51,7 +51,7 @@ namespace NoteBuddy.UnityGame
             "oval", "box", "cone", "leaf", "drop", "stroke"
         };
 
-        private static FormatException Invalid() => new FormatException("버디의 3D 도안을 읽을 수 없습니다.");
+        private static FormatException Invalid() => new FormatException(GameLanguage.Text("버디의 3D 도안을 읽을 수 없습니다.", "Couldn't read your buddy's 3D design."));
 
         private static Vector3 ReadVector(JToken value, float limit, bool positive = false)
         {
@@ -103,7 +103,7 @@ namespace NoteBuddy.UnityGame
         {
             JObject document;
             try { document = JObject.Parse(json ?? ""); }
-            catch (JsonException e) { throw new FormatException("버디의 3D 도안을 읽을 수 없습니다.",e); }
+            catch (JsonException e) { throw new FormatException(GameLanguage.Text("버디의 3D 도안을 읽을 수 없습니다.", "Couldn't read your buddy's 3D design."),e); }
             var recipe = document["recipe"] ?? document;
             var parts = recipe["parts"] as JArray;
             string gait = (string)recipe["gait"];

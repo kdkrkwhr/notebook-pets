@@ -10,7 +10,7 @@ namespace NoteBuddy.UnityGame
     [Serializable]
     public sealed class GameRequest
     {
-        public string op, image, provider, cliPath, model, name, species, element, draftId, zone, notebookId, expectedPhase;
+        public string op, language, image, provider, cliPath, model, name, species, element, draftId, zone, notebookId, expectedPhase;
         public string requestId, action, message;
         public string choiceId, routeId, dungeonId, sourceStore;
         public string itemId, day, turnId, speaker;
@@ -122,6 +122,7 @@ namespace NoteBuddy.UnityGame
                 await PendingPositions();
                 if (positionError != null) return Failed(positionError);
             }
+            request.language = GameLanguage.Code;
             var json = JsonUtility.ToJson(request);
             int timeout = request.op == "analyze" || request.op == "chat" ? 360000 : 90000;
             var result = await Task.Run(() => Invoke(json, timeout));
@@ -146,7 +147,7 @@ namespace NoteBuddy.UnityGame
         {
             Configure();
             string path = Path.Combine(storePath, "backups", Path.GetFileName(name));
-            if (!File.Exists(path)) throw new FileNotFoundException("백업 폴더에서 해당 공책을 찾을 수 없어요.");
+            if (!File.Exists(path)) throw new FileNotFoundException(GameLanguage.Text("백업 폴더에서 해당 공책을 찾을 수 없어요.", "This notebook could not be found in the backup folder."));
             Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + path + "\"") { UseShellExecute = true })?.Dispose();
         }
 
@@ -154,7 +155,7 @@ namespace NoteBuddy.UnityGame
 
         private static GameReply Invoke(string json, int timeoutMs)
         {
-            if (!File.Exists(toolPath)) return Failed("버디 도구를 찾을 수 없습니다. 게임 설치 파일을 확인해 주세요.");
+            if (!File.Exists(toolPath)) return Failed(GameLanguage.Text("버디 도구를 찾을 수 없습니다. 게임 설치 파일을 확인해 주세요.", "BuddyService is missing. Run the game installer again."));
             try
             {
                 var info = new ProcessStartInfo {
@@ -174,21 +175,21 @@ namespace NoteBuddy.UnityGame
                     if (!child.WaitForExit(timeoutMs))
                     {
                         child.Kill();
-                        return Failed("버디 도구의 응답 시간이 지났습니다. 공책을 다시 열어 저장 상태를 확인해 주세요.");
+                        return Failed(GameLanguage.Text("버디 도구의 응답 시간이 지났습니다. 공책을 다시 열어 저장 상태를 확인해 주세요.", "BuddyService timed out. Reopen the notebook to check what was saved."));
                     }
                     Task.WaitAll(output, diagnostic);
                     if (string.IsNullOrWhiteSpace(output.Result) || output.Result.Length > 24000000)
-                        return Failed("버디 도구에서 결과를 읽을 수 없습니다.");
+                        return Failed(GameLanguage.Text("버디 도구에서 결과를 읽을 수 없습니다.", "Could not read the reply from BuddyService."));
                     var result = JsonUtility.FromJson<GameReply>(output.Result);
                     if (!string.IsNullOrEmpty(result?.backupWarning))
                         System.Threading.Interlocked.Exchange(ref backupNotice, result.backupWarning);
-                    return result ?? Failed("버디 도구의 응답 형식을 확인해 주세요.");
+                    return result ?? Failed(GameLanguage.Text("버디 도구의 응답 형식을 확인해 주세요.", "BuddyService returned an unreadable reply."));
                 }
             }
             catch (Exception e) when (e is IOException || e is System.ComponentModel.Win32Exception ||
                                        e is ArgumentException || e is InvalidOperationException || e is AggregateException)
             {
-                return Failed("버디 도구를 실행하거나 응답을 읽지 못했습니다.");
+                return Failed(GameLanguage.Text("버디 도구를 실행하거나 응답을 읽지 못했습니다.", "Could not start BuddyService or read its reply."));
             }
         }
 
@@ -198,7 +199,7 @@ namespace NoteBuddy.UnityGame
             lock (PositionLock)
             {
                 if (string.IsNullOrEmpty(identity) || identity != draftId) return;
-                queued = new GameRequest { op = "position", zone = zone, x = x, z = z, draftId = draftId };
+                queued = new GameRequest { op = "position", language = GameLanguage.Code, zone = zone, x = x, z = z, draftId = draftId };
                 if (writer.IsCompleted) writer = Task.Run(WritePositions);
             }
         }

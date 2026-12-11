@@ -1,0 +1,510 @@
+{
+  "items": [
+    {
+      "id": "traveler-hat",
+      "region": "common",
+      "slot": "head",
+      "name": "Little Traveler’s Hat",
+      "description": "A leaf tucked into the band marks the first page of a little adventure.",
+      "rarity": "standard",
+      "source": "gift"
+    },
+    {
+      "id": "red-scarf",
+      "region": "common",
+      "slot": "neck",
+      "name": "Red Scarf",
+      "description": "A warm knot to carry a little comfort along every unfamiliar path.",
+      "rarity": "standard",
+      "source": "coins"
+    },
+    {
+      "id": "traveler-cape",
+      "region": "common",
+      "slot": "back",
+      "name": "Beginner’s Cape",
+      "description": "A light green cape with plenty of room for tomorrow’s adventures.",
+      "rarity": "standard",
+      "source": "coins"
+    },
+    {
+      "id": "little-starlight",
+      "region": "common",
+      "slot": "aura",
+      "name": "Little Starlight",
+      "description": "A handful of friendly stars follows even the smallest explorer.",
+      "rarity": "standard",
+      "source": "coins"
+    },
+    {
+      "id": "ember-horns",
+      "region": "hellgate",
+      "slot": "head",
+      "name": "Ember Horns",
+      "description": "Two ember-tipped ornaments remember the glow beyond the sealed gate.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "sealstone-pendant",
+      "region": "hellgate",
+      "slot": "neck",
+      "name": "Sealstone Pendant",
+      "description": "A cooled fragment of the gate’s seal holds one quiet spark.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "blazing-cape",
+      "region": "hellgate",
+      "slot": "back",
+      "name": "Blazing Cape",
+      "description": "A guardian’s ember lights the hem without burning its wearer.",
+      "rarity": "rare",
+      "source": "milestone"
+    },
+    {
+      "id": "drifting-embers",
+      "region": "hellgate",
+      "slot": "aura",
+      "name": "Drifting Embers",
+      "description": "Gentle sparks trace a warm circle around their new traveling friend.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "frost-crown",
+      "region": "icekingdom",
+      "slot": "head",
+      "name": "Frost Crown",
+      "description": "A blue crystal remembers the stillness at the heart of the frozen palace.",
+      "rarity": "rare",
+      "source": "milestone"
+    },
+    {
+      "id": "snowflake-scarf",
+      "region": "icekingdom",
+      "slot": "neck",
+      "name": "Snowflake Scarf",
+      "description": "Snowflake stitches bring the winter kingdom’s beauty, with none of its chill.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "aurora-cape",
+      "region": "icekingdom",
+      "slot": "back",
+      "name": "Aurora Cape",
+      "description": "Pale violet and turquoise folds recall a sky seen through ice.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "snowfall",
+      "region": "icekingdom",
+      "slot": "aura",
+      "name": "Drifting Snow",
+      "description": "A tiny, quiet snowfall follows its companion without ever making them cold.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "moonflower-crown",
+      "region": "dreamforest",
+      "slot": "head",
+      "name": "Moonlit Flower Crown",
+      "description": "Pale flowers bloom only where the forest’s wandering paths meet.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "dewdrop-necklace",
+      "region": "dreamforest",
+      "slot": "neck",
+      "name": "Dewdrop Necklace",
+      "description": "One morning dewdrop keeps a reflection of the forest’s forgotten dream.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "butterfly-cape",
+      "region": "dreamforest",
+      "slot": "back",
+      "name": "Butterfly Cape",
+      "description": "A cloth cape shaped like butterfly wings, made for dreaming rather than flight.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "firefly-orbit",
+      "region": "dreamforest",
+      "slot": "aura",
+      "name": "Firefly Companions",
+      "description": "The forest’s smallest guides have decided to keep you company.",
+      "rarity": "rare",
+      "source": "milestone"
+    },
+    {
+      "id": "coral-tiara",
+      "region": "sunkenpalace",
+      "slot": "head",
+      "name": "Coral Pearl Tiara",
+      "description": "Coral branches cradle a pearl that remembers the drowned palace’s last moonlit ball.",
+      "rarity": "rare",
+      "source": "milestone"
+    },
+    {
+      "id": "pearl-pendant",
+      "region": "sunkenpalace",
+      "slot": "neck",
+      "name": "Seashell Pearl Pendant",
+      "description": "A little shell keeps a quiet pearl safe, like a promise brought home from the deep.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "tide-cape",
+      "region": "sunkenpalace",
+      "slot": "back",
+      "name": "Tide Cape",
+      "description": "Foam-colored stitches follow the tide along a soft cape rescued from the royal wardrobe.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "bubble-orbit",
+      "region": "sunkenpalace",
+      "slot": "aura",
+      "name": "Deep-Sea Bubbles",
+      "description": "Pearl-bright bubbles drift beside their companion, carrying a tiny piece of the quiet sea.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "gear-goggles",
+      "region": "clockworkcity",
+      "slot": "head",
+      "name": "Clockmaker’s Goggles",
+      "description": "Amber lenses once helped a little clockmaker find the city’s smallest missing gears.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "clockwork-locket",
+      "region": "clockworkcity",
+      "slot": "neck",
+      "name": "Pocket-Watch Necklace",
+      "description": "Its hands rest at a treasured moment, keeping a memory rather than measuring the hours.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "brass-cape",
+      "region": "clockworkcity",
+      "slot": "back",
+      "name": "Brass-Gear Cape",
+      "description": "Golden gear stitches decorate a navy cloth cape from the city’s forgotten workshop.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "gear-orbit",
+      "region": "clockworkcity",
+      "slot": "aura",
+      "name": "Little Clockwork Orbit",
+      "description": "Loose cogs float in a gentle rhythm, as if the old city has found a new heartbeat.",
+      "rarity": "rare",
+      "source": "milestone"
+    }
+  ],
+  "stories": {
+    "trail": {
+      "settings": [
+        "Mossy hill",
+        "Amber ridge",
+        "Fern valley"
+      ],
+      "chapters": [
+        {
+          "title": "Footprints beyond the path",
+          "scene": "A winding trail disappears behind a fallen tree.",
+          "labels": [
+            "Follow the footprints",
+            "Mark a safe detour"
+          ],
+          "endings": [
+            "You uncover a clear trail beyond the tree.",
+            "You find a few footprints, then pause before the fallen tree.",
+            "You mark a steady detour around the tree."
+          ]
+        },
+        {
+          "title": "The old crossing",
+          "scene": "The trail reaches a stream with widely spaced stepping stones.",
+          "labels": [
+            "Try crossing together",
+            "Build a slower route"
+          ],
+          "endings": [
+            "You cross the stepping stones together.",
+            "You reach the first stone and return to prepare.",
+            "You arrange a patient route along the bank."
+          ]
+        },
+        {
+          "title": "The hilltop signal",
+          "scene": "Beyond the stream, a weathered signal tower overlooks the valley.",
+          "labels": [
+            "Climb and restore the signal",
+            "Leave trail markers below"
+          ],
+          "endings": [
+            "The old signal shines over the valley again.",
+            "You restore the lower sign while the tower waits.",
+            "Your trail markers welcome the next walkers."
+          ]
+        }
+      ]
+    },
+    "garden": {
+      "settings": [
+        "Clover corner",
+        "Moonflower bed",
+        "Dandelion yard"
+      ],
+      "chapters": [
+        {
+          "title": "A forgotten seedbed",
+          "scene": "A small seedbed has been left beside the walking path.",
+          "labels": [
+            "Plant a new patch",
+            "Tend the existing shoots"
+          ],
+          "endings": [
+            "New seeds settle into the little patch.",
+            "You prepare one small furrow for another day.",
+            "The existing shoots stand neatly again."
+          ]
+        },
+        {
+          "title": "Visitors in the garden",
+          "scene": "Tiny visitors gather around the growing shoots, unsure whether to come closer.",
+          "labels": [
+            "Invite them to help",
+            "Make a quiet resting spot"
+          ],
+          "endings": [
+            "The visitors join you in tending the shoots.",
+            "One visitor approaches while the others watch.",
+            "A quiet resting spot lets the visitors settle in."
+          ]
+        },
+        {
+          "title": "The garden gathering",
+          "scene": "The garden is ready for a small gathering along the path.",
+          "labels": [
+            "Host a lively gathering",
+            "Share a quiet picnic"
+          ],
+          "endings": [
+            "The garden fills with a lively gathering.",
+            "You share a small greeting at the garden gate.",
+            "You enjoy a gentle picnic beside the shoots."
+          ]
+        }
+      ]
+    },
+    "shelter": {
+      "settings": [
+        "Rainy grove",
+        "Snowy lane",
+        "Windy meadow"
+      ],
+      "chapters": [
+        {
+          "title": "A bell in the rain",
+          "scene": "A little bell leads to an abandoned shelter as rain begins to fall.",
+          "labels": [
+            "Explore the shelter",
+            "Make the entrance cozy"
+          ],
+          "endings": [
+            "You find a dry corner inside the shelter.",
+            "You peek inside and stay close to the entrance.",
+            "The entrance becomes a cozy place to wait."
+          ]
+        },
+        {
+          "title": "A lantern in the mist",
+          "scene": "Mist covers the route back, and an unlit lantern hangs outside the shelter.",
+          "labels": [
+            "Carry the lantern ahead",
+            "Wait and make route signs"
+          ],
+          "endings": [
+            "Your lantern reveals a clear way through the mist.",
+            "You light the doorway and wait for clearer air.",
+            "Your signs make the return route easy to follow."
+          ]
+        },
+        {
+          "title": "A place to return to",
+          "scene": "The rain has cleared. The little shelter could become a familiar stop.",
+          "labels": [
+            "Restore the old shelter",
+            "Leave a comfortable resting corner"
+          ],
+          "endings": [
+            "The shelter becomes a welcoming stop once more.",
+            "You mend a little corner of the old shelter.",
+            "A comfortable resting corner awaits your return."
+          ]
+        }
+      ]
+    },
+    "river": {
+      "settings": [
+        "Pebble brook",
+        "Willow bank",
+        "Silver stream"
+      ],
+      "chapters": [
+        {
+          "title": "A drifting paper boat",
+          "scene": "A little paper boat catches on a reed beside the stream.",
+          "labels": [
+            "Follow the boat upstream",
+            "Secure a riverside path"
+          ],
+          "endings": [
+            "You find the quiet bend where the paper boat began.",
+            "You follow the boat as far as the first bend.",
+            "A stable bank path now follows the stream."
+          ]
+        },
+        {
+          "title": "The reed maze",
+          "scene": "The stream splits into narrow channels between tall reeds.",
+          "labels": [
+            "Explore the narrow channel",
+            "Mark the wider bank"
+          ],
+          "endings": [
+            "You discover a passage through the reeds.",
+            "You map the channel entrance and turn back.",
+            "Clear markers trace the wider riverbank."
+          ]
+        },
+        {
+          "title": "The boat landing",
+          "scene": "A sheltered landing waits beyond the reeds.",
+          "labels": [
+            "Restore the landing together",
+            "Make a waterside resting spot"
+          ],
+          "endings": [
+            "The little landing is ready for paper boats again.",
+            "You repair a small part of the landing.",
+            "You leave a peaceful waterside resting spot."
+          ]
+        }
+      ]
+    },
+    "workshop": {
+      "settings": [
+        "Maple workshop",
+        "Blue-roof shed",
+        "Clockwork corner"
+      ],
+      "chapters": [
+        {
+          "title": "A wind-up toy",
+          "scene": "A wind-up toy has stopped beside a little outdoor workshop.",
+          "labels": [
+            "Inspect the moving parts",
+            "Sort the scattered pieces"
+          ],
+          "endings": [
+            "You discover which parts made the toy stop.",
+            "You identify one loose piece and set it aside.",
+            "The scattered parts are neatly sorted."
+          ]
+        },
+        {
+          "title": "A stubborn gear",
+          "scene": "A small gear needs careful alignment before the toy can move.",
+          "labels": [
+            "Align the mechanism",
+            "Build a simple handle"
+          ],
+          "endings": [
+            "The small gears turn smoothly together.",
+            "You align one gear and leave the rest for later.",
+            "A simple handle makes the toy easy to move."
+          ]
+        },
+        {
+          "title": "The first demonstration",
+          "scene": "The workshop is ready to show the little toy to passersby.",
+          "labels": [
+            "Demonstrate the repaired toy",
+            "Make a hands-on display"
+          ],
+          "endings": [
+            "The repaired toy delights the passersby.",
+            "You demonstrate one little movement.",
+            "Visitors enjoy the hands-on display together."
+          ]
+        }
+      ]
+    },
+    "market": {
+      "settings": [
+        "Acorn square",
+        "Lantern plaza",
+        "Morning courtyard"
+      ],
+      "chapters": [
+        {
+          "title": "An empty picnic stall",
+          "scene": "An empty stall stands beside a square where walkers gather.",
+          "labels": [
+            "Plan a surprise picnic",
+            "Arrange a welcoming table"
+          ],
+          "endings": [
+            "Your picnic plan brings the empty stall to life.",
+            "You prepare a small corner of the picnic table.",
+            "A welcoming table is ready for visitors."
+          ]
+        },
+        {
+          "title": "A mixed-up basket",
+          "scene": "The picnic supplies need sorting before the visitors arrive.",
+          "labels": [
+            "Organize a shared tasting",
+            "Prepare quiet individual places"
+          ],
+          "endings": [
+            "The shared tasting table is neatly organized.",
+            "You arrange a little tray to share first.",
+            "Everyone can find a quiet place at the table."
+          ]
+        },
+        {
+          "title": "The square comes alive",
+          "scene": "The square fills with friends ready for a small picnic.",
+          "labels": [
+            "Welcome everyone together",
+            "Share a relaxed little meal"
+          ],
+          "endings": [
+            "The whole square joins your cheerful welcome.",
+            "A few visitors share a small first picnic.",
+            "You share a relaxed meal at your own pace."
+          ]
+        }
+      ]
+    }
+  }
+}

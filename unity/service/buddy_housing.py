@@ -6,6 +6,7 @@ import sys
 
 import home
 from domain import GameError
+from buddy_locale import language
 
 
 @lru_cache(maxsize=1)
@@ -62,7 +63,7 @@ def view(core):
     items = []
     for key, item in home.CATALOG.items():
         art = item.get('art', {})
-        items.append(dict(id=key, label=item['name'], zone=zone_of(item), price=item['price'],
+        items.append(dict(id=key, label=item['en'] if language() == 'en' else item['name'], zone=zone_of(item), price=item['price'],
                           width=item['size'][0], depth=item['size'][1], count=int(key in owned),
                           kind=art.get('kind', key), color=art.get('color', ''), variant=art.get('variant', 0)))
     placed = [dict(key=k, itemId=k, zone=zone_of(home.CATALOG[k]), **p) for k, p in state['placements'].items()]

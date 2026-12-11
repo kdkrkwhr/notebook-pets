@@ -1,62 +1,7 @@
 # NoteBuddy Atelier
 
-**Windows x64 · Game 0.5.0 · Unity 6000.3.30f1**　[한국어](README.md)
+[Read the full English game guide](README.md) · [한국어](README.ko.md)
 
-Draw a buddy in your notebook and meet it as a 3D character. Click the yard to watch it find a path across the creek. Follow it through the book-roof cottage door to see your drawing framed on the wall.
+Draw or upload a picture and raise your buddy in a 3D cottage or on your Windows desktop. Version 0.5.1 supports English and Korean. The public 0.5.0 installer plays in Korean.
 
-![A 3D buddy outside the book-roof cottage, beside a creek and footbridge](unity/Captures/yard.png)
-
-Open **Decorate** to place and rotate room or garden furniture. The portrait on the cabin wall opens the memory notebook with your original drawing, past evolutions, first guardian victories and saved conversations.
-
-## First play
-
-[All releases](https://github.com/kdkrkwhr/notebook-pets/releases) · [SHA-256 checksum](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256)
-
-1. [Download the Windows x64 installer](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe), run it and open **NoteBuddy Atelier** from the Windows Start menu. For a source checkout, use the build steps below.
-2. Choose **Draw** (직접 그리기) to sketch, or **Upload image** (이미지 업로드) for a still PNG, JPEG or WebP. Files can be up to 16 MiB and 4096 pixels on each side. The game preserves the aspect ratio and prepares a PNG of up to 2048 pixels per side and 4 MiB.
-3. Open **Active AI settings** (활성 AI 설정) and select **Claude Code** or **Codex CLI**, installed and signed in on this PC. Each provider has its own executable path and model setting. When you request analysis, the active CLI sends the drawing to its service, using your internet connection and account allowance.
-4. Compare the drawing with the 3D preview, then confirm the buddy’s name, species and element. The model interprets the shape, colors and features it can see and infers the back of the character.
-
-| Drawing | Importing a picture |
-| --- | --- |
-| ![Notebook drawing tools with ink colors and brush sizes](unity/Captures/drawing.png) | ![A picture loaded from a file in the game](unity/Captures/upload.png) |
-| **AI settings** | **Birth preview** |
-| ![Settings for the active CLI and model](unity/Captures/settings.png) | ![Original drawing beside the generated 3D buddy](unity/Captures/birth.png) |
-
-## In the cottage
-
-**Click** a spot on the ground to walk there. Your buddy goes around furniture and crosses the creek at the bridge. **Drag** to rotate the camera and **scroll** to zoom. Click the door or use the on-screen door button to walk between the yard and the room. The game saves the drawing, character and last position under your Windows user profile. You can return to the cottage offline.
-
-![Inside the cottage, with the buddy on a rug and its drawing on the wall](unity/Captures/room.png)
-
-Use the care buttons to feed your buddy, give a snack, play or put it to bed. Click or rub its body to pet it. Send a message from the chat field to get a reply from your configured AI in a speech bubble above your buddy.
-
-Choose **밖으로 부르기** to bring your buddy onto the Windows desktop. Drag to move it. Right-click for food, a snack, chat or **마이홈으로 돌아가기** to return to the same spot in the cottage.
-
-Choose **Make a new buddy** (새 버디 만들기) and confirm to start another drawing with the same AI settings. The game keeps the three most recent automatic notebook backups.
-
-[Watch the buddy move](unity/Captures/movement.gif) · [Notebook reset screen](unity/Captures/reset.png)
-
-Open the journal in the cottage to preview and equip 24 accessories, continue a three-chapter walking story, or claim attendance and daily quest rewards. [Equipment and routine guide in Korean](unity/README.md#아이템-도감과-오늘의-일과)
-
-Open **성장·탐험 수첩** in the cottage to train, take walks and choose among three evolution routes when eligible. Inspect past forms in the 3D growth album. Walks can reveal one of five dungeons with room choices, guardian combat and regional collectibles. The separate **NoteBuddy - 성장·던전 실험실** Start menu shortcut opens a disposable gameplay profile for immediate evolution and dungeon entry.
-
-## Build from source
-
-Check out the `release-unity` branch. On Windows, install the pinned Unity Editor with Windows Standalone (Mono) support, Inno Setup 6, and Python 3.11 or newer. Run the following command from the repository root. [Pinned editor version](unity/ProjectSettings/ProjectVersion.txt)
-
-```powershell
-.\tools\release-windows.ps1
-```
-
-The build produces `unity/Builds/Win64/NoteBuddy Atelier.exe` and `dist/NoteBuddy-Atelier-Setup.exe`. The installer includes the game and its local Python service. To work in the editor, open the [Unity project](unity) and run [the Notebook scene](unity/Assets/Scenes/Notebook.unity).
-
-The companion `.exe.sha256` file is also saved in `dist/`. The editor menu **Build > Build Windows x64 Release** builds the player and its offline service. The installer and release use the version in the root `VERSION` file.
-
-To publish both files to GitHub Releases, push your source commit, sign in with `gh auth login` and run the following command.
-
-```powershell
-.\tools\release-windows.ps1 -Publish
-```
-
-[Unity game and build guide in Korean](unity/README.md) · [Local service and save format](unity/service/README.md) · [Shared engine API](engine/game_api.py) · [MIT license](LICENSE)
+[Download the latest public Windows installer](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [SHA-256 checksum](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256) · [All releases](https://github.com/kdkrkwhr/notebook-pets/releases)

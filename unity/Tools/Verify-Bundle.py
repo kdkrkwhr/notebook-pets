@@ -30,7 +30,7 @@ def verify(service, player=None):
             raise FileNotFoundError(managers)
     verify_x64(service)
     runtime = service.parent / 'BuddyRuntime'
-    for asset in ('HousingGrid.json', 'catalog_ko.json', 'data/game_data.json', 'data/image_prompts.json'):
+    for asset in ('HousingGrid.json', 'catalog_ko.json', 'catalog_en.json', 'data/game_data.json', 'data/image_prompts.json'):
         if not (runtime / asset).is_file():
             raise FileNotFoundError(runtime / asset)
     assets = player.parent / 'NoteBuddy Atelier_Data' if player else runtime
@@ -68,6 +68,15 @@ def verify(service, player=None):
         things = first['adventure']['wardrobe']['items']
         if len({item['id'] for item in things}) != 24 or not first['adventure']['daily']['tasks']:
             raise ValueError('Equipment catalog or daily objectives are missing')
+        english = call(dict(request, language='en'), True)
+        for key in ('name', 'image', 'draftId', 'notebookId', 'species', 'element', 'recipeJson'):
+            if english[key] != first[key]:
+                raise ValueError(f'Changing the display language changed {key}')
+        en_names = {i['id']: i['name'] for i in english['adventure']['wardrobe']['items']}
+        ko_names = {i['id']: i['name'] for i in things}
+        if en_names.keys() != ko_names.keys() or any(not n or any('가' <= c <= '힣' for c in n)
+                                                     for n in en_names.values()) or en_names == ko_names:
+            raise ValueError('The installed English catalog is missing or unreadable')
         action = dict(op='adventure', action='equip', itemId='traveler-hat', requestId='package-check',
                       notebookId=first['notebookId'], draftId=first['draftId'])
         if not call(action, True)['accepted']:

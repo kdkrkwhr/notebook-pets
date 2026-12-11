@@ -12,24 +12,24 @@ namespace NoteBuddy.UnityGame
         private static string GrowthStageName(AdventureState state, int stage)
         {
             var entry = Array.Find(state.album ?? Array.Empty<GrowthEntry>(), e => e != null && e.stage == stage);
-            return string.IsNullOrWhiteSpace(entry?.label) ? $"{stage}단계" : entry.label;
+            return string.IsNullOrWhiteSpace(entry?.label) ? GameLanguage.Text($"{stage}단계", $"Stage {stage}") : entry.label;
         }
 
         private static string GrowthElementName(string element)
         {
             int index = Array.IndexOf(Elements, element);
-            return index < 0 ? element ?? "" : ElementsKr[index];
+            return index < 0 ? element ?? "" : ElementNames[index];
         }
 
         private static string GrowthCounterName(string key)
         {
             switch (key)
             {
-                case "level": return "레벨";
-                case "care": return "돌봄";
-                case "train": return "훈련";
-                case "walk": return "산책";
-                case "stories": return "이야기";
+                case "level": return GameLanguage.Text("레벨", "Level");
+                case "care": return GameLanguage.Text("돌봄", "Care");
+                case "train": return GameLanguage.Text("훈련", "Training");
+                case "walk": return GameLanguage.Text("산책", "Walks");
+                case "stories": return GameLanguage.Text("이야기", "Stories");
                 default: return key;
             }
         }
@@ -40,14 +40,14 @@ namespace NoteBuddy.UnityGame
             var state = record?.adventure;
             if (state == null)
             {
-                ink.Text(Inset(area, 16), "성장 기록을 불러오는 중…", 16, Dim);
+                ink.Text(Inset(area, 16), GameLanguage.Text("성장 기록을 불러오는 중…", "Loading growth records…"), 16, Dim);
                 return;
             }
             float x = area.x + 14, w = area.width - 28;
             var next = Array.Find(state.album ?? Array.Empty<GrowthEntry>(),
                 e => e != null && e.stage == state.stage + 1);
             bool last = next == null;
-            string heading = GrowthStageName(state, state.stage) + (last ? "  ·  최종 단계" : "   →   " + next.label);
+            string heading = GrowthStageName(state, state.stage) + (last ? GameLanguage.Text("  ·  최종 단계", "  ·  Final stage") : "   →   " + next.label);
             ink.Text(new Rect(x, area.y + 8, w, 30), heading, 20, Forest, true, true);
 
             var counters = state.requirements ?? Array.Empty<GrowthRequirement>();
@@ -63,7 +63,7 @@ namespace NoteBuddy.UnityGame
                     anchor:TextAnchor.MiddleCenter);
                 ink.Text(new Rect(left, y + 18, cell, 25), requirement.current.ToString(), 17, Ink, true,
                     anchor:TextAnchor.MiddleCenter);
-                string target = requirement.target > 0 ? "목표 " + requirement.target : "";
+                string target = requirement.target > 0 ? GameLanguage.Text("목표 ", "Goal ") + requirement.target : "";
                 ink.Text(new Rect(left, y + 42, cell, 17), target, 12, requirement.complete ? Green : Dim,
                     anchor:TextAnchor.MiddleCenter);
                 if (requirement.target <= 0) continue;
@@ -72,12 +72,12 @@ namespace NoteBuddy.UnityGame
                 meter.width *= Mathf.Clamp01((float)requirement.current / requirement.target);
                 Fill(meter, requirement.complete ? Green : Amber, 2);
             }
-            string status = last ? "마지막 성장 단계에 도달했어요." :
-                state.blocked ? "진행 중인 만남을 먼저 마쳐 주세요." :
-                state.ready ? "모든 진화 조건을 달성했어요." : "표시된 목표를 모두 채우면 진화해요.";
+            string status = last ? GameLanguage.Text("마지막 성장 단계에 도달했어요.", "Your buddy has reached the final stage.") :
+                state.blocked ? GameLanguage.Text("진행 중인 만남을 먼저 마쳐 주세요.", "Finish the current encounter first.") :
+                state.ready ? GameLanguage.Text("모든 진화 조건을 달성했어요.", "Your buddy is ready to evolve.") : GameLanguage.Text("표시된 목표를 모두 채우면 진화해요.", "Meet all the goals to evolve.");
             Rect submit = new Rect(area.xMax - 115, area.yMax - 54, 101, 40);
             ink.Text(new Rect(x, submit.y - 3, submit.x - x - 10, 46), status, 13, Dim, wrap:true);
-            if (Action("growth.evolve", submit, "진화하기", !last && state.ready && !state.blocked && !AdventureBusy, primary:true))
+            if (Action("growth.evolve", submit, GameLanguage.Text("진화하기", "Evolve"), !last && state.ready && !state.blocked && !AdventureBusy, primary:true))
             {
                 selectedChoice = selectedRoute = null;
                 evolutionScroll = Vector2.zero;
@@ -95,7 +95,7 @@ namespace NoteBuddy.UnityGame
             float left = (vw - width) * .5f;
             Mark(left, 20, 1.6f, Amber);
             ink.Text(new Rect(left + 36, 8, width - 162, 46), title, 24, Paper, true, true);
-            if (Action(backId, new Rect(left + width - 108, 13, 108, 36), "성장 수첩으로", !AdventureBusy))
+            if (Action(backId, new Rect(left + width - 108, 13, 108, 36), GameLanguage.Text("성장 수첩으로", "Growth Journal"), !AdventureBusy))
                 ShowAdventurePanel("growth");
             return new Rect(left, 82, width, Mathf.Max(60, vh - 98));
         }
@@ -106,7 +106,7 @@ namespace NoteBuddy.UnityGame
 
         private void DrawEvolutionPanel()
         {
-            Rect body = GrowthPage("진화 방향", "evolution.back");
+            Rect body = GrowthPage(GameLanguage.Text("진화 방향", "Evolution Paths"), "evolution.back");
             if (adventurePanel != "evolution") return;
             var state = record?.adventure;
             if (state == null) return;
@@ -128,8 +128,9 @@ namespace NoteBuddy.UnityGame
                 foreach (var option in options)
                     if (option != null) height = Mathf.Max(height, 102 + GrowthTextHeight(option.title, cardWidth - 36, 20, true)
                         + GrowthTextHeight(option.description, cardWidth - 36, 15));
-            string prompt = prepared ? GrowthStageName(state, state.stage + 1) + "에 간직할 모습을 골라 주세요." :
-                AdventureBusy ? "세 가지 진화 방향을 펼치는 중…" : "진화 방향을 아직 불러오지 못했어요.";
+            string nextStage = GrowthStageName(state, state.stage + 1);
+            string prompt = prepared ? GameLanguage.Text($"{nextStage}에 간직할 모습을 골라 주세요.", $"Choose a look for the {nextStage} stage.") :
+                AdventureBusy ? GameLanguage.Text("세 가지 진화 방향을 펼치는 중…", "Loading the three evolution paths…") : GameLanguage.Text("진화 방향을 아직 불러오지 못했어요.", "Couldn't load the evolution paths.");
             float promptHeight = Mathf.Max(38, GrowthTextHeight(prompt, width, 19, true));
             float noticeHeight = GrowthTextHeight(adventureNotice, width, 14);
             float cardsTop = promptHeight + noticeHeight + 12;
@@ -156,11 +157,11 @@ namespace NoteBuddy.UnityGame
             var button = new Rect(body.x, body.yMax - 46, body.width, 46);
             if (!prepared)
             {
-                if (Action("evolution.prepare", button, AdventureBusy ? "방향 준비 중…" : "진화 방향 다시 열기",
+                if (Action("evolution.prepare", button, AdventureBusy ? GameLanguage.Text("방향 준비 중…", "Preparing paths…") : GameLanguage.Text("진화 방향 다시 열기", "Reload evolution paths"),
                     !AdventureBusy && state.ready && !state.blocked, primary:true)) OpenEvolution();
             }
-            else if (Action("evolution.confirm", button, AdventureBusy ? "진화 기록 저장 중…" :
-                selected == null ? "진화 방향을 선택해 주세요" : "선택한 방향으로 진화하기", enabled && selected != null, primary:true))
+            else if (Action("evolution.confirm", button, AdventureBusy ? GameLanguage.Text("진화 기록 저장 중…", "Saving your buddy's evolution…") :
+                selected == null ? GameLanguage.Text("진화 방향을 선택해 주세요", "Choose an evolution path") : GameLanguage.Text("선택한 방향으로 진화하기", "Evolve along this path"), enabled && selected != null, primary:true))
                 RunAdventure("evolve", state.choiceId, selected.id);
         }
 
@@ -171,15 +172,18 @@ namespace NoteBuddy.UnityGame
             float left = card.x + 18, w = card.width - 36;
             int index = Array.IndexOf(Elements, option.element);
             Dot(left + 5, card.y + 25, 5, index >= 0 ? ElementColors[index] : DarkLine);
-            ink.Text(new Rect(left + 16, card.y + 12, w - 16, 26),
-                GrowthElementName(option.element) + (option.id == "keep" ? " 속성 유지" : " 속성"), 14, Dim, true);
+            string element = GrowthElementName(option.element);
+            string elementLabel = option.id == "keep"
+                ? GameLanguage.Text($"{element} 속성 유지", $"Keep {element}")
+                : GameLanguage.Text($"{element} 속성", $"{element} element");
+            ink.Text(new Rect(left + 16, card.y + 12, w - 16, 26), elementLabel, 14, Dim, true);
             float titleHeight = GrowthTextHeight(option.title, w, 20, true);
             ink.Text(new Rect(left, card.y + 46, w, titleHeight), option.title, 20, Forest, true,
                 anchor:TextAnchor.UpperLeft, wrap:true);
             float textY = card.y + 52 + titleHeight;
             ink.Text(new Rect(left, textY, w, card.yMax - textY - 42), option.description, 15, Dim,
                 anchor:TextAnchor.UpperLeft, wrap:true);
-            ink.Text(new Rect(left, card.yMax - 37, w, 24), chosen ? "선택됨" : "이 방향 선택", 14, Green, true,
+            ink.Text(new Rect(left, card.yMax - 37, w, 24), chosen ? GameLanguage.Text("선택됨", "Selected") : GameLanguage.Text("이 방향 선택", "Choose this path"), 14, Green, true,
                 anchor:TextAnchor.MiddleRight);
             bool previous = GUI.enabled;
             GUI.enabled = previous && enabled;

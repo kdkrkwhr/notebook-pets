@@ -7,7 +7,9 @@ namespace NoteBuddy.UnityGame
 {
     public sealed partial class BirthScreen
     {
-        private static readonly string[] MemorySections = { "첫 그림", "진화", "첫 던전 승리", "간직한 대사" };
+        private static readonly string[] MemorySectionsKo = { "첫 그림", "진화", "첫 던전 승리", "간직한 대사" };
+        private static readonly string[] MemorySectionsEn = { "First Drawing", "Evolution", "First Victory", "Saved Lines" };
+        private static string[] MemorySections => GameLanguage.English ? MemorySectionsEn : MemorySectionsKo;
         private MemoryNotebookState memoryBook;
         private int memoryPage;
         private bool memoryRecent, memoryLoading;
@@ -54,7 +56,7 @@ namespace NoteBuddy.UnityGame
             catch (Exception ex)
             {
                 if (this && owner == record && adventurePanel == "memories")
-                    memoryError = string.IsNullOrWhiteSpace(ex.Message) ? "기억 노트를 열 수 없어요." : ex.Message;
+                    memoryError = string.IsNullOrWhiteSpace(ex.Message) ? GameLanguage.Text("기억 노트를 열 수 없어요.", "Couldn't open the memory book.") : ex.Message;
             }
             finally { memoryLoading = false; }
         }
@@ -64,8 +66,8 @@ namespace NoteBuddy.UnityGame
             Fill(new Rect(0, 0, vw, vh), Sage);
             float width = Mathf.Min(vw - 28, 770);
             float left = (vw - width) / 2;
-            ink.Text(new Rect(left + 3, 10, width - 120, 42), "우리의 기억 노트", 27, Forest, true, true);
-            if (Action("memories.home", new Rect(left + width - 90, 14, 90, 33), "마이홈", !memoryLoading))
+            ink.Text(new Rect(left + 3, 10, width - 120, 42), GameLanguage.Text("우리의 기억 노트", "Our Memory Book"), 27, Forest, true, true);
+            if (Action("memories.home", new Rect(left + width - 90, 14, 90, 33), GameLanguage.Text("마이홈", "Home"), !memoryLoading))
             {
                 CloseAdventure();
                 memoryBook = null;
@@ -87,38 +89,39 @@ namespace NoteBuddy.UnityGame
             {
                 float h = Mathf.Max(36, GrowthTextHeight(memoryError, body.width - 113, 15));
                 ink.Text(new Rect(body.x, body.y, body.width - 113, h), memoryError, 15, Ink, wrap:true);
-                if (Action("memories.reload", new Rect(body.xMax - 106, body.y, 106, 32), "다시 읽기", !memoryLoading))
+                if (Action("memories.reload", new Rect(body.xMax - 106, body.y, 106, 32), GameLanguage.Text("다시 읽기", "Reload"), !memoryLoading))
                     _ = ReadMemoryBook("status");
                 body.yMin += h + 8;
             }
             if (memoryBook == null)
             {
-                if (memoryLoading) ink.Text(body, "공책을 펼치는 중…", 16, Dim, anchor:TextAnchor.MiddleCenter);
+                if (memoryLoading) ink.Text(body, GameLanguage.Text("공책을 펼치는 중…", "Opening notebook…"), 16, Dim, anchor:TextAnchor.MiddleCenter);
             }
             else if (memoryPage == 0) DrawFirstDrawing(body);
             else if (memoryPage == 1 || memoryPage == 2) DrawLifetimeMemories(body);
             else DrawSavedLines(body);
 
             float navY = sheet.yMax + 11;
-            if (Action("memories.previous", new Rect(left, navY, 77, 31), "이전 장", memoryPage > 0))
+            if (Action("memories.previous", new Rect(left, navY, 77, 31), GameLanguage.Text("이전 장", "Previous"), memoryPage > 0))
                 SelectMemoryPage(memoryPage - 1);
             ink.Text(new Rect(left + 82, navY, width - 164, 31), $"{memoryPage + 1} / {MemorySections.Length}",
                 14, Dim, anchor:TextAnchor.MiddleCenter);
-            if (Action("memories.next", new Rect(left + width - 77, navY, 77, 31), "다음 장", memoryPage + 1 < MemorySections.Length))
+            if (Action("memories.next", new Rect(left + width - 77, navY, 77, 31), GameLanguage.Text("다음 장", "Next"), memoryPage + 1 < MemorySections.Length))
                 SelectMemoryPage(memoryPage + 1);
         }
 
         private static string MemoryDate(MemoryMilestone entry)
         {
-            if (entry == null || !entry.hasDate || entry.at < 0 || entry.at > 253402300799d) return "날짜 기록 없음";
-            return DateTimeOffset.FromUnixTimeSeconds((long)entry.at).ToLocalTime().ToString("yyyy. M. d.");
+            if (entry == null || !entry.hasDate || entry.at < 0 || entry.at > 253402300799d) return GameLanguage.Text("날짜 기록 없음", "Date unknown");
+            return DateTimeOffset.FromUnixTimeSeconds((long)entry.at).ToLocalTime()
+                .ToString(GameLanguage.Text("yyyy. M. d.", "MMM d, yyyy"), System.Globalization.CultureInfo.InvariantCulture);
         }
 
         private void DrawFirstDrawing(Rect body)
         {
             var meeting = Array.Find(memoryBook.milestones, e => e.kind == "met");
-            ink.Text(new Rect(body.x, body.y, body.width, 36), record.name + "의 첫 그림", 22, Forest, true, true);
-            ink.Text(new Rect(body.x, body.y + 39, body.width, 24), "처음 만난 날  ·  " + MemoryDate(meeting), 14, Dim);
+            ink.Text(new Rect(body.x, body.y, body.width, 36), GameLanguage.Text($"{record.name}의 첫 그림", $"{record.name}'s First Drawing"), 22, Forest, true, true);
+            ink.Text(new Rect(body.x, body.y + 39, body.width, 24), GameLanguage.Text("처음 만난 날  ·  ", "First met  ·  ") + MemoryDate(meeting), 14, Dim);
             Rect mat = new Rect(body.x, body.y + 74, body.width, Mathf.Max(20, body.height - 77));
             Frame(mat, Line, Mint, 6);
             DrawGraphPaper(Inset(mat, 2), Hex("D6E2D1"), 24);
@@ -129,12 +132,12 @@ namespace NoteBuddy.UnityGame
         private void DrawLifetimeMemories(Rect body)
         {
             bool evolutions = memoryPage == 1;
-            ink.Text(new Rect(body.x, body.y, body.width, 36), evolutions ? "함께 자란 날" : "처음 기록한 수호자 승리", 22, Forest, true, true);
+            ink.Text(new Rect(body.x, body.y, body.width, 36), evolutions ? GameLanguage.Text("함께 자란 날", "Growing Up Together") : GameLanguage.Text("처음 기록한 수호자 승리", "First Guardian Victory"), 22, Forest, true, true);
             var events = Array.FindAll(memoryBook.milestones, e => e.kind == (evolutions ? "evolved" : "dungeon"));
             if (events.Length == 0)
             {
                 ink.Text(new Rect(body.x, body.y + 48, body.width, 78),
-                    evolutions ? "아직 기록된 진화가 없어요." : "지역의 마지막 방에서 수호자를 이기면 여기에 기록해요.", 16, Dim, wrap:true);
+                    evolutions ? GameLanguage.Text("아직 기록된 진화가 없어요.", "Your buddy's first evolution will appear here.") : GameLanguage.Text("지역의 마지막 방에서 수호자를 이기면 여기에 기록해요.", "Defeat the guardian in a region's final room to record your victory here."), 16, Dim, wrap:true);
                 return;
             }
             Rect viewport = new Rect(body.x, body.y + 46, body.width, Mathf.Max(30, body.height - 46));
@@ -151,7 +154,7 @@ namespace NoteBuddy.UnityGame
             foreach (var milestone in events)
             {
                 var growth = evolutions ? Array.Find(album, entry => entry.stage == milestone.stage) : null;
-                string name = evolutions ? milestone.stage + "단계 진화" : DungeonName(milestone.region);
+                string name = evolutions ? GameLanguage.Text($"{milestone.stage}단계 진화", $"Stage {milestone.stage} Evolution") : DungeonName(milestone.region);
                 if (!string.IsNullOrEmpty(growth?.title)) name += "  ·  " + growth.title;
                 float textWidth = width - 28, h = MilestoneHeight(growth, width);
                 ink.Text(new Rect(12, y + 8, textWidth, 22), MemoryDate(milestone), 13, Dim);
@@ -172,14 +175,14 @@ namespace NoteBuddy.UnityGame
         {
             float half = (body.width - 6) / 2;
             if (Action("memories.saved", new Rect(body.x, body.y, half, 34),
-                $"간직한 대사 {memoryBook.quotes.Length}/20", selected:!memoryRecent) && memoryRecent)
+                GameLanguage.Text($"간직한 대사 {memoryBook.quotes.Length}/20", $"Saved Lines {memoryBook.quotes.Length}/20"), selected:!memoryRecent) && memoryRecent)
             { memoryRecent = false; memoryScroll = Vector2.zero; }
-            if (Action("memories.recent", new Rect(body.x + half + 6, body.y, half, 34), "최근 대화", selected:memoryRecent) && !memoryRecent)
+            if (Action("memories.recent", new Rect(body.x + half + 6, body.y, half, 34), GameLanguage.Text("최근 대화", "Recent Chats"), selected:memoryRecent) && !memoryRecent)
             { memoryRecent = true; memoryScroll = Vector2.zero; }
             var lines = memoryRecent ? memoryBook.recent : memoryBook.quotes;
             if (lines.Length == 0)
             {
-                string prompt = memoryRecent ? "버디에게 말을 걸면 이곳에서 대사를 간직할 수 있어요." : "최근 대화에서 간직하고 싶은 문장을 골라 주세요.";
+                string prompt = memoryRecent ? GameLanguage.Text("버디에게 말을 걸면 이곳에서 대사를 간직할 수 있어요.", "Chat with your buddy, then save your favorite lines here.") : GameLanguage.Text("최근 대화에서 간직하고 싶은 문장을 골라 주세요.", "Open Recent Chats to pick a line to keep.");
                 ink.Text(new Rect(body.x, body.y + 48, body.width, 60), prompt, 16, Dim, wrap:true);
                 return;
             }
@@ -196,10 +199,10 @@ namespace NoteBuddy.UnityGame
             {
                 bool saved = Array.Exists(memoryBook.quotes, q => q.turnId == line.turnId && q.speaker == line.speaker);
                 float textHeight = GrowthTextHeight(line.text, textWidth, 16);
-                ink.Text(new Rect(12, y + 3, width - 124, 27), line.speaker == "user" ? "나" : record.name, 14, Green, true);
+                ink.Text(new Rect(12, y + 3, width - 124, 27), line.speaker == "user" ? GameLanguage.Text("나", "Me") : record.name, 14, Green, true);
                 string action = saved ? "remove" : "save";
                 if (Action("memories." + action + "." + line.turnId + "." + line.speaker, new Rect(width - 104, y + 2, 100, 28),
-                    saved ? "보관 해제" : "노트에 간직", !memoryLoading, selected:saved)) _ = ReadMemoryBook(action, line);
+                    saved ? GameLanguage.Text("보관 해제", "Remove") : GameLanguage.Text("노트에 간직", "Save Line"), !memoryLoading, selected:saved)) _ = ReadMemoryBook(action, line);
                 ink.Text(new Rect(12, y + 35, textWidth, textHeight), line.text, 16, Ink, anchor:TextAnchor.UpperLeft, wrap:true);
                 y += 50 + textHeight;
                 Fill(new Rect(0, y - 3, width, 1), Line);

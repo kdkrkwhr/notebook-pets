@@ -109,7 +109,8 @@ def request(provider, prompt, executable, model, png=None):
                 content.insert(0, {'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/png',
                                'data': base64.b64encode(png).decode('ascii')}})
             else:
-                args.append('Speak as the fictional pet in this notebook. Return only short Korean dialogue.')
+                args.append('Speak as the fictional pet in this notebook. Use the response language specified '
+                            'in the prompt. Return only short dialogue.')
             request = (json.dumps({'type': 'user', 'message': {'role': 'user', 'content': content}})
                        + '\n').encode('utf-8')
         else:

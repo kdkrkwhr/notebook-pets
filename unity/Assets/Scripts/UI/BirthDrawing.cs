@@ -102,15 +102,15 @@ namespace NoteBuddy.UnityGame
         private void DrawPenTools(Rect first)
         {
             float x = first.x + 21, width = first.width - 42;
-            ink.Text(new Rect(x, first.y + 12, width, 31), "그리기 도구", 20, Forest, true);
+            ink.Text(new Rect(x, first.y + 12, width, 31), GameLanguage.Text("그리기 도구", "Drawing Tools"), 20, Forest, true);
             float third = (width - 12)/3;
             bool compact = first.height < 242;
             float rowY = first.y + (compact ? 43 : 53);
-            if (Action("brush", new Rect(x, rowY, third, 34), "펜", selected:!erasing)) erasing = false;
-            if (Action("eraser", new Rect(x + third + 6, rowY, third, 34), "지우개", selected:erasing)) erasing = true;
-            if (Action("undo", new Rect(x + 2*(third + 6), rowY, third, 34), "실행 취소", page.CanUndo)) page.Undo();
+            if (Action("brush", new Rect(x, rowY, third, 34), GameLanguage.Text("펜", "Pen"), selected:!erasing)) erasing = false;
+            if (Action("eraser", new Rect(x + third + 6, rowY, third, 34), GameLanguage.Text("지우개", "Eraser"), selected:erasing)) erasing = true;
+            if (Action("undo", new Rect(x + 2*(third + 6), rowY, third, 34), GameLanguage.Text("실행 취소", "Undo"), page.CanUndo)) page.Undo();
 
-            ink.Text(new Rect(x, first.y + (compact ? 79 : 96), width, 26), "잉크 색", 13, Dim, true);
+            ink.Text(new Rect(x, first.y + (compact ? 79 : 96), width, 26), GameLanguage.Text("잉크 색", "Ink Color"), 13, Dim, true);
             float slot = width / Pigments.Length;
             float radius = Mathf.Min(12, slot * 0.36f);
             float py = first.y + (compact ? 118 : 139);
@@ -128,8 +128,8 @@ namespace NoteBuddy.UnityGame
                 if (BookButton(hit)) { pigment = i; erasing = false; }
             }
             float sizeLabelY = first.yMax - 79;
-            ink.Text(new Rect(x, sizeLabelY, width, 22), erasing ? "지우개 굵기" : "펜 굵기", 13, Dim, true);
-            string[] sizes = { "가는 선", "보통", "굵은 선" };
+            ink.Text(new Rect(x, sizeLabelY, width, 22), erasing ? GameLanguage.Text("지우개 굵기", "Eraser Size") : GameLanguage.Text("펜 굵기", "Pen Size"), 13, Dim, true);
+            string[] sizes = { GameLanguage.Text("가는 선", "Thin"), GameLanguage.Text("보통", "Medium"), GameLanguage.Text("굵은 선", "Thick") };
             for (int i = 0; i < Diameters.Length; i++)
             {
                 Rect chip = new Rect(x + i*(third+6), first.yMax - 51, third, 33);
@@ -145,19 +145,19 @@ namespace NoteBuddy.UnityGame
         {
             float x = second.x + 21, width = second.width - 42;
             bool ready = uploadMode ? uploaded != null : page.HasInk;
-            ink.Text(new Rect(x, second.y + 11, width, 32), "3D 버디 생성", 20, Forest, true);
+            ink.Text(new Rect(x, second.y + 11, width, 32), GameLanguage.Text("3D 버디 생성", "Create a 3D Buddy"), 20, Forest, true);
             bool compact = second.height < 225;
-            if (!compact) ink.Text(new Rect(x, second.y + 52, width, 23), "활성 AI", 13, Dim);
+            if (!compact) ink.Text(new Rect(x, second.y + 52, width, 23), GameLanguage.Text("활성 AI", "Active AI"), 13, Dim);
             string modelName = settings.Profile(settings.active).model;
-            ink.Text(new Rect(x, second.y + (compact ? 45 : 77), width, 35), (compact ? "활성 AI  ·  " : "") + AiLabel(settings.active) +
+            ink.Text(new Rect(x, second.y + (compact ? 45 : 77), width, 35), (compact ? GameLanguage.Text("활성 AI  ·  ", "Active AI  ·  ") : "") + AiLabel(settings.active) +
                 (string.IsNullOrEmpty(modelName) ? "" : " · " + modelName), 18, Forest, true);
-            string hint = working == "analyze" ? "버디의 모습을 만드는 중이에요." : ready ?
-                "생성을 누르면 활성 AI에 이 그림을 한 번 보냅니다." : uploadMode ? "사용할 이미지 파일을 골라 주세요." : "공책에 버디를 그려 주세요.";
+            string hint = working == "analyze" ? GameLanguage.Text("버디의 모습을 만드는 중이에요.", "Your buddy is taking shape.") : ready ?
+                GameLanguage.Text("생성을 누르면 활성 AI에 이 그림을 한 번 보냅니다.", "Creating your buddy sends this drawing to your selected AI once.") : uploadMode ? GameLanguage.Text("사용할 이미지 파일을 골라 주세요.", "Choose an image for your buddy.") : GameLanguage.Text("공책에 버디를 그려 주세요.", "Draw your buddy in the sketchbook.");
             float hintY = compact ? 82 : 118;
             ink.Text(new Rect(x, second.y + hintY, width, second.height - hintY - 66), hint,
                 13, Dim, wrap:true);
             Rect submit = new Rect(x, second.yMax - 63, width, 45);
-            if (Action("analyze", submit, working == "analyze" ? "버디 생성 중…" : "이 그림으로 버디 만들기", ready, primary:true))
+            if (Action("analyze", submit, working == "analyze" ? GameLanguage.Text("버디 생성 중…", "Creating buddy…") : GameLanguage.Text("이 그림으로 버디 만들기", "Bring My Drawing to Life"), ready, primary:true))
             {
                 page.End();
                 _ = Request(new GameRequest { op = "analyze",

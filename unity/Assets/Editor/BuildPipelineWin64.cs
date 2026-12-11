@@ -102,7 +102,7 @@ public sealed class BuildPipelineWin64 : IPreprocessBuildWithReport, IPostproces
     {
         RequireX64(Path.Combine(root, "BuddyService.exe"));
         string runtime = Path.Combine(root, "BuddyRuntime");
-        foreach (string path in new[] { "base_library.zip", "catalog_ko.json", "HousingGrid.json",
+        foreach (string path in new[] { "base_library.zip", "catalog_ko.json", "catalog_en.json", "HousingGrid.json",
                                          "data/game_data.json", "data/image_prompts.json" })
             RequireFile(Path.Combine(runtime, path));
         if (Directory.GetFiles(runtime, "python*.dll").Length == 0)
