@@ -10,7 +10,9 @@
 
 ## 처음 시작하기
 
-1. `NoteBuddy-Atelier-Setup.exe`를 설치하고 Windows 시작 메뉴에서 **NoteBuddy Atelier**를 엽니다. 소스에서 설치 파일을 만드는 방법은 [Windows 빌드 안내](unity/README.md#빌드)에 있습니다.
+[전체 릴리스](https://github.com/kdkrkwhr/notebook-pets/releases) · [최신 설치 파일의 SHA-256](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256)
+
+1. [Windows x64 설치 파일 다운로드](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) 후 설치하고 Windows 시작 메뉴에서 **NoteBuddy Atelier**를 엽니다. 소스에서 설치 파일을 만드는 방법은 [Windows 빌드 안내](unity/README.md#빌드)에 있습니다.
 2. **직접 그리기**로 스케치하거나 **이미지 업로드**에서 그림 파일을 선택합니다. PNG·JPEG·WebP 정지 이미지를 지원하며, 파일은 최대 16 MiB, 가로·세로 각각 최대 4096픽셀입니다. 가져온 그림은 비율을 유지해 최대 2048픽셀·4 MiB의 PNG로 저장합니다.
 3. **활성 AI 설정**에서 이 PC에 설치하고 로그인한 **Claude Code** 또는 **Codex CLI**를 선택합니다. CLI마다 실행 경로와 모델을 따로 저장할 수 있습니다. 그림 분석을 요청하면 활성 CLI가 해당 서비스에 그림을 보내며, 인터넷과 선택한 계정의 사용량이 필요합니다.
 4. 원본 그림과 3D 미리보기를 비교하고 이름, 종족, 속성을 확정합니다. 버디의 몸과 표정은 그림에서 읽은 특징을 바탕으로 만들며, 그림에서 보이지 않는 뒷면은 추정합니다.
@@ -37,10 +39,24 @@
 
 아지트의 **성장·탐험 수첩**에서 24종 장식을 입혀 보고, 산책에서 만난 3장 이야기를 이어가며, **오늘의 일과**에서 출석 선물과 퀘스트 보상을 받을 수 있습니다. [착용 부위와 보상 안내](unity/README.md#아이템-도감과-오늘의-일과)
 
-## 소스와 개발
-
 **성장·탐험 수첩**에서 훈련과 산책을 하고, 세 번의 진화와 단계별 3D 성장 앨범을 확인할 수 있습니다. 산책에서 발견한 던전의 마지막 방에는 테마별 수호자가 기다립니다. Windows 시작 메뉴의 **성장·던전 실험실**에서는 별도 공책으로 다섯 던전과 진화를 바로 테스트할 수 있습니다. [성장 조건과 테스트 방법](unity/README.md#성장탐험-수첩)
 
+## 소스와 개발
+
 `release-unity`는 이 Windows 게임의 배포 브랜치입니다. Unity 프로젝트는 [unity](unity)에 있으며, C# 플레이어가 화면과 이동을 맡고 번들된 Python 도구가 그림 분석, 저장 및 공용 엔진의 탄생 처리를 맡습니다.
+
+### Windows 설치 파일 만들기
+
+저장소 루트의 PowerShell에서 다음 명령을 실행합니다. 설치 파일과 체크섬은 `dist/`에 생성됩니다.
+
+```powershell
+.\tools\release-windows.ps1
+```
+
+GitHub에 현재 커밋을 푸시하고 `gh auth login`을 마친 뒤, 정식 릴리스를 게시할 때만 다음 명령을 실행합니다.
+
+```powershell
+.\tools\release-windows.ps1 -Publish
+```
 
 [Unity 설치·조작·빌드 안내](unity/README.md) · [로컬 서비스와 저장 규약](unity/service/README.md) · [프로젝트 문서](docs/README.md) · [MIT 라이선스](LICENSE)
