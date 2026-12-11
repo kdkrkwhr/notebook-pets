@@ -38,6 +38,7 @@ namespace NoteBuddy.UnityGame
         private PetVisualEnhancer enhancer;
         internal PetEquipmentManager Equipment { get; private set; }
         private bool hover;
+        internal bool Hovers => hover;
         private float stride, scale, idlePhase, effort;
         public float Speed { get; private set; }
         public float FeedingReach { get; private set; }

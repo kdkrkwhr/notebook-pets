@@ -38,7 +38,11 @@ namespace NoteBuddy.UnityGame
             public int width, height, color, size;
             public float x, z, walkX, walkY, petX, petY, petHeight;
             public HitArea[] controls;
+            public string music;
+            public float audioPeak;
         }
+
+        private static void LogAudioClip(AudioClip clip) => Debug.Log("[Audio probe] " + clip.name);
 
         private void StartSmokeProbe()
         {
@@ -54,6 +58,11 @@ namespace NoteBuddy.UnityGame
         {
             string lastState = null, statePath = Path.Combine(directory, "ui.json");
             string captureRequest = Path.Combine(directory, "capture.request");
+            var audio = AtelierAudio.Current;
+            if (audio) audio.PlaybackStarted += LogAudioClip;
+            var sources = GetComponents<AudioSource>();
+            var samples = new float[256];
+            float peak = 0f;
             var interval = new WaitForSecondsRealtime(0.15f);
             var endOfFrame = new WaitForEndOfFrame();
             while (true)
@@ -138,6 +147,13 @@ namespace NoteBuddy.UnityGame
                             snapshot.walkY = Screen.height - target.y;
                         }
                     }
+                    snapshot.music = "";
+                    foreach (var source in sources)
+                        if (source.loop && source.isPlaying && source.volume > .01f)
+                            snapshot.music += source.clip.name + " ";
+                    AudioListener.GetOutputData(samples, 0);
+                    foreach (float sample in samples) peak = Mathf.Max(peak, Mathf.Abs(sample));
+                    snapshot.audioPeak = peak;
                     string json = JsonUtility.ToJson(snapshot);
                     if (lastState != json)
                     {

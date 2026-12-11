@@ -18,6 +18,8 @@ Windows용 Unity 3D 게임입니다. 공책에 그린 버디를 탄생시키고,
 
 ## 실제 플레이 화면
 
+마당과 작업실에는 각 장소의 루프 음악이 흐릅니다. 두 장소를 오가면 음악이 부드럽게 바뀌며, 지상 보행의 발소리와 탄생·돌봄·말풍선 효과음은 해당 동작에 맞춰 재생됩니다. [오디오 파일과 재생 설정](Assets/Audio/README.md)
+
 조작을 쉬면 버디가 아지트 안에서 짧게 산책합니다. 아래의 **밥 주기**나 **간식 주기**를 누르면 산책을 멈추고 그릇 앞으로 걸어가 먹습니다. 몸을 클릭하거나 문지르면 쓰다듬고, **놀아주기**와 **재우기** 버튼으로도 돌볼 수 있습니다. 왼쪽 위에 포만감과 친밀도가 표시됩니다. 사료 수량과 행동 쿨타임은 공용 Python 엔진이 계산합니다.
 
 입력창에 쓴 말은 **보내기** 또는 Enter로 활성 AI에 전송됩니다. 버디가 생각하는 동안 머리 위에 점이 나타나고 답장이 도착하면 한 글자씩 펼쳐집니다. 최근 대화와 상태를 같은 로컬 공책에 저장합니다. 돌봄은 오프라인에서도 이용할 수 있습니다.
@@ -131,6 +133,7 @@ Unity를 다른 위치에 설치했으면 `-UnityEditor "D:\경로\Editor\Unity.
 $player = "$env:LOCALAPPDATA/Programs/NoteBuddy Atelier/NoteBuddy.exe"
 python -X utf8 unity/Tools/Verify-Bundle.py --player $player
 python -X utf8 unity/Tools/Smoke-Collection.py --player $player --out ".local/옷장 테스트"
+python -X utf8 unity/Tools/Smoke-Audio.py --player $player --out ".local/오디오 테스트"
 ```
 
 Unity 에디터에서 작업할 때는 `unity`를 프로젝트로 열고 `Assets/Scenes/Notebook.unity`를 실행합니다. 로컬 서비스의 별도 빌드·테스트 방법과 저장 규약은 [서비스 문서](service/README.md)에 있습니다.

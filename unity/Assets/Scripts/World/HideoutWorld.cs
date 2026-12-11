@@ -227,7 +227,10 @@ namespace NoteBuddy.UnityGame
 
         public void UseDoor()
         {
-            if (!ActivityBlocked && !desktop && pet && Zone != null && !InteractionBusy) Go(Paths.Door,true);
+            if (ActivityBlocked || desktop || !pet || Zone == null || InteractionBusy) return;
+            // A release on the door button must not also set a floor destination that frame.
+            touch.Clear();
+            Go(Paths.Door,true);
         }
 
         public bool BeginCare(string action, Action onReadyToCommit)
@@ -282,6 +285,7 @@ namespace NoteBuddy.UnityGame
             nextSymbol = .08f;
             symbolsEmitted = 0;
             pet.Animator.PlayCare(careAction, performDuration);
+            AtelierAudio.Current?.Care(careAction);
         }
 
         private void StepCare(float dt)
@@ -469,7 +473,10 @@ namespace NoteBuddy.UnityGame
                 if (Time.unscaledTime-checkpointTime >= 2) SavePosition();
             }
             StepCare(dt);
+            float previousStride = pet.Animator.StridePhase;
             pet.Pose(dt,velocity);
+            if (!desktop && !pet.Hovers && pet.Animator.StridePhase < previousStride && velocity.sqrMagnitude > .0001f)
+                AtelierAudio.Current?.Footstep();
             effects.Step(dt, view);
         }
 

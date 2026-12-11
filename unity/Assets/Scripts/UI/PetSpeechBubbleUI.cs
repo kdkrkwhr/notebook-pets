@@ -40,6 +40,7 @@ namespace NoteBuddy.UnityGame
         public void Thinking()
         {
             Dismiss();
+            AtelierAudio.Current?.Bubble();
             thinking = true;
             pageSince = Time.unscaledTime;
             Refresh();
@@ -47,8 +48,10 @@ namespace NoteBuddy.UnityGame
 
         public void Say(string line)
         {
+            bool alreadyVisible = Visible;
             Dismiss();
             if (string.IsNullOrWhiteSpace(line)) return;
+            if (!alreadyVisible) AtelierAudio.Current?.Bubble();
             message = line.Trim().Replace("\r\n", "\n").Replace('\r', '\n').Normalize();
             elements = StringInfo.ParseCombiningCharacters(message);
             Refresh();

@@ -186,7 +186,7 @@ namespace NoteBuddy.UnityGame
             string id = "evolution.route." + option.id;
             Register(id, card);
             GUI.SetNextControlName(id);
-            bool pressed = GUI.Button(card, GUIContent.none, GUIStyle.none);
+            bool pressed = BookButton(card);
             GUI.enabled = previous;
             return pressed;
         }

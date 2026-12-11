@@ -124,7 +124,7 @@ namespace NoteBuddy.UnityGame
                     Dot(px, py, radius + 1.5f, Paper);
                 }
                 Dot(px, py, radius, Pigments[i]);
-                if (GUI.Button(hit, GUIContent.none, GUIStyle.none)) { pigment = i; erasing = false; }
+                if (BookButton(hit)) { pigment = i; erasing = false; }
             }
             float sizeLabelY = first.yMax - 79;
             ink.Text(new Rect(x, sizeLabelY, width, 22), erasing ? "지우개 굵기" : "펜 굵기", 13, Dim, true);
