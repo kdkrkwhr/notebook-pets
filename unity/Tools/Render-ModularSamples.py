@@ -38,6 +38,9 @@ def main():
         for row in SAMPLES:
             design = dict(zip('species element baseBody headPart backPart tailPart marking primaryColor accentColor'.split(),row))
             design['name'] = row[2]
+            design['likeness'] = dict(posture='Compact', face='Beak' if row[0]=='bird' else 'Soft',
+                                      fringe='None', whiskers='None', irisColor='#4E4940',
+                                      detailColor=row[-1], markColor=row[-1])
             page = Image.new('RGB',(32,32),'white')
             page.paste(row[-2],(2,3,27,27))
             page.paste(row[-1],(8,10,16,18))

@@ -32,7 +32,9 @@ def drawing(color='blue'):
 def recipe():
     return dict(name='구름이', species='ghost', element='wind', baseBody='RoundMascot',
                 headPart='None', backPart='None', tailPart='None', primaryColor='#3366FF',
-                accentColor='#112233', marking='Plain')
+                accentColor='#112233', marking='Plain',
+                likeness=dict(posture='Compact', face='Soft', fringe='None', whiskers='None',
+                              irisColor='#494139', detailColor='#C4C0AE', markColor='#112233'))
 
 
 
@@ -553,6 +555,7 @@ if (args.includes('--help')) {
             draft = self.child(req, path)
             self.assertTrue(draft['ok'], draft['error'])
             self.assertEqual(draft['phase'], 'draft')
+            self.assertEqual(json.loads(draft['recipeJson'])['modular']['likeness'], recipe()['likeness'])
             self.assertEqual(self.child(req, path), draft)
         cleared = self.child(self.reset_request(draft), path)
         self.assertTrue(cleared['ok'], cleared['error'])

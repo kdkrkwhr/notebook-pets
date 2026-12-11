@@ -152,7 +152,7 @@ def snapshot(db):
     elif marked:
         render_recipe = json.dumps(dict(recipe, designSource='ai-reference-v1'), ensure_ascii=False, separators=(',', ':'))
     result = dict(ok=True, error='', phase='draft', draftId=row['id'], name=recipe['name'],
-                  recipeJson=render_recipe, needsAiDesign=not marked, canRemap=bool(marked and not model and row['core'] is None),
+                  recipeJson=render_recipe, needsAiDesign=not marked, canRemap=bool(marked and 'likeness' not in (model or {}) and row['core'] is None),
                   image=base64.b64encode(row['image']).decode('ascii'),
                   species=row['species'], element=row['element'], zone=row['zone'], x=row['x'], z=row['z'])
     if row['core'] is not None:

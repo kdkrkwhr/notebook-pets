@@ -115,3 +115,5 @@ $env:BUDDY_SERVICE_TEST_EXE = (Resolve-Path .local/buddy-service/BuddyService.ex
 ```
 
 테스트는 임시 저장소와 합성 모델 응답을 사용합니다. 빌드 출력의 `BuddyService.exe`와 `BuddyRuntime/`을 함께 `StreamingAssets/`로 복사합니다. 런타임 폴더에는 공용 Python 게임 엔진, 탄생 어댑터, 종족·속성 데이터 및 이미지 템플릿이 들어 있습니다. 플레이어의 설치 파일에는 별도 Python 환경이 필요하지 않습니다.
+
+The `likeness` object records posture, face depth, fringe, whiskers, and separate iris, detail and marking pigments from the active vision model. New analyses require the complete profile. Loading an older notebook keeps its saved figure. An unfinished older draft can request the profile using the original image.

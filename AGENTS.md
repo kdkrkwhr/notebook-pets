@@ -20,3 +20,5 @@
 - Unity의 3D 자유 배치는 공용 가구 카탈로그·구매 규칙과 Unity 전용 격자를 쓴다. 버디 ID, 공책 ID, 배치 리비전을 확인하고 구매·배치를 같은 공책에서 검증한다. 액자와 대사 보관에서 실제 그림·게임·대화 기록을 읽는다.
 - 신규 안내와 복구 테스트에는 전용 프로필을 쓴다. 설치된 `NoteBuddy Atelier.exe`에 `Verify-Bundle.py`, `Smoke-Home.py`, `Smoke-Onboarding.py`를 실행하고 네이티브 오버레이의 클릭 전달과 마이홈 복귀를 점검한다. 설치·검사 명령은 [빌드 가이드](unity/README.md#빌드)를 따른다.
 - Anna, 웹, Android, 기존 데스크톱 및 Python 배포는 각 플랫폼 브랜치의 절차를 따른다. Unity 변경에 대한 요청이 다른 플랫폼으로의 배포, 심사 제출 또는 스토어 공개 권한까지 부여하지 않는다. Anna 개발·배포 이력은 [해당 브랜치의 지침](https://github.com/kdkrkwhr/notebook-pets/blob/release/AGENTS.md)에서 확인한다.
+
+- For Unity reference likeness changes, compare the original, previous build and real turntable views of both a drawing and a photograph. Keep older confirmed appearances stable and upgrade older drafts only on an explicit redraw.

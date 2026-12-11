@@ -5,6 +5,8 @@ Shader "NoteBuddy/Buddy Toon"
         [MainColor] _BaseColor ("Recipe color", Color) = (1,1,1,1)
         _CoatAccent ("Coat marking color", Color) = (1,1,1,1)
         _CoatPattern ("Coat marking", Float) = 0
+        _ReferenceCoat ("Reference markings", Float) = 0
+        _CoiledCoat ("Coiled body markings", Float) = 0
         _MuzzleHeight ("Muzzle center", Float) = 0
         _OutlineColor ("Silhouette ink", Color) = (.26,.17,.15,1)
         _OutlinePixels ("Silhouette width (pixels)", Range(0,3)) = 1.2
@@ -20,6 +22,8 @@ Shader "NoteBuddy/Buddy Toon"
             float _OutlinePixels;
             half4 _CoatAccent;
             float _CoatPattern;
+            float _ReferenceCoat;
+            float _CoiledCoat;
             float _MuzzleHeight;
         CBUFFER_END
         struct Attributes { float3 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
@@ -84,8 +88,28 @@ Shader "NoteBuddy/Buddy Toon"
                         dist = max(.24-p.x,length(frac(cell)-.5)-.24);
                     }
                     else dist = length((p-float2(.16,.72))/float2(.26,.115))-1.;
+                    if (_CoiledCoat > .5 && _CoatPattern < 1.5)
+                        dist = max(p.x-.30+.038*sin(p.y*13.), p.y-.73);
+                    if (_ReferenceCoat > .5 && _CoatPattern > 2.5 && _CoatPattern < 3.5)
+                    {
+                        // Short tapered strokes run from the spine onto the flanks.
+                        float wave = abs(frac(input.uv.y*4.4 + .88*p.x + .09*sin(13.*p.x))-.5);
+                        float sideInk = max(.27-p.x, wave-.105*smoothstep(.27,.58,p.x));
+                        float t = saturate((p.y-.74)/.27);
+                        float forehead = abs(p.x - (.024+.11*t+.016*sin(t*6.)));
+                        forehead -= .021*smoothstep(0.,.30,t)*(1.-.55*t);
+                        float brow = abs(p.x - (.13+.20*t)) - .022*smoothstep(0.,.37,t);
+                        dist = min(sideInk, max(.74-p.y,min(forehead,brow)));
+                    }
                     float edge = max(fwidth(dist),.004);
                     pigment = lerp(pigment,_CoatAccent.rgb,1.-smoothstep(-edge,edge,dist));
+                }
+                if (_CoiledCoat > .5 && _CoatPattern > .5 && _CoatPattern < 1.5)
+                {
+                    float2 p = float2(abs(input.uv.x-.5)*2.,input.uv.y);
+                    float band = abs(frac(p.y*19.+.24*cos(p.x*6.))-.5);
+                    float belly = (1.-smoothstep(.22,.29,p.x))*(1.-smoothstep(.69,.74,p.y));
+                    pigment *= 1.-.26*belly*(1.-smoothstep(.035,.09,band));
                 }
                 if (_MuzzleHeight > 0.)
                 {
@@ -95,7 +119,7 @@ Shader "NoteBuddy/Buddy Toon"
                 }
                 half value = max(pigment.r, max(pigment.g, pigment.b));
                 half chroma = value - min(pigment.r, min(pigment.g, pigment.b));
-                half softness = .14h * smoothstep(.12h, .52h, value) * saturate(chroma * 3.h);
+                half softness = lerp(.14h,.035h,saturate(_ReferenceCoat)) * smoothstep(.12h, .52h, value) * saturate(chroma * 3.h);
                 half3 color = lerp(pigment, half3(1.h, .92h, .84h), softness) * light;
                 color += rim * (.025h + .06h * _BaseColor.rgb);
                 return half4(color, 1);

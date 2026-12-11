@@ -46,6 +46,7 @@ namespace NoteBuddy.UnityGame
                         string body=(string)design["baseBody"];
                         if (covered.Add(body))
                         {
+                            CheckReferencePostures(design, species);
                             // Exercise every socket option on this body, with no provider or foreground window.
                             foreach (string slot in new[]{"headPart","backPart","tailPart"})
                             {
@@ -79,6 +80,25 @@ namespace NoteBuddy.UnityGame
                 EditorApplication.Exit(0);
             }
             catch (Exception ex) { Debug.LogException(ex); EditorApplication.Exit(1); }
+        }
+
+        private static void CheckReferencePostures(JObject design, string species)
+        {
+            var copy = (JObject)design.DeepClone();
+            var profile = new JObject { ["face"]="Soft", ["fringe"]="None", ["whiskers"]="None",
+                ["irisColor"]="#596467", ["detailColor"]="#7C5640", ["markColor"]="#554433" };
+            copy["likeness"] = profile;
+            profile["posture"] = "Compact";
+            var compact = new ModularBuddyCatalog(copy,species);
+            profile["posture"] = "LowSlung";
+            var low = new ModularBuddyCatalog(copy,species);
+            if (low.Surface(0,low.EyeY).z >= compact.Surface(0,compact.EyeY).z)
+                throw new InvalidDataException("Low torso lost its depth.");
+            profile["posture"] = "UprightCoil";
+            var coil = new ModularBuddyCatalog(copy,species);
+            if (coil.Surface(0,.65f).x - coil.Surface(0,.26f).x < .55f ||
+                Mathf.Abs(coil.Surface(90,.51f).y-coil.Surface(-90,.51f).y) < .18f)
+                throw new InvalidDataException("Coil lost its lateral bends or banked cross-section.");
         }
 
         private static void VerifyBuddy(string json,string species,string element,string body,string slot,string id)

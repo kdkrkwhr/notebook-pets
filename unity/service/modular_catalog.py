@@ -32,12 +32,30 @@ def checked(item):
     marking = item.get('marking', 'Plain')
     if marking not in library['marking']:
         raise ValueError('Invalid coat marking.')
-    return dict(result, marking=marking)
+    result['marking'] = marking
+    if 'likeness' in item:
+        profile = item['likeness']
+        if not isinstance(profile, dict):
+            raise ValueError('Invalid likeness profile.')
+        clean = {}
+        for key, options in library['likeness'].items():
+            value = profile.get(key)
+            if value not in options:
+                raise ValueError('Invalid likeness feature: ' + key)
+            clean[key] = value
+        for key in ('irisColor', 'detailColor', 'markColor'):
+            color = profile.get(key)
+            if not isinstance(color, str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', color):
+                raise ValueError('Invalid feature color: ' + key)
+            clean[key] = color.upper()
+        result['likeness'] = clean
+    return result
 
 
 def choices():
     library = catalog()
     fields = dict(baseBody=list(library['bodies']), **{k: library[k] for k in (*FIELDS[1:], 'marking')})
+    fields['likeness'] = library['likeness']
     return json.dumps(fields, separators=(',', ':'))
 
 

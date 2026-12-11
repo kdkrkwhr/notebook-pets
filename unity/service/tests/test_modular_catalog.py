@@ -44,6 +44,40 @@ class ModularCatalogTests(unittest.TestCase):
             self.assertEqual((original['sourceSpecies'],original['baseBody']), ('ghost','RoundMascot'))
             ai.assert_called_once()
 
+    def test_v1_catalog_draft_can_be_upgraded_once_without_replacing_its_art(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as folder:
+            ai = Mock(return_value=json.dumps(recipe()))
+            created = service.handle(folder, dict(op='analyze', image=drawing()), ai)
+            with closing(sqlite3.connect(Path(folder)/service.DB_NAME, isolation_level=None)) as db:
+                old = modular_catalog.checked(recipe())
+                del old['likeness']
+                raw = json.dumps(old, separators=(',', ':'))
+                db.execute('UPDATE modular_figurines SET design=?, design_hash=?',
+                           (raw, hashlib.sha256(raw.encode()).hexdigest()))
+            previous = service.handle(folder, dict(op='load'), ai)
+            self.assertTrue(previous['canRemap'])
+            refresh = dict(op='refresh-design', draftId=previous['draftId'], notebookId=previous['notebookId'])
+            upgraded = service.handle(folder, refresh, ai)
+            self.assertEqual(upgraded['image'], created['image'])
+            self.assertFalse(upgraded['canRemap'])
+            self.assertEqual(json.loads(upgraded['recipeJson'])['modular']['likeness'], recipe()['likeness'])
+            self.assertEqual(upgraded, service.handle(folder, refresh, ai))
+            self.assertEqual(ai.call_count, 2)
+
+    def test_new_generation_requires_a_complete_reference_profile(self):
+        from appearance import parse_analysis
+        for key, value in [('posture','CoilXYZ'), ('face',None), ('irisColor','gray')]:
+            model = recipe()
+            model['likeness'][key] = value
+            with self.assertRaises(ValueError):
+                parse_analysis(json.dumps(model), service.rules())
+        legacy = recipe()
+        del legacy['likeness']
+        self.assertNotIn('likeness', modular_catalog.checked(legacy))
+        with self.assertRaises(ValueError):
+            parse_analysis(json.dumps(legacy), service.rules())
+
     def test_old_ai_draft_requires_explicit_conversion_and_keeps_its_original(self):
         with tempfile.TemporaryDirectory() as folder:
             ai = Mock(return_value=json.dumps(recipe()))
