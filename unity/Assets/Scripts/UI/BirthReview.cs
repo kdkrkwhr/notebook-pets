@@ -110,6 +110,16 @@ namespace NoteBuddy.UnityGame
 
             bool hasName = !string.IsNullOrWhiteSpace(chosenName);
             Rect submit = new Rect(x, area.yMax - 66, w, 46);
+            if (record.needsAiDesign)
+            {
+                ink.Text(new Rect(x, submit.y - 51, w, 41), GameLanguage.Text(
+                    "저장된 원본 그림을 활성 AI에 보내 새 3D 도안을 받으세요.",
+                    "Send your saved original to your active AI for a new 3D design."), 13, Dim, wrap:true);
+                if (Action("draft.redraw", submit, IsBusy ? GameLanguage.Text("AI가 그리는 중…", "AI is drawing…")
+                        : GameLanguage.Text("AI로 다시 그리기", "Redraw with AI"), !IsBusy, primary:true))
+                    _ = Request(new GameRequest { op = "refresh-design", draftId = record.draftId });
+                return;
+            }
             ink.Text(new Rect(x, submit.y - 51, w, 41), hasName ? GameLanguage.Text("확정한 동료와 함께 은신처로 이동해요.", "Confirm to visit your new buddy's hideout.") :
                 GameLanguage.Text("동료에게 이름을 지어 주세요.", "Give your buddy a name."), 13, Dim, wrap:true);
             if (Action("confirm", submit, working == "birth" ? GameLanguage.Text("탄생 기록 저장 중…", "Saving birth record…") : GameLanguage.Text("탄생 확정하기", "Welcome My Buddy"), hasName, primary:true))

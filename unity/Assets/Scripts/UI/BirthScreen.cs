@@ -144,6 +144,12 @@ namespace NoteBuddy.UnityGame
                     original = decoded;
                     CloseBirthPreview();
                 }
+                bool newDesign = sameDraft && record.recipeJson != reply.recipeJson;
+                if (newDesign)
+                {
+                    if (chosenName == record.name) chosenName = reply.name;
+                    CloseBirthPreview();
+                }
                 record = reply;
                 if (reply.phase == "born")
                 {
@@ -175,9 +181,9 @@ namespace NoteBuddy.UnityGame
                 }
                 else
                 {
-                    if (!sameDraft || phase != "draft")
+                    if (!sameDraft || phase != "draft" || newDesign)
                     {
-                        chosenName = reply.name ?? "";
+                        if (!newDesign) chosenName = reply.name ?? "";
                         speciesIndex = Mathf.Max(0, Array.IndexOf(Species, reply.species));
                         elementIndex = Mathf.Max(0, Array.IndexOf(Elements, reply.element));
                     }
@@ -469,7 +475,7 @@ namespace NoteBuddy.UnityGame
             float x = dialog.x + 24, w = dialog.width - 48;
             ink.Text(new Rect(x, dialog.y + 15, w, 42), lastOp == "birth" ? GameLanguage.Text("탄생 기록을 저장하지 못했어요", "Couldn't save the birth record") :
                 lastOp == "reset" ? GameLanguage.Text("공책을 초기화하지 못했어요", "Couldn't reset the notebook") : lastOp == "backup" ? GameLanguage.Text("백업 파일을 열지 못했어요", "Couldn't open the backup") :
-                lastOp == "analyze" ? GameLanguage.Text("그림 분석을 마치지 못했어요", "Couldn't analyze the drawing") : lastOp == "import" ? GameLanguage.Text("이미지를 열지 못했어요", "Couldn't open the image") : GameLanguage.Text("스케치북을 열지 못했어요", "Couldn't open the sketchbook"), 22, Ink, true);
+                (lastOp == "analyze" || lastOp == "refresh-design") ? GameLanguage.Text("그림 분석을 마치지 못했어요", "Couldn't analyze the drawing") : lastOp == "import" ? GameLanguage.Text("이미지를 열지 못했어요", "Couldn't open the image") : GameLanguage.Text("스케치북을 열지 못했어요", "Couldn't open the sketchbook"), 22, Ink, true);
             Rect viewport = new Rect(x, dialog.y + 69, w, 116);
             GUIStyle textStyle = ink.Style(14, anchor:TextAnchor.UpperLeft, wrap:true);
             float contentH = Mathf.Max(viewport.height, textStyle.CalcHeight(new GUIContent(failure), w - 20) + 5);

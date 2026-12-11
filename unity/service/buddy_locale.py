@@ -24,6 +24,8 @@ def language():
 
 # Only authored labels, diagnostics and offline action receipts are eligible for lookup.
 ENGLISH = {
+    "원본 그림을 활성 AI로 다시 그린 뒤 탄생을 확정해 주세요.": "Redraw the original with your active AI before confirming birth.",
+    "임시 분석 저장본의 원본 그림이 다릅니다.": "The pending design belongs to a different drawing.",
     "16MB 이하의 이미지 파일을 골라 주세요.": "Choose an image no larger than 16 MB.",
     "한 변이 4096픽셀 이하인 정지 이미지를 골라 주세요.": "Choose a still image no larger than 4096 pixels on either side.",
     "PNG, JPG 또는 WebP 이미지 파일을 확인해 주세요.": "Choose a readable PNG, JPG or WebP image.",

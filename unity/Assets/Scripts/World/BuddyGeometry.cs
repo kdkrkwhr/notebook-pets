@@ -103,7 +103,7 @@ namespace NoteBuddy.UnityGame
             return (2*t3-3*t2+1)*p1 + (t3-2*t2+t)*m1 + (-2*t3+3*t2)*p2 + (t3-t2)*m2;
         }
 
-        public static Mesh Stroke(Vector3[] points, float radius, int sides = 8)
+        public static Mesh Stroke(Vector3[] points, float radius, int sides = 8, bool roundEnds = false)
         {
             var centers = new List<Vector3>();
             for (int i = 0; i < points.Length-1; i++)
@@ -113,8 +113,12 @@ namespace NoteBuddy.UnityGame
             var normals = new List<Vector3>();
             var faces = new List<int>();
             Vector3 previous = Vector3.zero, side = Vector3.zero;
-            for (int i = 0; i < centers.Count; i++)
+            int capRings = roundEnds && (points[0] - points[points.Length - 1]).sqrMagnitude > .000001f ? 6 : 0;
+            int lastCenter = centers.Count - 1;
+            for (int ring = -capRings; ring <= lastCenter + capRings; ring++)
             {
+                int i = Mathf.Clamp(ring, 0, lastCenter);
+                float capAngle = capRings == 0 ? 0f : (ring - i) * (.5f * Mathf.PI / capRings);
                 var direction = (centers[Mathf.Min(i+1,centers.Count-1)]-centers[Mathf.Max(0,i-1)]).normalized;
                 if (direction.sqrMagnitude < .5f) direction = previous.sqrMagnitude > .5f ? previous : Vector3.up;
                 if (i == 0)
@@ -125,11 +129,13 @@ namespace NoteBuddy.UnityGame
                 for (int j = 0; j < sides; j++)
                 {
                     float a = 2*Mathf.PI*j/sides;
-                    var normal = Mathf.Cos(a)*side + Mathf.Sin(a)*up;
+                    var radial = Mathf.Cos(a)*side + Mathf.Sin(a)*up;
+                    var normal = Mathf.Cos(capAngle)*radial + Mathf.Sin(capAngle)*direction;
                     vertices.Add(centers[i] + radius*normal);
                     normals.Add(normal);
-                    if (i == centers.Count-1) continue;
-                    int a0 = i*sides+j, a1 = i*sides+(j+1)%sides;
+                    if (ring == lastCenter + capRings) continue;
+                    int first = (ring + capRings) * sides;
+                    int a0 = first+j, a1 = first+(j+1)%sides;
                     faces.AddRange(new[]{a0,a1,a0+sides,a1,a1+sides,a0+sides});
                 }
             }
