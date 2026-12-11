@@ -159,6 +159,7 @@ namespace NoteBuddy.UnityGame
             if (Action("door", homeDoor, inside ? "마당으로 나가기" : "현관으로 가기", InteractionFree, primary:true) && world != null)
                 world.UseDoor();
             DrawDesktopButton();
+            DrawAdventureButton();
             DrawCareDesk(pad);
         }
     }

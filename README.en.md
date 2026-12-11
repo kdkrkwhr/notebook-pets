@@ -1,6 +1,6 @@
 # NoteBuddy Atelier
 
-**Windows x64 · Game 0.2.0 · Unity 6000.3.30f1**　[한국어](README.md)
+**Windows x64 · Game 0.3.0 · Unity 6000.3.30f1**　[한국어](README.md)
 
 Draw a buddy in your notebook and meet it as a 3D character. Click the yard to watch it find a path across the creek. Follow it through the book-roof cottage door to see your drawing framed on the wall.
 
@@ -34,6 +34,8 @@ Choose **Make a new buddy** (새 버디 만들기) and confirm to start another 
 [Watch the buddy move](unity/Captures/movement.gif) · [Notebook reset screen](unity/Captures/reset.png)
 
 ## Build from source
+
+Open **성장·탐험 수첩** in the cottage to train, take walks and choose among three evolution routes when eligible. Inspect past forms in the 3D growth album. Walks can reveal one of five dungeons with room choices, guardian combat and regional collectibles. The separate **NoteBuddy - 성장·던전 실험실** Start menu shortcut opens a disposable gameplay profile for immediate evolution and dungeon entry.
 
 Check out the `release-unity` branch. On Windows, install the pinned Unity Editor with Windows Standalone (Mono) support, Inno Setup 6, and Python 3.11 or newer. Run the following command from the repository root. [Pinned editor version](unity/ProjectSettings/ProjectVersion.txt)
 

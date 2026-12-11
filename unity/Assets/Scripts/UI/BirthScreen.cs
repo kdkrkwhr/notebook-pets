@@ -38,12 +38,13 @@ namespace NoteBuddy.UnityGame
         {
             get {
                 if (current == null) return false;
-                if (current.phase != "born" || current.failure != null || current.settingsOpen || current.resetOpen || current.IsBusy) return true;
+                if (current.phase != "born" || current.failure != null || current.settingsOpen || current.resetOpen ||
+                    current.IsBusy || current.AdventureOpen) return true;
                 Vector3 mouse = Input.mousePosition;
                 Vector2 p = new Vector2(mouse.x, Screen.height - mouse.y) / Mathf.Max(current.scale, 0.01f);
                 return current.homeInfo.Contains(p) || current.homeDoor.Contains(p) || current.homeHint.Contains(p) ||
                     current.homeSaveError.Contains(p) || current.homeSettings.Contains(p) || current.homeReset.Contains(p) ||
-                    current.desktopButton.Contains(p);
+                    current.desktopButton.Contains(p) || current.adventureButton.Contains(p);
             }
         }
 
@@ -73,6 +74,8 @@ namespace NoteBuddy.UnityGame
         private void OnDestroy()
         {
             if (current == this) current = null;
+            CloseDungeonScene();
+            CloseAlbumPreview();
             ink?.Dispose();
             page?.Dispose();
             if (model != null) Destroy(model);
@@ -108,7 +111,7 @@ namespace NoteBuddy.UnityGame
                 backupName = reply.backupName;
                 if (reply.phase == "empty")
                 {
-                    if (request.op != "load" && request.op != "reset") throw new InvalidOperationException("저장된 탄생 기록을 확인할 수 없어요.");
+                    if (request.op != "load" && request.op != "lab-open" && request.op != "reset") throw new InvalidOperationException("저장된 탄생 기록을 확인할 수 없어요.");
                     if (request.op == "reset" || record != null || (phase != "loading" && changedNotebook))
                         ClearNotebookView();
                     phase = "empty";
@@ -142,7 +145,8 @@ namespace NoteBuddy.UnityGame
                             failure == null && chatInput.Length == 0 && !bubble.Visible;
                     }
                     world.Open(reply.recipeJson, original, reply.zone, reply.x, reply.z,
-                        (zone, x, z) => GameBridge.QueuePosition(reply.draftId, zone, x, z), reply.species);
+                        (zone, x, z) => GameBridge.QueuePosition(reply.draftId, zone, x, z), reply.species,
+                        reply.adventure?.stage ?? 1, reply.element);
                     bubble.Bind(world.ViewCamera, () => world.BubbleAnchorPosition);
                     phase = "born";
                 }
@@ -176,6 +180,8 @@ namespace NoteBuddy.UnityGame
 
         private void ClearNotebookView()
         {
+            CloseAdventure();
+            retryAdventure = null;
             if (world != null)
             {
                 world.gameObject.SetActive(false);
@@ -250,6 +256,7 @@ namespace NoteBuddy.UnityGame
             registrationOffset = Vector2.zero;
             GUI.enabled = failure == null && !IsBusy && !settingsOpen && !resetOpen;
             if (phase == "born" && desktop && desktop.Active) DrawDesktop();
+            else if (phase == "born" && AdventureOpen) DrawAdventure();
             else if (phase == "born") DrawHome();
             else DrawStudio();
             GUI.enabled = previousEnabled;

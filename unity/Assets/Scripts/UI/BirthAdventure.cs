@@ -1,0 +1,189 @@
+using System;
+using System.Threading.Tasks;
+using UnityEngine;
+using static NoteBuddy.UnityGame.BookInk;
+
+namespace NoteBuddy.UnityGame
+{
+    public sealed partial class BirthScreen
+    {
+        private string adventurePanel = "", adventureNotice = "";
+        private bool adventureLoading;
+        private GameRequest retryAdventure;
+        private Rect adventureButton;
+        private Vector2 journalScroll;
+        private bool AdventureOpen => !string.IsNullOrEmpty(adventurePanel);
+        private bool AdventureBusy => adventureLoading || adventurePanel == "transform";
+
+        private void DrawAdventureButton()
+        {
+            adventureButton = new Rect(desktopButton.x, desktopButton.yMax + 6, desktopButton.width, 38);
+            if (Action("adventure.open", adventureButton, GameBridge.Laboratory ? "성장·탐험 실험실" : "성장·탐험 수첩",
+                InteractionFree && world != null && !world.InteractionBusy, primary:true))
+            {
+                ShowAdventurePanel("growth");
+                RunAdventure("status");
+            }
+        }
+
+        private void ShowAdventurePanel(string panel)
+        {
+            if (adventurePanel != panel)
+            {
+                if (adventurePanel == "album") CloseAlbumPreview();
+                if (Event.current != null) GUI.FocusControl(null);
+                journalScroll = Vector2.zero;
+                adventureNotice = "";
+            }
+            adventurePanel = panel;
+            if (world) world.SetActivityPaused(true);
+            if (bubble) bubble.Dismiss();
+        }
+
+        private void CloseAdventure()
+        {
+            CloseDungeonScene();
+            CloseAlbumPreview();
+            adventurePanel = adventureNotice = "";
+            if (world) world.SetActivityPaused(false);
+        }
+
+        private void OpenEvolution()
+        {
+            if (AdventureBusy || record.adventure == null || !record.adventure.ready || record.adventure.blocked) return;
+            ShowAdventurePanel("evolution");
+            RunAdventure("prepare");
+        }
+
+        private void RunAdventure(string action, string choiceId = null, string routeId = null, string dungeonId = null)
+        {
+            if (AdventureBusy || !InteractionFree || record == null) return;
+            var request = new GameRequest {
+                op = "adventure", action = action, draftId = record.draftId, notebookId = notebookId,
+                stage = record.adventure?.stage ?? 1, choiceId = choiceId, routeId = routeId, dungeonId = dungeonId,
+                requestId = Guid.NewGuid().ToString("N")
+            };
+            if (retryAdventure != null && retryAdventure.draftId == request.draftId &&
+                retryAdventure.action == action && retryAdventure.stage == request.stage &&
+                retryAdventure.choiceId == choiceId && retryAdventure.routeId == routeId && retryAdventure.dungeonId == dungeonId)
+                request = retryAdventure;
+            _ = UpdateAdventure(request);
+        }
+
+        private async Task UpdateAdventure(GameRequest request)
+        {
+            adventureLoading = true;
+            adventureNotice = "";
+            var owner = record;
+            try
+            {
+                await Task.Yield();
+                GameReply reply = await GameBridge.CallAsync(request);
+                if (!this || record != owner) return;
+                if (reply == null || !reply.ok || reply.adventure == null)
+                    throw new InvalidOperationException(reply?.error ?? "수첩을 불러오지 못했어요.");
+                retryAdventure = null;
+                if (request.action == "debug-rebirth" && reply.accepted)
+                {
+                    await Request(new GameRequest { op = "load" });
+                    if (this && phase == "born" && failure == null)
+                    {
+                        ShowAdventurePanel("growth");
+                        adventureNotice = reply.line;
+                    }
+                    return;
+                }
+                var state = reply.adventure;
+                int before = owner.adventure?.stage ?? 1;
+                owner.adventure = state;
+                owner.element = state.element;
+                if (reply.care != null) owner.care = reply.care;
+                adventureNotice = reply.line ?? "";
+                if (request.action == "evolve" && reply.accepted && state.stage > before)
+                {
+                    adventurePanel = "transform";
+                    world.PlayEvolution(owner.recipeJson, owner.species, state.stage, state.element, () => {
+                        if (!this || record != owner) return;
+                        CloseAdventure();
+                        if (bubble) bubble.Say("한 뼘 더 자랐어!");
+                    });
+                }
+                else if (before != state.stage)
+                    world.ApplyGrowth(owner.recipeJson, owner.species, state.stage, state.element);
+                HandleDungeonReply(request, reply);
+            }
+            catch (Exception ex)
+            {
+                if (this && record == owner)
+                {
+                    retryAdventure = request;
+                    adventureNotice = string.IsNullOrEmpty(ex.Message) ? "수첩을 읽을 수 없어요." : ex.Message;
+                    if (adventurePanel == "transform") adventurePanel = "growth";
+                }
+            }
+            finally { adventureLoading = false; }
+        }
+
+        private void DrawAdventure()
+        {
+            switch (adventurePanel)
+            {
+                case "evolution": DrawEvolutionPanel(); return;
+                case "album": DrawGrowthAlbum(); return;
+                case "transform": return;
+                case "dungeons": DrawDungeonMap(); return;
+                case "explore": DrawExpedition(); return;
+                default: DrawGrowthJournal(); return;
+            }
+        }
+
+        private void DrawGrowthJournal()
+        {
+            Fill(new Rect(0, 0, vw, vh), Sage);
+            float w = Mathf.Min(vw - 32, 760), x = (vw - w) / 2;
+            ink.Text(new Rect(x, 10, w - 108, 41), GameBridge.Laboratory ? "성장·탐험 실험실" : "성장·탐험 수첩", 24, Forest, true, true);
+            if (Action("adventure.home", new Rect(x+w-94, 12, 94, 34), "마이홈", !AdventureBusy)) CloseAdventure();
+            var viewport = new Rect(x, 61, w, Mathf.Max(60, vh - 68));
+            float inner = w - 18;
+            journalScroll = GUI.BeginScrollView(viewport, journalScroll, new Rect(0,0,inner,GameBridge.Laboratory ? 550 : 500));
+            registrationOffset = viewport.position - journalScroll;
+            DrawGrowthSummary(new Rect(0, 0, inner, 185));
+            float half = (inner - 8) / 2;
+            if (Action("growth.album", new Rect(0, 194, half, 37), "성장 앨범", !AdventureBusy)) ShowAdventurePanel("album");
+            if (Action("growth.dungeons", new Rect(half+8, 194, half, 37), "던전 지도", !AdventureBusy)) ShowAdventurePanel("dungeons");
+            Frame(new Rect(0, 244, inner, 179), Line, Paper, 10);
+            var walk = record.adventure?.walk;
+            bool pending = walk != null && !string.IsNullOrEmpty(walk.kind) && walk.kind != "none";
+            string title = pending ? walk.title : "오늘의 활동";
+            string details = pending ? walk.description : $"산책 {record.care?.energy ?? 0} / {record.care?.energyMax ?? 5}회  ·  산책 중 새 이야기와 던전을 발견해요.";
+            ink.Text(new Rect(14, 251, inner-28, 31), title, 18, Forest, true);
+            ink.Text(new Rect(14, 287, inner-28, 64), details, 15, Ink, wrap:true);
+            float b = (inner-38) / 2;
+            var l = new Rect(14, 363, b, 41);
+            var r = new Rect(22+b, 363, b, 41);
+            if (pending)
+            {
+                bool wild = walk.kind == "wild";
+                if (Action("walk.first", l, wild ? "대결하기" : walk.kind == "story" ? "앞장서기" : "챙겨 가기", !AdventureBusy))
+                    RunAdventure(wild ? "battle" : "collect", walk.choiceId);
+                if (Action("walk.second", r, wild ? "돌아가기" : walk.kind == "story" ? "곁에서 돕기" : "지나가기", !AdventureBusy))
+                    RunAdventure(wild ? "flee" : "leave", walk.choiceId);
+            }
+            else
+            {
+                if (Action("growth.train", l, "훈련하기", !AdventureBusy)) RunAdventure("train");
+                if (Action("growth.walk", r, "산책하기", !AdventureBusy, primary:true)) RunAdventure("walk");
+            }
+            ink.Text(new Rect(5, 429, inner-10, 66), adventureLoading ? "수첩을 펼치는 중…" : adventureNotice, 15, Forest, wrap:true);
+            if (GameBridge.Laboratory && record.adventure != null)
+            {
+                bool finalStage = record.adventure.stage == 4;
+                if (Action(finalStage ? "lab.rebirth" : "lab.ready", new Rect(0, 500, inner, 40),
+                    finalStage ? "테스트 공책 · 새싹기부터 다시 테스트" : "테스트 공책 · 다음 진화 조건 채우기", !AdventureBusy))
+                    RunAdventure(finalStage ? "debug-rebirth" : "debug-ready");
+            }
+            GUI.EndScrollView();
+            registrationOffset = Vector2.zero;
+        }
+    }
+}

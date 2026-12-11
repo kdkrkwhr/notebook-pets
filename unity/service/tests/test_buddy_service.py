@@ -79,7 +79,7 @@ class BuddyTests(unittest.TestCase):
         with ThreadPoolExecutor(2) as pool:
             first, replay = pool.map(self.child, [req, req])
         self.assertEqual(first, replay)
-        self.assertEqual(set(first), {'ok', 'accepted', 'error', 'care', 'line'})
+        self.assertEqual(set(first), {'ok', 'accepted', 'error', 'care', 'line', 'adventure'})
         self.assertTrue(first['accepted'])
         self.assertEqual((first['care']['fullness'], first['care']['feedCount'], first['care']['xp']), (100,2,10))
         self.assertFalse(self.child(dict(req, action='play'))['ok'])

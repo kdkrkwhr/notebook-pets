@@ -25,6 +25,12 @@ namespace NoteBuddy.UnityGame
             public string interaction, interactionError, line, input;
             public bool speech, overlay, quickMenu, desktopChat;
             public int fullness, bond, turns;
+            public string adventurePage, adventureMessage, dungeonPhase, dungeonName, rewardItem;
+            public int stage, room, rooms, coins, playbackSpeed;
+            public float albumAngle;
+            public string albumError;
+            public bool albumShowsEgg;
+            public bool laboratory, readyToEvolve, adventureBusy, paused, bossCleared;
             public int width, height, color, size;
             public float x, z, walkX, walkY, petX, petY, petHeight;
             public HitArea[] controls;
@@ -88,6 +94,25 @@ namespace NoteBuddy.UnityGame
                         snapshot.fullness = record.care?.fullness ?? -1;
                         snapshot.bond = record.care?.bond ?? -1;
                         snapshot.turns = record.care?.history?.Length ?? 0;
+                        var progress = record.adventure;
+                        snapshot.adventurePage = adventurePanel;
+                        snapshot.adventureMessage = adventureNotice;
+                        snapshot.adventureBusy = AdventureBusy;
+                        snapshot.stage = progress?.stage ?? 1;
+                        snapshot.readyToEvolve = progress?.ready ?? false;
+                        snapshot.laboratory = GameBridge.Laboratory;
+                        snapshot.albumAngle = albumYaw;
+                        snapshot.albumError = albumPreviewError;
+                        snapshot.albumShowsEgg = albumEgg;
+                        snapshot.dungeonPhase = dungeonView;
+                        snapshot.dungeonName = presentedRun?.dungeonId ?? progress?.expedition?.dungeonId;
+                        snapshot.room = presentedRun?.roomIndex ?? progress?.expedition?.roomIndex ?? 0;
+                        snapshot.rooms = presentedRun?.roomCount ?? progress?.expedition?.roomCount ?? 0;
+                        snapshot.coins = progress?.coins ?? 0;
+                        snapshot.bossCleared = presentedRun?.complete ?? false;
+                        snapshot.rewardItem = presentedRun?.itemName;
+                        snapshot.paused = explorer && explorer.Paused;
+                        snapshot.playbackSpeed = explorer ? explorer.PlaybackSpeed : 1;
                         if (world.TryGetWalkProbePoint(out Vector2 target))
                         {
                             snapshot.walkTarget = true;
