@@ -149,6 +149,7 @@ class CollectionRoutineTests(unittest.TestCase):
         result = service.handle(self.real, claim)
         self.assertTrue(result['accepted'])
         self.assertTrue(result['adventure']['daily']['claimed'])
+        self.assertEqual([r['points'] for r in result['adventure']['residents']], [1,1,1,1])
         self.assertIn('경험치 +30', result['line'])
         self.assertEqual(json.loads(self.core())['inventory']['rare_feed'], 1)
         self.assertEqual(result['adventure']['coins'], 3)

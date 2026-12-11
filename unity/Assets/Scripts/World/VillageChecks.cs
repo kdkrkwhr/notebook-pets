@@ -90,13 +90,17 @@ namespace NoteBuddy.UnityGame
             }
             Require(moved.All(m => m), "Each resident should actually walk.");
             var lamps = village.GetComponentsInChildren<Light>();
-            Require(lamps.Length == 5, "Expected five village lamps.");
-            foreach (int hour in new[]{ 5, 6, 12, 17, 18, 23 })
+            Require(lamps.Count(l=>l.name=="Village lantern") == 5 && lamps.Count(l=>l.name=="Fountain light")==1,"Missing plaza lights.");
+            foreach(float hour in new[]{0f,5f,6.5f,8f,12f,17f,18.25f,20f,24f})
             {
-                village.SetNight(hour);
-                Require(lamps.All(l => l.enabled == (hour < 6 || hour >= 18)), "Lamp state at hour " + hour);
+                var daylight = AtelierDaylight.At(hour);
+                village.SetDaylight(daylight);
+                Require(lamps.All(l=>l.enabled==(daylight.LanternGlow>.001f)), "Lamp state at "+hour);
+                Require(Mathf.Abs(daylight.LanternGlow-AtelierDaylight.At(hour+.001f).LanternGlow)<.003f,"Clock boundary at "+hour);
             }
-            village.SetNight(12);
+            Require(AtelierDaylight.At(12).LanternGlow==0 && AtelierDaylight.At(18).LanternGlow>0 &&
+                AtelierDaylight.At(18).LanternGlow<AtelierDaylight.At(0).LanternGlow,"Evening lamp transition");
+            village.SetDaylight(AtelierDaylight.At(12));
             string folder = Environment.GetEnvironmentVariable("NOTEBUDDY_VILLAGE_CAPTURES");
             if (!string.IsNullOrEmpty(folder))
             {

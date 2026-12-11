@@ -83,9 +83,9 @@ namespace NoteBuddy.UnityGame
                 else if (reply.accepted)
                 {
                     chatInput = "";
-                    target.TalkReaction();
+                    target.TalkReaction(lastLine, record.care?.bond ?? 0);
                 }
-                bubble.Say(lastLine);
+                bubble.Say(reply.basicReply && !BasicMode ? GameLanguage.Text("기본 모드 · ","Basic mode · ") + lastLine : lastLine);
             }
             catch (Exception ex)
             {
@@ -122,14 +122,14 @@ namespace NoteBuddy.UnityGame
             if (notice.Length > 0)
             {
                 var line = new Rect(homeHint.x,homeHint.y-41,width,35);
-                Frame(line,HudEdge,HudCream,12);
+                HudPanel(line);
                 ink.Text(Inset(line,4),notice,12,Forest,anchor:TextAnchor.MiddleCenter,wrap:true);
             }
         }
 
         private void DrawChatInput(Rect area,bool home = false)
         {
-            if (home) Pill(area);
+            if (home) HudPanel(area);
             float tail = home ? 82 : 69;
             Rect field = new Rect(area.x, area.y, area.width-tail,area.height);
             bool focused = GUI.GetNameOfFocusedControl() == "chat.input";

@@ -30,7 +30,8 @@ def verify(service, player=None):
             raise FileNotFoundError(managers)
     verify_x64(service)
     runtime = service.parent / 'BuddyRuntime'
-    for asset in ('ModularBuddyCatalog.json', 'HousingGrid.json', 'catalog_ko.json', 'catalog_en.json', 'data/game_data.json', 'data/image_prompts.json'):
+    for asset in ('ModularBuddyCatalog.json', 'HousingGrid.json', 'catalog_ko.json', 'catalog_en.json', 'data/game_data.json', 'data/image_prompts.json',
+                  'data/offline_dialogue.json', 'data/offline_work.json'):
         if not (runtime / asset).is_file():
             raise FileNotFoundError(runtime / asset)
     assets = player.parent / 'NoteBuddy Atelier_Data' if player else runtime
@@ -84,7 +85,7 @@ def verify(service, player=None):
         saved = call(request, True)
         if saved['adventure']['wardrobe']['equippedIds'] != ['traveler-hat'] or not (lab / primary.name).is_file():
             raise ValueError('Equipment did not survive a service restart')
-        if len(first['housing']['items']) != 48:
+        if len(first['housing']['items']) != 52:
             raise ValueError('Housing catalog is incomplete')
         identity = dict(notebookId=first['notebookId'], draftId=first['draftId'])
         move = dict(op='housing', action='place', itemId='nest', revision=first['housing']['revision'],

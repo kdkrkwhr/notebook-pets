@@ -15,6 +15,7 @@ class MemoryNotebookTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.store = Path(folder.name) / 'store'
+        service.handle(self.store, dict(op='set-ai', provider='claude'))
         self.image = drawing()
         infer = Mock(return_value=json.dumps(recipe(), ensure_ascii=False))
         draft = service.handle(self.store, dict(op='analyze', image=self.image), infer=infer)
@@ -63,7 +64,7 @@ class MemoryNotebookTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.book('save', turnId='first', speaker='other')
         with closing(sqlite3.connect(self.database)) as db:
-            db.executemany('INSERT INTO buddy_interactions VALUES(?,?,?,?,?,?)',
+            db.executemany('INSERT INTO buddy_interactions(draft_id,request_id,op,argument,accepted,line) VALUES(?,?,?,?,?,?)',
                            [(self.key['draftId'], f'new{i}', 'chat', '다음 말', 1, '다음 답') for i in range(12)]
                            + [(self.key['draftId'], 'pending', 'chat', '전송 중', None, None)])
             db.commit()
@@ -82,7 +83,7 @@ class MemoryNotebookTests(unittest.TestCase):
         req = dict(self.key, op='chat', requestId='q0', message='첫 질문')
         service.handle(self.store, req, chat=lambda *args: '첫 답')
         with closing(sqlite3.connect(self.database)) as db:
-            db.executemany('INSERT INTO buddy_interactions VALUES(?,?,?,?,?,?)', [
+            db.executemany('INSERT INTO buddy_interactions(draft_id,request_id,op,argument,accepted,line) VALUES(?,?,?,?,?,?)', [
                 (self.key['draftId'], f'q{i}', 'chat', f'질문 {i}', 1, f'답변 {i}') for i in range(1, 11)])
             db.commit()
         for i in range(10):
@@ -108,7 +109,7 @@ class MemoryNotebookTests(unittest.TestCase):
     def test_utf8_document_and_per_line_limits_preserve_existing_lines(self):
         service.handle(self.store, dict(self.key, op='chat', requestId='hello', message='안녕'), chat=lambda *args: '안녕!')
         with closing(sqlite3.connect(self.database)) as db:
-            db.executemany('INSERT INTO buddy_interactions VALUES(?,?,?,?,?,?)', [
+            db.executemany('INSERT INTO buddy_interactions(draft_id,request_id,op,argument,accepted,line) VALUES(?,?,?,?,?,?)', [
                 (self.key['draftId'], f'long{i}', 'chat', '질문', 1, '봄' * (3001 if i == 5 else 3000))
                 for i in range(6)])
             db.commit()

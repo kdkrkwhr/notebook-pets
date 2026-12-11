@@ -13,6 +13,7 @@ from domain import KST, GameError, validate_user_id
 from ports import ContextMapping, current, random, time, uuid
 import art
 import dungeons
+import village_affinity
 import collectibles
 import equipment
 import journeys
@@ -105,6 +106,7 @@ def validate_state(st, uid):
     try:
         require(isinstance(st, dict) and st["user_id"] == uid)
         dungeons.validate(st)
+        village_affinity.validate(st)
         collectibles.validate(st)
         equipment.validate(st)
         journeys.validate(st)
@@ -506,8 +508,10 @@ def cmd_explore(st, key):
               'index':0, 'room_count':len(dungeons.room_plan(key,boss_date)),
               'hp':float(maximum), 'max_hp':maximum, 'bonus_percent':bonus}
     room = dungeons.room_plan(key, ex['boss_date'])[ex['index']]
-    ex.update(phase='choice', choice_id=uuid.uuid4().hex,
-              event='sanctuary' if room['kind']=='rest' else 'fork' if ex['index']%2==0 else 'trap')
+    token = uuid.uuid4().hex
+    events = ('fork', 'trap', *dungeons.ROOM_EVENTS)
+    event = 'sanctuary' if room['kind'] == 'rest' else events[int(token[:8], 16) % len(events)]
+    ex.update(phase='choice', choice_id=token, event=event)
     st['walk_energy'] = {'charges':energy['charges']-1, 'updated_at':energy['updated_at']}
     state['expedition'] = ex
     st['dungeons'] = state
@@ -530,11 +534,27 @@ def cmd_dungeon_choice(st, choice, token):
             fighter['training_bonus'][stat] = fighter['training_bonus'].get(stat, 0) + max(1, round(value * ex['bonus_percent'] / 100))
     # Keep expedition HP consistent even if care/training changed stats between stages.
     fighter['training_bonus']['hp'] = fighter['training_bonus'].get('hp',0) + ex['max_hp'] - stat_total(fighter)['hp']
-    trap_hit = choice=='risk' and room['kind']!='rest' and random.random()<.5
-    damage = round(ex['max_hp']*.15, 2) if trap_hit else 0
+    event = ex['event'] if choice == 'risk' else ''
+    if event == 'provisions' and not st['inventory']['normal_feed']:
+        return out(False, '일반 사료 1개가 필요해요.', code='event_feed')
+    if event == 'altar' and ex['hp'] <= max(1, round(ex['max_hp']*.15, 2)):
+        return out(False, '제단에 바칠 체력이 부족해요.', code='event_hp')
+    trap_hit = event in ('fork', 'trap', 'thorns') and random.random() < .5
+    damage = round(ex['max_hp']*.15, 2) if trap_hit or event == 'altar' else 0
     hp = max(min(1, ex['hp']), round(ex['hp']-damage,2))
     damage = round(ex['hp']-hp,2)
-    route_coins = 2 if choice=='risk' and (room['kind']=='rest' or not trap_hit) else 0
+    route_coins = 2 if event in ('shrine', 'sanctuary') or (event in ('fork', 'trap', 'thorns') and not trap_hit) else 0
+    feed_delta = 0
+    if event == 'provisions':
+        feed_delta = -1
+        hp = min(ex['max_hp'], round(hp + ex['max_hp']*.30, 2))
+    elif event == 'thorns' and not trap_hit:
+        feed_delta = 1
+    elif event == 'altar':
+        fighter['training_bonus']['atk'] = fighter['training_bonus'].get('atk', 0) + max(1, round(stat_total(fighter)['atk']*.25))
+    elif event == 'shrine':
+        fighter['training_bonus']['def'] = fighter['training_bonus'].get('def', 0) - max(1, round(stat_total(fighter)['def']*.25))
+    st['inventory']['normal_feed'] += feed_delta
     entry = {**room, 'start_hp':hp}
     if room['kind']=='rest':
         hp = round(min(ex['max_hp'], hp+ex['max_hp']*(.2 if choice=='risk' else .5)),2)
@@ -543,15 +563,19 @@ def cmd_dungeon_choice(st, choice, token):
     else:
         opponent = {'species_key':'mammal','element_key':dungeons.boss_element(key,ex['boss_date']),
                     'level':st['level'], '_dungeon_hp':hp, '_dungeon_scale':1 if room['kind']=='boss' else .32+index*.04}
+        if event == 'trial':
+            opponent['_dungeon_scale'] *= 1.25
         combat = simulate_battle(fighter,opponent)
         entry['combat'] = combat
     complete = room['kind']=='boss' and combat['outcome']=='win'
+    rare_feed = int(event == 'trial' and combat['outcome'] == 'win')
+    st['inventory']['rare_feed'] += rare_feed
     reward = route_coins + (dungeons.REWARD if complete else 0)
     run = {**combat, 'format':'stage-v1', 'id':uuid.uuid4().hex,'dungeon_id':key,'date':today(),
            'boss_date':ex['boss_date'],'boss_element':dungeons.boss_element(key,ex['boss_date']),
            'bonus_percent':ex['bonus_percent'], 'room_count':ex['room_count'], 'rooms':[entry],
            'choice':choice,'event':ex['event'],'trap_damage':damage,'route_coins':route_coins,
-           'coins_awarded':reward,'complete':complete}
+           'coins_awarded':reward,'complete':complete, 'feed_delta':feed_delta, 'rare_feed':rare_feed}
     st['coins'] = st.get('coins',0)+reward
     if complete:
         memories.guardian_victory(st, key, time.time())

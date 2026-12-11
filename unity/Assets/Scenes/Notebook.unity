@@ -77,6 +77,16 @@ MonoBehaviour:
   play: {fileID: 8300000, guid: cc32e47164590bf41b7f66cd28a251e8, type: 3}
   sleep: {fileID: 8300000, guid: c9e9f0b6c2f76d0429fa8c9854d8207a, type: 3}
   birth: {fileID: 8300000, guid: f82abea80607b6641b1c017500f83149, type: 3}
+  villageLoop: {fileID: 8300000, guid: c1c1f15d36974615acfa924d3da30209, type: 3}
+  dungeonLoop: {fileID: 8300000, guid: 6fb44ac8130c404198b967745d28b21a, type: 3}
+  photoLoop: {fileID: 8300000, guid: e74c0623e3ae4d1a8ddee92c02e6e8f1, type: 3}
+  woodA: {fileID: 8300000, guid: edc7fdaadc9548e48b9674a4190fa448, type: 3}
+  woodB: {fileID: 8300000, guid: 732c479ec23947d4a83f545e52547baf, type: 3}
+  bridgeA: {fileID: 8300000, guid: eaa5fedda9cb4beda06de663e7a089b0, type: 3}
+  bridgeB: {fileID: 8300000, guid: f60ceadf989447db917b27578e763c26, type: 3}
+  snack: {fileID: 8300000, guid: 254f858588614dceb00e4728d3ae8b32, type: 3}
+  place: {fileID: 8300000, guid: 66a616d0e89b49d4a735846cb05a392d, type: 3}
+  turn: {fileID: 8300000, guid: 3e57bb0023e84d138ce027f4dd8c9022, type: 3}
   musicVolume: 0.5
   fadeSeconds: 0.85
 --- !u!1660057539 &9223372036854775807

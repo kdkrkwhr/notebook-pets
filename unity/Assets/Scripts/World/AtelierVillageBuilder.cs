@@ -16,7 +16,8 @@ namespace NoteBuddy.UnityGame
         private Material paint, glow;
         private Mesh fleck;
         private Font font;
-        private float clock;
+        private Light fountainLight;
+        private MeshRenderer plazaGlow;
         private static readonly Color Wood = C(120,84,63), Rail = C(181,133,89), Leaf = C(81,137,101),
             Brass = C(204,163,87), Cream = C(246,227,190), Stone = C(145,147,137), Aqua = C(107,177,174),
             Teal = C(62,127,123), Rose = C(177,101,104), Moss = C(158,181,115);
@@ -84,7 +85,19 @@ namespace NoteBuddy.UnityGame
             MarketBunting(market);
             Board(market,VillageLayout.Ground(VillageLayout.Sites[(int)VillageRole.Board]));
             foreach(var p in VillageLayout.Benches) Bench(market,VillageLayout.Ground(p));
-            foreach(var p in VillageLayout.Lamps) Lamp(market,VillageLayout.Ground(p));
+            var lenses = new DungeonMesh();
+            foreach(var site in VillageLayout.Lamps)
+            {
+                var p = VillageLayout.Ground(site);
+                Lamp(market,p);
+                lenses.Prism(p+V(0,1.96f,0),.386f,.365f,.386f,C(255,182,77),6,.85f);
+            }
+            lenses.Gem(center+V(0,1.32f,0),.278f,.41f,.278f,C(99,229,242));
+            var radiance = new Material(Resources.Load<Shader>("Hideout/EvolutionGlow"));
+            owned.Add(radiance);
+            plazaGlow = PlaceMesh("Lantern glass and fountain jewel",lenses,Vector3.zero,false,radiance);
+            plazaGlow.shadowCastingMode = ShadowCastingMode.Off;
+            plazaGlow.receiveShadows = false;
             foreach(var p in VillageLayout.Trees) Tree(market,VillageLayout.Ground(p),random);
             foreach(float x in new[]{11.4f,20.8f}) FlowerBed(market,G(x,-5.7f),random);
             Portal(market,VillageLayout.Ground(VillageLayout.Sites[(int)VillageRole.Portal]));
@@ -94,7 +107,6 @@ namespace NoteBuddy.UnityGame
                 Targets.Add(VillageNpcInteractable.Create(transform,(VillageRole)i,VillageLayout.Sites[i],font));
             residents.Add(VillageNpcInteractable.Resident(transform,new Vector2(12,.65f),0,paths));
             residents.Add(VillageNpcInteractable.Resident(transform,new Vector2(20.5f,2.9f),1,paths));
-            SetNight(DateTime.Now.Hour);
         }
 
         // Top and exposed soil along the perimeter of each strip form the village diorama.
@@ -199,6 +211,13 @@ namespace NoteBuddy.UnityGame
             m.Prism(p+V(0,1f,0),.87f,.25f,.87f,Cream,12,1.37f);
             m.Prism(p+V(0,1.13f,0),1.07f,.032f,1.07f,Aqua,18);
             m.Gem(p+V(0,1.32f,0),.27f,.40f,.27f,Brass);
+            fountainLight = new GameObject("Fountain light").AddComponent<Light>();
+            fountainLight.transform.SetParent(transform,false);
+            fountainLight.transform.localPosition = p+V(0,.95f,0);
+            fountainLight.type = LightType.Point;
+            fountainLight.range = 3.8f;
+            fountainLight.color = C(126,205,228);
+            fountainLight.shadows = LightShadows.None;
             Spray("Fountain spray",p+V(0,1.45f,0),false);
         }
 
@@ -386,15 +405,22 @@ namespace NoteBuddy.UnityGame
 
         internal bool GroundHit(Ray ray,out RaycastHit hit) => ground.Raycast(ray,out hit,200f);
 
-        internal void SetNight(int hour)
+        internal void SetDaylight(AtelierDaylight value)
         {
-            foreach(var lamp in lamps) lamp.enabled=hour>=18 || hour<6;
+            float glow = value.LanternGlow;
+            foreach (var lamp in lamps)
+            {
+                lamp.intensity = 2.9f * glow;
+                lamp.enabled = glow > .001f;
+            }
+            plazaGlow.enabled = glow > .001f;
+            plazaGlow.sharedMaterial.SetFloat("_Strength", 1.55f*glow);
+            fountainLight.intensity = 1.9f * glow;
+            fountainLight.enabled = glow > .001f;
         }
 
         internal void Tick(float dt,Vector2 player,Camera camera,bool canTalk)
         {
-            clock-=dt;
-            if(clock<=0) { SetNight(DateTime.Now.Hour); clock=15; }
             var nearest=Nearest(player);
             foreach(var site in Targets) site.Tick(dt,player,camera,canTalk && site==nearest);
             foreach(var resident in residents) resident.Stroll(dt);

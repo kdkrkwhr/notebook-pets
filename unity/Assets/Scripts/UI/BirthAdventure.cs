@@ -46,9 +46,49 @@ namespace NoteBuddy.UnityGame
             RunAdventure("status");
         }
 
-        private void OpenVillageService(VillageRole role)
+        private bool villageVisitPending;
+
+        private static string ResidentId(VillageRole role)
         {
-            if (!HomeKeysAvailable || record?.adventure == null) return;
+            switch (role)
+            {
+                case VillageRole.Mayor: return "oliver";
+                case VillageRole.Tailor: return "luna";
+                case VillageRole.Carpenter: return "tori";
+                case VillageRole.Captain: return "bram";
+                default: return null;
+            }
+        }
+
+        private static string FriendshipLine(ResidentProgress entry) => entry.points >= entry.target
+            ? GameLanguage.Text($"해금한 도안 · {entry.blueprint}", $"Unlocked · {entry.blueprint}")
+            : GameLanguage.Text($"호감도 {entry.points}/{entry.target} · {entry.blueprint}", $"Friendship {entry.points}/{entry.target} · {entry.blueprint}");
+
+        private async void OpenVillageService(VillageRole role)
+        {
+            if (!HomeKeysAvailable || record?.adventure == null || villageVisitPending) return;
+            string resident = ResidentId(role);
+            if (resident != null)
+            {
+                var owner = record;
+                var request = Interaction("adventure");
+                request.action = "visit";
+                request.resident = resident;
+                villageVisitPending = true;
+                try
+                {
+                    var reply = await GameBridge.CallAsync(request);
+                    if (!this || record != owner || !HomeKeysAvailable) return;
+                    if (!reply.ok) throw new InvalidOperationException(reply.error);
+                    SyncAdventureView(reply.adventure);
+                }
+                catch (Exception error)
+                {
+                    if (this && record == owner && bubble) bubble.Say(error.Message);
+                    return;
+                }
+                finally { villageVisitPending = false; }
+            }
             if (role == VillageRole.Carpenter)
             {
                 OpenHousing(true);
@@ -239,7 +279,7 @@ namespace NoteBuddy.UnityGame
             if (Action("adventure.home", new Rect(x+w-94, 12, 94, 34), GameLanguage.Text("마이홈", "Home"), !AdventureBusy)) CloseAdventure();
             var viewport = new Rect(x, 61, w, Mathf.Max(60, vh - 68));
             float inner = w - 18;
-            journalScroll = GUI.BeginScrollView(viewport, journalScroll, new Rect(0,0,inner,GameBridge.Laboratory ? 550 : 500));
+            journalScroll = GUI.BeginScrollView(viewport, journalScroll, new Rect(0,0,inner,GameBridge.Laboratory ? 875 : 825));
             registrationOffset = viewport.position - journalScroll;
             DrawGrowthSummary(new Rect(0, 0, inner, 185));
             float tab = (inner - 24) / 5;
@@ -291,6 +331,22 @@ namespace NoteBuddy.UnityGame
                 if (Action(finalStage ? "lab.rebirth" : "lab.ready", new Rect(0, 500, inner, 40),
                     finalStage ? GameLanguage.Text("테스트 공책 · 새싹기부터 다시 테스트", "Test notebook · Restart from the first stage") : GameLanguage.Text("테스트 공책 · 다음 진화 조건 채우기", "Test notebook · Meet the next evolution requirements"), !AdventureBusy))
                     RunAdventure(finalStage ? "debug-rebirth" : "debug-ready");
+            }
+            float row = GameBridge.Laboratory ? 550 : 500;
+            ink.Text(new Rect(5,row,inner-10,28), GameLanguage.Text("주민과 가구 도안", "Residents and furniture blueprints"), 18, Forest, true);
+            row += 30;
+            foreach (var resident in record.adventure.residents ?? Array.Empty<ResidentProgress>())
+            {
+                ink.Text(new Rect(9,row,inner-18,26), FriendshipLine(resident), 15, Ink);
+                row += 27;
+            }
+            row += 10;
+            ink.Text(new Rect(5,row,inner-10,28), GameLanguage.Text("업무 성향과 진화 경로", "Work aptitudes and evolution paths"), 18, Forest, true);
+            row += 30;
+            foreach (var trait in record.adventure.aptitudes ?? Array.Empty<AptitudeProgress>())
+            {
+                ink.Text(new Rect(9,row,inner-18,26), $"{AptitudeName(trait.id)}  {trait.points}/{trait.target}  ·  {trait.path}", 15, Ink);
+                row += 27;
             }
             GUI.EndScrollView();
             registrationOffset = Vector2.zero;

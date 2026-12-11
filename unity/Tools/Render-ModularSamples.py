@@ -46,6 +46,7 @@ def main():
             page.paste(row[-1],(8,10,16,18))
             stream = BytesIO()
             page.save(stream,'PNG')
+            buddy_service.handle(scratch/row[2], dict(op='set-ai', provider='claude'))
             reply = buddy_service.handle(scratch/row[2],dict(op='analyze',image=base64.b64encode(stream.getvalue()).decode()),
                                          infer=lambda *args:json.dumps(design))
             (captures/(row[2]+'.json')).write_text(json.dumps({k:reply[k] for k in ('recipeJson','species','element')}),'utf8')

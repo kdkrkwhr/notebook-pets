@@ -54,6 +54,34 @@ namespace NoteBuddy.UnityGame
         {
             switch (id)
             {
+                case "oliver-writing-table":
+                    Table(g,false);
+                    g.Block(P(-.12f,.56f,0),.40f,.025f,.32f,Cream,-12);
+                    g.Prism(P(.23f,.59f,.13f),.12f,.10f,.12f,Dark);
+                    g.Limb(P(.23f,.63f,.13f),P(.32f,.88f,.18f),.026f,.4f,Cream);
+                    break;
+                case "luna-quilt":
+                    g.Block(P(0,.06f,0),.96f,.11f,.94f,Blue);
+                    for (int i=0;i<3;i++) for (int j=0;j<3;j++)
+                        g.Block(P((i-1)*.30f,.12f,(j-1)*.29f),.265f,.035f,.26f,(i+j)%2==0 ? Cream : Mint);
+                    break;
+                case "tori-tool-rack":
+                    Legs(g,.32f,.19f,.40f);
+                    g.Block(P(0,.57f,.12f),.88f,.65f,.09f,Wood);
+                    for (int i=0;i<3;i++)
+                    {
+                        float x=(i-1)*.26f;
+                        g.Block(P(x,.54f,.03f),.05f,.34f,.07f,Straw);
+                        g.Block(P(x,.72f,.03f),.16f,.10f,.08f,Stone);
+                    }
+                    break;
+                case "bram-lantern":
+                    g.Prism(P(0,.08f,0),.62f,.16f,.62f,Dark,6);
+                    g.Prism(P(0,.40f,0),.40f,.52f,.40f,Straw,6);
+                    for (int i=0;i<4;i++)
+                        g.Block(P(i%2==0 ? -.17f:.17f,.4f,i<2 ? -.17f:.17f),.05f,.56f,.05f,Dark);
+                    g.Prism(P(0,.73f,0),.58f,.18f,.58f,Moss,6,.42f);
+                    break;
                 case "nest":
                     g.Prism(P(0,.095f,0),.89f,.19f,.88f,Wood,14,1.07f);
                     g.Prism(P(0,.19f,0),.91f,.06f,.88f,Straw,14);

@@ -26,6 +26,7 @@ def seed_completed_job(player, profile, language):
     import buddy_service
     lab = profile / "adventure-lab"
     born = buddy_service.handle(lab, dict(op="lab-open", sourceStore=str(profile)), lab=True)
+    buddy_service.handle(lab, dict(op="set-ai", provider="claude"), lab=True)
     with closing(sqlite3.connect(lab / buddy_service.DB_NAME)) as db, db:
         core = json.loads(db.execute("SELECT core FROM companion WHERE slot=1").fetchone()[0])
         core["coins"] = 180
@@ -43,6 +44,7 @@ def seed_completed_job(player, profile, language):
     replay = packaged_service(player, profile, rate)
     assert not replay["awardedNow"] and replay["work"]["coins"] == 185 and replay["work"]["tipCount"] == 0
     finish("player-check", "quick")
+    packaged_service(player, profile, dict(op="set-ai", mode="basic", provider="claude", language=language))
 
 
 def main():
@@ -65,7 +67,7 @@ def main():
             startup.wShowWindow = subprocess.SW_HIDE
             result = subprocess.run(command, cwd=player.parent, timeout=190, startupinfo=startup,
                                     creationflags=subprocess.CREATE_NO_WINDOW,
-                                    env={**os.environ, "NOTEBUDDY_UNITY_STORE": store})
+                                    env={**os.environ, "PATH": store, "HOME": store, "USERPROFILE": store, "NOTEBUDDY_UNITY_STORE": store})
             record = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
             if result.returncode or f"Packaged village interactions passed ({language})." not in record:
                 raise RuntimeError(f"{language} player check failed, exit {result.returncode}. See {log}")
@@ -73,6 +75,12 @@ def main():
             saved = packaged_service(player, Path(store), {"op": "load"})
             assert saved["ok"] and saved["work"]["state"] == "rated" and saved["work"]["tipCount"] == 0
             assert saved["work"]["coins"] == saved["adventure"]["coins"] == saved["housing"]["coins"]
+            assert saved["work"]["jobId"] == "letter" and saved["work"]["feedback"] == "insight"
+            assert {a["id"]:a["points"] for a in saved["adventure"]["aptitudes"]}["insight"] == 4
+            friendships = {r["id"]:r["points"] for r in saved["adventure"]["residents"]}
+            assert friendships["oliver"] == 7 and friendships["tori"] == friendships["luna"] == 3 and friendships["bram"] >= 1
+            assert not next(i for i in saved["housing"]["items"] if i["id"] == "oliver-writing-table")["locked"]
+            assert saved["adventure"]["stage"] >= 2 and saved["adventure"]["element"] == "wind"
             assert "ember-horns" in saved["adventure"]["wardrobe"]["equippedIds"]
             assert any(p["itemId"] == "yard-daisies" and (p["x"], p["z"], p["rotation"]) == (15, 13, 270)
                        for p in saved["housing"]["placements"])

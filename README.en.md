@@ -10,6 +10,12 @@ Draw or upload a picture and raise your buddy in a 3D cottage or on your Windows
 
 Press **H** to frame a photo in the cottage, yard or village and **F9** to save it. Use the gear at the right of the toolbar to change the language, configure your AI or reset a notebook. [See the English settings screen](unity/Captures/0.7.0/settings-en.jpg)
 
+New notebooks in the development build can create a local figure and chat in English or Korean without a CLI. Choose **Basic Mode** during the first-run guide. Oliver also offers three local village commissions. Each rating builds an aptitude toward an evolution path. [Village commissions](unity/Captures/village-work/commissions-en.png). [Basic Mode settings](unity/Captures/basic-mode/settings-en.jpg)
+
+The current source build opens in Quiet Night. Choose a palette under **Settings → General → Theme** to change the studio, home and journal. [Preview the seven notebook themes](unity/Captures/notebook-themes/themes-en.jpg)
+
+The cottage, yard, village, dungeon and Photo Mode each have a soundtrack. Set the music and effects volumes separately in Settings. [English sound controls](unity/Captures/atelier-polish/audio-settings-en.jpg)
+
 The installer includes the player and local service. To upgrade, close the game and run the new installer. Your drawings and progress stay in your Windows user profile.
 
 Cross the footbridge east of the cottage to reach Atelier Village. Click a character or press **F** within three metres to talk. Meet Oliver to give your buddy written tasks and collect tips, then spend your earnings at the two market stalls. Bram will guide you to the trails and dungeons.

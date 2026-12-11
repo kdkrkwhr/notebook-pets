@@ -8,10 +8,10 @@ Windows 플레이어는 `BuddyService.exe --store "<개인 저장 폴더>"`를 �
 | --- | --- | --- |
 | `load` | 없음 | 저장된 그림, 버디, 좌표와 활성 AI 설정을 읽습니다. 중단된 분석 저장도 로컬에서 복구합니다. |
 | `prepare-image` | `image` | PNG·JPEG·WebP의 base64 입력을 받아 회전, 크기와 용량을 맞춘 PNG를 반환합니다. 입력 한도는 16MiB, 한 변 4096픽셀입니다. |
-| `set-ai` | `provider`, `cliPath`, `model` | 도구별 실행 파일 경로와 모델을 보존하며 선택한 도구를 활성화합니다. 빈 경로는 자동 탐색, 빈 모델은 CLI 기본값을 사용합니다. |
-| `check-ai` | `provider`, `cliPath`, `model` | 해당 설정의 CLI 설치·로그인을 확인합니다. 그림 전송이나 설정 저장은 발생하지 않습니다. |
-| `analyze` | `image`, `notebookId` | 활성 CLI에 그림을 보내 도안을 받고 검증합니다. 같은 공책의 같은 그림은 저장한 도안을 다시 엽니다. |
-| `refresh-design` | `draftId`, `notebookId` | 이전 미확정 기록의 저장된 원본을 활성 AI로 한 번 다시 그립니다. 성공한 결과는 로컬에서 재사용합니다. |
+| `set-ai` | `provider`, `cliPath`, `model` | 선택한 도구를 활성화합니다. `mode: basic`만 보내면 도구별 경로와 모델을 보존하고 기본 모드로 돌아갑니다. 빈 경로는 자동 탐색, 빈 모델은 CLI 기본값을 사용합니다. |
+| `check-ai` | `provider`, `cliPath`, `model` | `connectionStatus`로 ready, missing, signed-out, error 중 하나를 반환합니다. 그림 전송이나 설정 저장은 발생하지 않습니다. |
+| `analyze` | `image`, `notebookId` | 기본 모드에서는 로컬 매퍼가, AI 모드에서는 선택한 CLI가 도안을 제안합니다. 신규 AI 분석 실패 시 로컬 매퍼를 사용합니다. 같은 공책의 같은 그림은 저장한 도안을 다시 엽니다. |
+| `refresh-design` | `draftId`, `notebookId` | 명시적으로 선택한 미확정 기록의 원본으로 새 도안을 만듭니다. AI 다시 그리기에 실패하면 기존 도안을 보존합니다. 성공한 결과는 로컬에서 재사용합니다. |
 | `birth` | `draftId`, `name`, `species`, `element` | 플레이어가 확인한 속성으로 공용 게임 엔진의 탄생 전이를 적용합니다. 응답이 유실되면 같은 요청을 다시 보낼 수 있습니다. |
 | `position` | `draftId`, `zone`, `x`, `z` | 현재 버디의 마당(`yard`) 또는 실내(`room`) 좌표를 저장합니다. |
 | `care` | `draftId`, `notebookId`, `requestId`, `action` | `feed`, `snack`, `play`, `sleep`, `pet` 중 하나를 공용 게임 엔진에 적용하고 결과를 저장합니다. |
@@ -19,10 +19,10 @@ Windows 플레이어는 `BuddyService.exe --store "<개인 저장 폴더>"`를 �
 | `housing` | `draftId`, `notebookId`, `action` | `status`로 48종의 목록·소유·배치를 읽습니다. `buy/place/store`는 `revision`, `itemId`, `zone`을 받고, `place`는 `cellX/cellZ/rotation`을 추가로 받습니다. |
 | `memories` | `draftId`, `notebookId`, `action` | `status`로 기억을 읽고 `save/remove`는 저장된 대화의 `turnId`와 `speaker`로 대사 보관 여부를 변경합니다. |
 | `lab-open` | `sourceStore` | `--lab`로 실행한 서비스가 실험 공책을 엽니다. 처음 열 때 탄생한 버디가 있으면 복사하고, 없으면 오프라인 샘플을 만듭니다. |
-| `chat` | `draftId`, `notebookId`, `requestId`, `message` | 활성 CLI에 1~300자의 메시지, 버디 상태와 최근 대화 최대 6쌍을 보내고 답변을 SQLite에 기록합니다. |
+| `chat` | `draftId`, `notebookId`, `requestId`, `message` | 1~300자의 메시지에 로컬 대사 또는 선택한 CLI로 답합니다. 답변과 생성 출처를 같은 요청 ID로 한 번 저장합니다. |
 | `reset` | `notebookId`, `draftId`, `expectedPhase` | 확인한 탄생 기록(`draft`)이나 은신처(`born`)를 백업하고 빈 공책을 엽니다. 활성 AI와 도구별 프로필은 이어서 사용합니다. |
 
-`image`는 PNG 원본의 base64 문자열이며 최대 4 MiB, 한 변 최대 2048픽셀입니다. `provider`는 `claude` 또는 `codex`입니다. 종족과 속성 키는 저장소의 `data/game_data.json`을 사용합니다. 그림 분석과 대화에는 선택한 CLI 및 로그인이 필요합니다. 모델 응답을 검증한 뒤 도안 ID와 해시를 `ai_drawing_designs`에 저장합니다. 새 선택 ID와 색상은 `modular_figurines`에 해시와 함께 저장합니다. Unity에 돌려주는 `recipeJson`에는 `designSource: modular-v1`과 `modular`가 들어갑니다. 기존 자유 좌표 도안은 `ai-reference-v1`로 복원합니다.
+`image`는 PNG 원본의 base64 문자열이며 최대 4 MiB, 한 변 최대 2048픽셀입니다. `provider`는 `claude` 또는 `codex`입니다. 종족과 속성 키는 저장소의 `data/game_data.json`을 사용합니다. 새 공책은 기본 모드로 열리고 기존 공책에 활성 CLI가 있으면 AI 모드로 열립니다. 기본 도안은 `basic_figurines`에 해시와 매퍼 버전으로 저장하며 기존 모듈러 렌더러를 사용합니다. 모델 응답을 검증한 뒤 도안 ID와 해시를 `ai_drawing_designs`에 저장합니다. 새 선택 ID와 색상은 `modular_figurines`에 해시와 함께 저장합니다. Unity에 돌려주는 `recipeJson`에는 `designSource: modular-v1`과 `modular`가 들어갑니다. 기존 자유 좌표 도안은 `ai-reference-v1`로 복원합니다.
 
 새 AI 응답 예시입니다.
 
@@ -30,7 +30,7 @@ Windows 플레이어는 `BuddyService.exe --store "<개인 저장 폴더>"`를 �
 {"name":"Moss","species":"plant","element":"nature","baseBody":"RoundMascot","headPart":"SproutLeaf","backPart":"None","tailPart":"None","marking":"BellyPatch","primaryColor":"#86B99A","accentColor":"#E5CB8D"}
 ```
 
-`ModularBuddyCatalog.json`은 체형, 각 소켓의 허용 ID, 9종 프리셋의 공통 목록입니다. 서비스는 PNG의 불투명한 채색 영역에서 지배색과 두 번째 구별되는 색을 추출해 AI에 참고로 보냅니다. 회색조의 선화에는 색상 힌트가 없을 수 있습니다. 미등록 ID, 잘못된 색, AI 연결 오류는 생성 실패로 반환합니다.
+`ModularBuddyCatalog.json`은 체형, 각 소켓의 허용 ID, 9종 프리셋의 공통 목록입니다. 서비스는 PNG의 불투명한 채색 영역에서 지배색과 두 번째 구별되는 색을 추출해 AI에 참고로 보냅니다. 회색조의 선화에는 색상 힌트가 없을 수 있습니다. 신규 그림에서 AI가 미등록 ID나 잘못된 색을 반환하거나 연결에 실패하면 원본 그림으로 기본 도안을 만듭니다. 기존 도안의 AI 다시 그리기가 실패하면 현재 도안을 유지합니다.
 
 응답 필드는 `ok`, `error`, `phase`, `draftId`, `name`, `species`, `element`, `recipeJson`, `image`, `zone`, `x`, `z`입니다. `phase`는 `empty`, `draft`, `born` 중 하나입니다. `recipeJson`은 3D 부품 배열과 관절을 담은 JSON 문자열입니다. 오류 응답에서는 `error`를 표시하고 현재 화면의 그림을 유지합니다. `load`를 보내면 실제 저장 상태를 확인할 수 있습니다.
 
@@ -38,7 +38,7 @@ Windows 플레이어는 `BuddyService.exe --store "<개인 저장 폴더>"`를 �
 
 탄생한 버디의 `load`·`birth` 응답과 돌봄·대화 응답의 `care`에는 포만감(`fullness`), 친밀도(`bond`), 기분(`mood`), 레벨·경험치(`level`, `xp`, `xpNext`), 보유 사료(`feedCount`), 산책 충전 횟수(`energy`, `energyMax`), 최근 대화 최대 12쌍(`history`의 `message`, `reply`)이 들어 있습니다. 쓰다듬기는 5분마다 친밀도 2를 올리고 경험치는 지급하지 않습니다. 밥·간식·놀기·잠자기는 기존 쿨다운, 일일 한도, 소모품과 경험치 규칙을 사용합니다.
 
-돌봄·대화는 `phase`를 생략합니다. 돌봄 규칙상 거절은 `ok=true`, `accepted=false`이며 `line`에 이유가 담깁니다. 서비스 오류는 `ok=false`와 `error`로 전달합니다. 요청마다 새 `requestId`를 만들고 같은 동작의 결과를 다시 확인할 때만 재사용하세요. 완료된 요청을 재전송하면 저장한 대사와 최신 상태를 반환합니다. Claude Code와 Codex는 저장한 경로와 모델을 사용하며, 대화에는 그림을 전송하지 않습니다. 설치·로그인 점검 실패는 설정을 고친 뒤 같은 ID로 전송할 수 있습니다. 모델 전송 후 답변을 확인할 수 없는 경우 `needsNewRequest=true`를 반환합니다. 사용자가 다시 보내기를 선택하면 새 ID를 발급합니다. 새 공책 백업에는 이전 공책의 돌봄 영수증과 대화 기록도 함께 들어 있습니다.
+돌봄·대화는 `phase`를 생략합니다. 돌봄 규칙상 거절은 `ok=true`, `accepted=false`이며 `line`에 이유가 담깁니다. 서비스 오류는 `ok=false`와 `error`로 전달합니다. 요청마다 새 `requestId`를 만들고 같은 동작의 결과를 다시 확인할 때만 재사용하세요. 완료된 요청을 재전송하면 저장한 대사와 최신 상태를 반환합니다. Claude Code와 Codex는 저장한 경로와 모델을 사용하며, 대화에는 그림을 전송하지 않습니다. CLI 미설치·로그아웃·시간 초과 등으로 답변이 실패하면 기본 대사를 저장하고 `basicReply=true`를 반환합니다. 모델 전송 중 프로세스가 종료되어 저장된 답변이 없으면 `needsNewRequest=true`를 반환합니다. 사용자가 다시 보내기를 선택하면 새 ID를 발급합니다. 새 공책 백업에는 이전 공책의 돌봄 영수증과 대화 기록도 함께 들어 있습니다.
 
 유효한 분석 결과와 원본 이미지를 로컬 저널에 기록한 뒤 SQLite 트랜잭션을 커밋합니다. 저장 중 프로세스가 종료되면 다음 공책 열기나 탄생 요청이 저널에서 이어서 처리합니다. 확정된 탄생 기록에는 원본 그림 ID와 공용 엔진의 처리 영수증이 함께 남습니다.
 
@@ -120,4 +120,10 @@ The `likeness` object records posture, face depth, fringe, whiskers, and separat
 
 ## Buddy Work
 
-`work` accepts `run`, `status`, `rate` and `tip` for the active notebook and draft. `run` requires a fresh request ID, a text message and either `quick` or `thorough`. The service records admission before calling the configured CLI. Reopening a result or settling a reward uses local data. `rate` and `tip` identify the completed work and carry their own request IDs. The service stores job results and receipts in `buddy_work` and settles rewards against the companion core in the same SQLite transaction. `awardedNow`, `awardedCoins` and `awardedXp` describe a new settlement for Unity effects.
+`work` accepts `run`, `status`, `rate` and `tip` for the active notebook and draft. `run` requires a fresh request ID. A local commission supplies `jobId` (`sort`, `letter` or `trail`), stores a ready result in the request language and uses the quick reward schedule. A free-form task supplies a text message and either `quick` or `thorough`. A rating may include `feedback` (`insight`, `empathy` or `courage`). The transaction updates the selected aptitude and Oliver’s friendship alongside XP and coins. The service records admission before calling the configured CLI. Reopening a result or settling a reward uses local data. `rate` and `tip` identify the completed work and carry their own request IDs. The service stores job results and receipts in `buddy_work` and settles rewards against the companion core in the same SQLite transaction. `awardedNow`, `awardedCoins` and `awardedXp` describe a new settlement for Unity effects.
+
+기본 모드 설치본 검사는 개인 공책과 CLI 경로를 격리하고 실제 플레이어에서 두 언어의 그림·사진 미리보기, 탄생·돌봄·대화와 재실행을 검증합니다. 두 CLI의 상태를 확인하는 도중 게임을 종료하는 동작도 언어별 세 번 반복합니다.
+
+```powershell
+python unity/Tools/Smoke-OfflineMode.py --player "<설치 폴더>/NoteBuddy Atelier.exe" --photo "<사진 파일>" --out unity/Artifacts/OfflineMode/check
+```

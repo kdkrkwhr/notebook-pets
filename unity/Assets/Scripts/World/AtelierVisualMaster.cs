@@ -15,7 +15,11 @@ namespace NoteBuddy.UnityGame
         private UniversalAdditionalCameraData cameraData;
         private Light sun;
         private Volume grade;
+        private ColorAdjustments colorGrade;
+        private float dayExposure;
         private GameObject windowLight;
+        private Light windowFill;
+        private AtelierDaylight daylight;
         private Material beamMaterial, dustMaterial, aperture;
         private Color originalSunColor;
         private float originalIntensity;
@@ -40,6 +44,8 @@ namespace NoteBuddy.UnityGame
             master.grade.isGlobal = true;
             master.grade.priority = 10f;
             master.grade.sharedProfile = Resources.Load<VolumeProfile>("Hideout/AtelierGrade");
+            if (master.grade.profile.TryGet(out master.colorGrade))
+                master.dayExposure = master.colorGrade.postExposure.value;
             master.SetWorldVisible(true);
             return master;
         }
@@ -66,6 +72,12 @@ namespace NoteBuddy.UnityGame
             ApplySunlight();
         }
 
+        internal void SetDaylight(AtelierDaylight value)
+        {
+            daylight = value;
+            ApplySunlight();
+        }
+
         private void ApplySunlight()
         {
             if (windowLight) windowLight.SetActive(worldVisible && indoors);
@@ -75,8 +87,21 @@ namespace NoteBuddy.UnityGame
                 sun.intensity = originalIntensity;
                 return;
             }
-            sun.color = indoors ? new Color(1f, .89f, .77f) : new Color(1f, .94f, .83f);
-            sun.intensity = indoors ? 1.15f : 1.24f;
+            sun.color = (indoors ? new Color(1f,.89f,.77f) : new Color(1f,.94f,.83f)) * daylight.SunTint;
+            sun.intensity = (indoors ? 1.15f : 1.24f) * daylight.SunIntensity;
+            if (colorGrade)
+            {
+                colorGrade.postExposure.value = dayExposure + daylight.ExposureOffset * (indoors ? .75f : 1f);
+                colorGrade.colorFilter.Override(daylight.GradeTint);
+            }
+            if (windowFill && indoors)
+            {
+                windowFill.color = daylight.WindowTint;
+                windowFill.intensity = 4.2f * daylight.WindowIntensity;
+                var beam = daylight.WindowTint;
+                beam.a = daylight.WindowIntensity;
+                beamMaterial.SetColor("_BeamTint", beam);
+            }
         }
 
         internal void SetPhotoFocus(bool enabled, Vector3 worldPoint)
@@ -138,7 +163,7 @@ namespace NoteBuddy.UnityGame
             var spot = new GameObject("Warm window bounce").transform;
             spot.SetParent(windowLight.transform, false);
             // A single unshadowed fill lights nearby surfaces through their normal shading.
-            var fill = spot.gameObject.AddComponent<Light>();
+            var fill = windowFill = spot.gameObject.AddComponent<Light>();
             spot.localRotation = facing;
             fill.type = LightType.Spot;
             fill.range = 6.8f;

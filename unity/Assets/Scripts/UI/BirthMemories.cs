@@ -124,7 +124,7 @@ namespace NoteBuddy.UnityGame
             ink.Text(new Rect(body.x, body.y + 39, body.width, 24), GameLanguage.Text("처음 만난 날  ·  ", "First met  ·  ") + MemoryDate(meeting), 14, Dim);
             Rect mat = new Rect(body.x, body.y + 74, body.width, Mathf.Max(20, body.height - 77));
             Frame(mat, Line, Mint, 6);
-            DrawGraphPaper(Inset(mat, 2), Hex("D6E2D1"), 24);
+            DrawGraphPaper(Inset(mat, 2), NotebookTheme.Current.Grid, 24);
             if (original) GUI.DrawTexture(Inset(mat, 10), original, ScaleMode.ScaleToFit, true);
             Register("memories.drawing", mat);
         }

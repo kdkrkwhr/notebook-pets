@@ -21,12 +21,13 @@ class BuddyWorkTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.store = Path(tmp.name)
+        service.handle(self.store, dict(op='set-ai', provider='claude'))
         draft = service.handle(self.store, dict(op='analyze', image=drawing()), lambda *args: json.dumps(recipe()))
         self.born = service.handle(self.store, dict(op='birth', draftId=draft['draftId'], name='Willow', species='ghost', element='wind'))
-        self.identity = dict(notebookId=self.born['notebookId'], draftId=draft['draftId'])
+        self.identity = dict(notebookId=self.born['notebookId'], draftId=draft['draftId'], language='en')
         self.model = Mock(return_value='Day one\nWrite the opening paragraph.')
         self.task = dict(op='work', action='run', mode='quick', message='Plan a week of writing.',
-                         requestId='writing', language='en', **self.identity)
+                         requestId='writing', **self.identity)
         self.rate = dict(op='work', action='rate', workId='writing', requestId='rating', rating='positive', **self.identity)
         self.tip = dict(op='work', action='tip', workId='writing', requestId='oliver', **self.identity)
 
@@ -34,7 +35,24 @@ class BuddyWorkTests(unittest.TestCase):
         return service.handle(self.store, request, work=self.model)
 
     def reopen(self):
-        return self.call(dict(op='load'))['work']
+        return self.call(dict(op='load', language=self.identity['language']))['work']
+
+    def test_basic_commissions_localize_and_settle_feedback_once(self):
+        self.call(dict(op='set-ai', provider='claude', mode='basic'))
+        for key, trait in [('sort','insight'),('letter','empathy'),('trail','courage')]:
+            request = dict(self.task, requestId=key, jobId=key, language='ko')
+            ready = self.call(request)['work']
+            self.assertEqual((ready['jobId'], ready['state']), (key, 'ready'))
+            self.assertEqual(self.call(dict(request, language='en'))['work']['result'], ready['result'])
+            rate = dict(self.rate, workId=key, requestId='rate-'+key, feedback=trait)
+            with ThreadPoolExecutor(2) as pool:
+                outcomes = list(pool.map(self.call, [rate,rate]))
+            self.assertCountEqual([v['awardedNow'] for v in outcomes], [True,False])
+            saved = self.call(dict(op='load', language='en'))
+            self.assertEqual(saved['work']['feedback'], trait)
+            self.assertEqual(next(a['points'] for a in saved['adventure']['aptitudes'] if a['id']==trait), 2)
+        self.assertFalse(next(i['locked'] for i in saved['housing']['items'] if i['id']=='oliver-writing-table'))
+        self.model.assert_not_called()
 
     def test_real_task_modes_and_all_reward_bands_ignore_client_claims(self):
         self.call(dict(op='set-ai', provider='codex', model='chosen-model'))

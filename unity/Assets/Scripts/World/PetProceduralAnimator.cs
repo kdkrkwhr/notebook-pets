@@ -134,7 +134,9 @@ namespace NoteBuddy.UnityGame
             float arc = Mathf.Abs(Mathf.Sin(Mathf.PI * StridePhase));
             HeightAboveGround = Mathf.Max(0f, (floating ? floatHeight : 0f) + idleBob * idle
                 + arc * hopHeight * movement + reactionPose.Height);
-            float stretch = 1f + breath + Mathf.Lerp(-landingSquash, apexStretch, arc) * movement
+            float contact = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, arc * 3f));
+            float pushOff = Mathf.Sin(2f * Mathf.PI * StridePhase) * (1f-arc);
+            float stretch = 1f + breath + (apexStretch*arc - landingSquash*contact + .065f*pushOff) * movement
                 + reactionPose.Stretch;
             stretch = Mathf.Max(.1f, stretch);
             float lateral = 1f / Mathf.Sqrt(stretch);
@@ -239,7 +241,9 @@ namespace NoteBuddy.UnityGame
                     pose.Roll = 17f*envelope;
                     break;
                 case Reaction.Nuzzle:
-                    pose.Stretch = -.11f*envelope;
+                    float press = .5f - .5f*Mathf.Cos(t*4f*Mathf.PI);
+                    pose.Stretch = (-.06f - .13f*press + .035f*Mathf.Sin(6f*Mathf.PI*t))*envelope;
+                    pose.Height = .035f*(1f-press)*envelope;
                     pose.Roll = (9f + 9f*Mathf.Sin(t*3*Mathf.PI))*envelope;
                     pose.Pitch = 8f*envelope;
                     break;
@@ -267,7 +271,7 @@ namespace NoteBuddy.UnityGame
                 float air = (jump - .18f) / .67f;
                 float arc = 4f * air * (1f - air);
                 pose.Height = happyJumpHeight * arc;
-                pose.Stretch = .15f * arc;
+                pose.Stretch = .14f * arc + .09f * Mathf.Sin(2f * Mathf.PI * air);
                 pose.Roll = (t < .5f ? 1f : -1f) * happySway * arc;
             }
             else

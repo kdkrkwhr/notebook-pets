@@ -1,6 +1,7 @@
 """Portable home rules. LLM chooses a validated candidate, never money/coordinates."""
 import copy
 import hashlib
+import village_affinity
 import json
 from collections import deque
 
@@ -21,6 +22,8 @@ CATALOG = {
  'curtain':item('햇살 커튼','Sunlit curtains',5,(2,1),'wall',('warmth',)),
  'tea':item('작은 찻잔 세트','Little tea set',3,(1,1),'surface',('warmth',)),
  'basket':item('수납 바구니','Storage basket',3,(1,1),tags=('caution',))}
+for key, ko, en in village_affinity.RESIDENTS.values():
+    CATALOG[key] = item(ko, en, 4, (2, 1) if key.endswith(('table', 'rack')) else (1, 1))
 STYLES = [('reading','독서하기 좋은 방','A reading nook'),('cozy','아늑한 휴식 공간','A cozy retreat'),
           ('open','널찍한 산책 공간','An open living space'),('tidy','차분히 정돈된 방','A tidy room')]
 SLOTS = [(0,0),(2,0),(7,3),(0,3),(2,3),(8,4),(0,5),(7,5),(2,5)]
@@ -248,6 +251,9 @@ def request(st,command,raw):
         k=p['item_id']
         if not isinstance(k,str) or k not in CATALOG or k=='nest':fail('invalid_arguments','구매할 가구를 확인해 주세요.')
         if k in h['owned']:fail('home_owned','이미 가지고 있는 가구예요.')
+        resident = village_affinity.blueprint_owner(k)
+        if resident and village_affinity.points(st, resident) < village_affinity.BLUEPRINT_POINTS:
+            fail('blueprint_locked', '주민 호감도를 올려 이 도안을 해금해 주세요.')
         price=CATALOG[k]['price']
         if st.get('coins',0)<price:fail('home_coins','코인이 부족해요. 모험에서 코인을 모아 주세요.')
         st['coins']=st.get('coins',0)-price;h['owned'].append(k);h['motion']=[]

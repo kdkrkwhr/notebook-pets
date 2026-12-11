@@ -341,7 +341,12 @@ namespace NoteBuddy.UnityGame
         {
             bool homeVisible = phase == "born" && world && world.isActiveAndEnabled &&
                 world.ViewCamera && world.ViewCamera.isActiveAndEnabled && !(desktop && desktop.Active);
-            AtelierAudio.Current?.SetHome(homeVisible ? world.Zone : null);
+            var music = AtelierAudio.Place.Silent;
+            if (phase == "born" && explorer && explorer.isActiveAndEnabled) music = AtelierAudio.Place.Dungeon;
+            else if (homeVisible)
+                music = world.PhotoActive ? AtelierAudio.Place.Photo : world.InVillage ? AtelierAudio.Place.Village :
+                    world.Zone == "room" ? AtelierAudio.Place.Room : AtelierAudio.Place.Yard;
+            AtelierAudio.Current?.SetPlace(music);
         }
 
         private static bool BookButton(Rect area)
@@ -354,6 +359,7 @@ namespace NoteBuddy.UnityGame
         private void DrawStudio()
         {
             Fill(new Rect(0, 0, vw, vh), Sage);
+            DrawGraphPaper(new Rect(0, 65, vw, vh - 65), NotebookTheme.Current.Grid, 24);
             DrawHeader();
             if (phase == "loading")
             {
@@ -410,16 +416,16 @@ namespace NoteBuddy.UnityGame
 
         private void DrawHeader()
         {
-            Fill(new Rect(0, 0, vw, 64), Forest);
-            Fill(new Rect(0, 64, vw, 2), Amber);
+            Fill(new Rect(0, 0, vw, 64), Paper);
+            Fill(new Rect(0, 63, vw, 2), Line);
             float pad = narrow ? 18 : Mathf.Max(36, (vw - 1080) * 0.5f);
-            Frame(new Rect(pad, 13, 38, 38), Amber, Forest, 9f);
-            Mark(pad + 8, 20, 1.55f, Amber);
-            ink.Text(new Rect(pad + 48, 12, GameLanguage.English ? 127 : 109, 38), GameLanguage.Text("노트버디", "NoteBuddy"), 22, Paper, true, true);
+            Frame(new Rect(pad, 13, 38, 38), Line, Mint, 4f);
+            Mark(pad + 8, 20, 1.55f, Green);
+            ink.Text(new Rect(pad + 48, 12, GameLanguage.English ? 127 : 109, 38), GameLanguage.Text("노트버디", "NoteBuddy"), 22, Ink, true, true);
             if (!narrow)
             {
-                Fill(new Rect(pad + (GameLanguage.English ? 177 : 155), 23, 1, 17), Hex("607264"));
-                ink.Text(new Rect(pad + (GameLanguage.English ? 192 : 172), 17, 100, 30), GameLanguage.Text("그림 공방", "Art Studio"), 15, Hex("D4DFCE"));
+                Fill(new Rect(pad + (GameLanguage.English ? 177 : 155), 23, 1, 17), Line);
+                ink.Text(new Rect(pad + (GameLanguage.English ? 192 : 172), 17, 100, 30), GameLanguage.Text("그림 공방", "Art Studio"), 15, Dim);
             }
             if (Action("settings.open", new Rect(vw - pad - 104, 14, 104, 34), GameLanguage.Text("설정", "Settings"), phase != "loading")) OpenSettings();
             if (narrow) return;
@@ -429,7 +435,7 @@ namespace NoteBuddy.UnityGame
             for (int i = 0; i < steps.Length; i++)
             {
                 float x = start + i * 76;
-                Color c = active == i ? Amber : Hex("B3C5B2");
+                Color c = active == i ? Green : Dim;
                 Dot(x + 4, 32, active == i ? 3.5f : 2f, c);
                 ink.Text(new Rect(x + 13, 19, 64, 26), steps[i], 13, c, active == i);
             }
@@ -452,11 +458,12 @@ namespace NoteBuddy.UnityGame
             ObserveButtonLabel(id, label);
             bool enabled = GUI.enabled && available;
             bool hover = enabled && r.Contains(Event.current.mousePosition);
-            Color background = primary ? (enabled ? (hover ? Forest : Green) : Hex("D3DBCE")) :
-                (selected ? Mint : (hover ? Hex("F2F4E8") : Paper));
-            Color edge = primary ? background : (selected ? Green : Line);
-            Frame(r, edge, background, primary ? 8 : 6, selected ? 1.5f : 1);
-            Color foreground = primary && enabled ? Paper : (enabled ? Ink : Hex("738170"));
+            var theme = NotebookTheme.Current;
+            Color background = selected ? Mint : hover ? theme.Hover : Snow;
+            if (primary && enabled) background = hover ? theme.ActionHover : theme.Action;
+            Color edge = selected || hover ? Green : Line;
+            Frame(r, edge, background, 4, selected || primary ? 1.5f : 1);
+            Color foreground = primary && enabled ? theme.ActionInk : enabled ? Ink : Dim;
             DrawActionLabel(r, label, primary ? 16 : 14, foreground, selected || primary);
             bool before = GUI.enabled;
             GUI.enabled = enabled;

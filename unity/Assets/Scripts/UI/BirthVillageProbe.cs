@@ -19,7 +19,7 @@ namespace NoteBuddy.UnityGame
             {
                 GameLanguage.SetEnglish(Array.IndexOf(Environment.GetCommandLineArgs(), "-notebuddy-check-en") >= 0);
                 await ProbeUntil(()=>phase=="born" && !IsBusy);
-                if(!GameBridge.Laboratory || record.housing.items.Length!=48 || record.adventure.wardrobe.items.Length!=24 ||
+                if(!GameBridge.Laboratory || record.housing.items.Length!=52 || record.adventure.wardrobe.items.Length!=24 ||
                     record.adventure.dungeons.Length!=5) throw new InvalidOperationException("Incomplete village services.");
                 var cases=new[]{VillageRole.Carpenter,VillageRole.Tailor,VillageRole.Captain,VillageRole.Mayor,VillageRole.Board,VillageRole.Portal};
                 var panels=new[]{"","catalog","growth","work","routine","dungeons"};
@@ -29,6 +29,7 @@ namespace NoteBuddy.UnityGame
                     var position=VillageLayout.Sites[(int)cases[i]]+new Vector2(0,1.04f);
                     world.Open(record.recipeJson,original,"yard",position.x,position.y,null,record.species,
                         record.adventure.stage,record.element,record.adventure.wardrobe.equippedIds);
+                    await ProbeUntil(()=>AtelierAudio.Current.CurrentPlace == AtelierAudio.Place.Village);
                     world.TalkToNearest();
                     string panel=panels[i];
                     if(i==0)
@@ -93,6 +94,20 @@ namespace NoteBuddy.UnityGame
                             world.TalkToNearest();
                             await ProbeUntil(()=>adventurePanel=="work" && pendingWork==null);
                             if (record.work.coins != afterTip) throw new InvalidOperationException("Repeated mayor tip.");
+                            step = "finishing a local commission and unlocking a blueprint";
+                            if (!BasicMode || record.work.commissions?.Length != 3) throw new InvalidOperationException("Missing basic commissions.");
+                            selectedJob = "letter";
+                            StartWorkRequest("run");
+                            await ProbeUntil(()=>pendingWork==null);
+                            if (record.work.jobId != selectedJob || record.work.state != "ready") throw new InvalidOperationException("Missing local letter.");
+                            workFeedback = "insight";
+                            StartWorkRequest("rate", record.work.workId, "negative");
+                            await ProbeUntil(()=>pendingWork==null);
+                            var oliver = Array.Find(record.adventure.residents, r=>r.id=="oliver");
+                            var insight = Array.Find(record.adventure.aptitudes, a=>a.id=="insight");
+                            if (oliver.points < oliver.target || insight.points < insight.target ||
+                                Array.Find(record.housing.items, item=>item.id=="oliver-writing-table").locked)
+                                throw new InvalidOperationException("Village rewards did not unlock.");
                         }
                         CloseAdventure();
                     }
@@ -110,6 +125,7 @@ namespace NoteBuddy.UnityGame
                 ShowAdventurePanel("dungeons");
                 RunAdventure("debug-enter", dungeonId:"clockworkcity");
                 await ProbeUntil(() => !AdventureBusy && explorer);
+                await ProbeUntil(()=>AtelierAudio.Current.CurrentPlace == AtelierAudio.Place.Dungeon);
                 explorer.Skip();
                 var expedition = record.adventure.expedition;
                 step = "resolving a room through the bundled engine";
@@ -131,6 +147,18 @@ namespace NoteBuddy.UnityGame
                     throw new InvalidOperationException("The packaged encounter lost its reference model.");
                 CloseAdventure();
 
+                step = "selecting the unlocked work evolution";
+                ShowAdventurePanel("growth");
+                RunAdventure("debug-ready");
+                await ProbeUntil(()=>!AdventureBusy);
+                OpenEvolution();
+                await ProbeUntil(()=>!AdventureBusy);
+                if (!Array.Exists(record.adventure.options, option=>option.id=="scholar"))
+                    throw new InvalidOperationException("Work evolution is missing.");
+                int stageBefore = record.adventure.stage;
+                RunAdventure("evolve", record.adventure.choiceId, "scholar");
+                await ProbeUntil(()=>!AdventureOpen && record.adventure.stage==stageBefore+1);
+                if (record.element!="wind") throw new InvalidOperationException("Work evolution did not persist.");
                 step = "checking the serving animation";
                 var serving=PetFeedingInteraction.Serve(world.transform,Vector3.zero,Vector3.up,false);
                 try

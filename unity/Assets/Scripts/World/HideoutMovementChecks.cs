@@ -28,6 +28,44 @@ namespace NoteBuddy.UnityGame
             try
             {
                 CheckTiming();
+                var yardPaths = new HideoutPaths(true);
+                Require(yardPaths.FootstepSurface(new Vector2(4.4f,1.2f))==AtelierAudio.Surface.Bridge &&
+                    yardPaths.FootstepSurface(yardPaths.Spawn)==AtelierAudio.Surface.Grass &&
+                    new HideoutPaths(false).FootstepSurface(Vector2.zero)==AtelierAudio.Surface.Wood,"Footstep surface mismatch");
+                var root = new GameObject("Pose check");
+                var visual = new GameObject("Visual").transform;
+                visual.SetParent(root.transform, false);
+                try
+                {
+                    var pose = root.AddComponent<PetProceduralAnimator>();
+                    pose.Bind(visual,false,false);
+                    pose.PlayHappyBounce();
+                    float low = 1f, high = 1f, top = 0f;
+                    for(int i=0;i<80;i++)
+                    {
+                        pose.Step(1f/60,Vector3.zero,2f,1f);
+                        low = Mathf.Min(low,visual.localScale.y);
+                        high = Mathf.Max(high,visual.localScale.y);
+                        top = Mathf.Max(top,pose.HeightAboveGround);
+                        Require(Mathf.Abs(visual.localScale.x*visual.localScale.y*visual.localScale.z-1)<.001f &&
+                            root.transform.position==Vector3.zero,"Reaction changed volume or moved route");
+                    }
+                    Require(low<.95f && high>1.13f && top>.3f,"Missing anticipation, jump or recovery");
+                }
+                finally { UnityEngine.Object.DestroyImmediate(root); }
+                var emitter = new GameObject("Emotion check").AddComponent<PetCareEffects>();
+                var camera = emitter.gameObject.AddComponent<Camera>();
+                try
+                {
+                    foreach (var kind in new[]{ PetCareEffects.Symbol.Heart, PetCareEffects.Symbol.Note, PetCareEffects.Symbol.Question, PetCareEffects.Symbol.Sleep })
+                    {
+                        emitter.Emit(kind,Vector3.zero,camera);
+                        emitter.Emit(kind,Vector3.zero,camera);
+                    }
+                    var icons=emitter.GetComponentsInChildren<MeshFilter>();
+                    Require(icons.Length==4 && System.Array.TrueForAll(icons, i=>i.sharedMesh.bounds.size.z>.1f),"Emotion depth or repeated feedback");
+                }
+                finally { UnityEngine.Object.DestroyImmediate(emitter.gameObject); }
                 CheckSurfaces();
                 CheckController();
                 Debug.Log("Hideout movement checks passed.");

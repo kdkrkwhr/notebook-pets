@@ -30,6 +30,7 @@ import buddy_memories
 import buddy_locale
 import buddy_work
 import modular_catalog
+import offline_design
 import art
 from domain import GameError
 from ports import ExecutionContext
@@ -75,6 +76,11 @@ def ai_settings(db):
             profiles[provider] = dict(path=path, model=model)
             if active:
                 profiles.update(active=provider, configured=True)
+    profiles['mode'] = 'ai' if profiles['configured'] else 'basic'
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='notebook_mode'").fetchone():
+        row = db.execute('SELECT mode FROM notebook_mode WHERE slot=1').fetchone()
+        if row:
+            profiles['mode'] = row[0]
     return profiles
 
 
@@ -92,8 +98,18 @@ def ai_profile(req):
 
 
 def save_ai(db, req):
-    provider, path, model = ai_profile(req)
+    mode = req.get('mode') or 'ai'
+    if mode not in ('basic', 'ai'):
+        raise ValueError('AI 연결 설정을 확인해 주세요.')
     db.execute('BEGIN IMMEDIATE')
+    db.execute("""CREATE TABLE IF NOT EXISTS notebook_mode(slot INTEGER PRIMARY KEY CHECK(slot=1),
+                  mode TEXT NOT NULL CHECK(mode IN ('basic','ai')))""")
+    db.execute('INSERT OR REPLACE INTO notebook_mode VALUES(1,?)', (mode,))
+    if mode == 'basic':
+        result = dict(ok=True, settings=ai_settings(db))
+        db.commit()
+        return result
+    provider, path, model = ai_profile(req)
     db.execute('''CREATE TABLE IF NOT EXISTS ai_profiles(
         provider TEXT PRIMARY KEY, path TEXT NOT NULL, model TEXT NOT NULL, active INTEGER NOT NULL)''')
     db.execute('UPDATE ai_profiles SET active=0 WHERE active=1')
@@ -146,8 +162,8 @@ def snapshot(db):
         marked = db.execute('SELECT 1 FROM ai_drawing_designs WHERE draft_id=? AND recipe_hash=?',
                             (row['id'], row['recipe_hash'])).fetchone()
     render_recipe = row['recipe']
-    model = modular_catalog.load(db, row['id'])
-    if model and not marked:
+    model, mapper = modular_catalog.load_entry(db, row['id'])
+    if (model and not (marked or mapper)) or (mapper and marked):
         raise ValueError('저장된 3D 형태를 읽을 수 없습니다.')
     if model:
         recipe['modular'] = dict(model, sourceSpecies=row['species'], sourceElement=row['element'])
@@ -155,7 +171,8 @@ def snapshot(db):
     elif marked:
         render_recipe = json.dumps(dict(recipe, designSource='ai-reference-v1'), ensure_ascii=False, separators=(',', ':'))
     result = dict(ok=True, error='', phase='draft', draftId=row['id'], name=recipe['name'],
-                  recipeJson=render_recipe, needsAiDesign=not marked, canRemap=bool(marked and 'likeness' not in (model or {}) and row['core'] is None),
+                  recipeJson=render_recipe, mapperVersion=mapper, needsAiDesign=not (marked or mapper),
+                  canRemap=bool((marked or mapper) and 'likeness' not in (model or {}) and row['core'] is None),
                   image=base64.b64encode(row['image']).decode('ascii'),
                   species=row['species'], element=row['element'], zone=row['zone'], x=row['x'], z=row['z'])
     if row['core'] is not None:
@@ -262,7 +279,8 @@ def begin_request(db, op, pending, reset_journal):
 def update_drawing(db, draft):
     db.execute('UPDATE drawings SET recipe=?, recipe_hash=?, species=?, element=? WHERE id=?',
                (draft['recipe'], draft['recipeHash'], draft['species'], draft['element'], draft['id']))
-    mark_ai_design(db, draft)
+    if draft.get('aiDrawn'):
+        mark_ai_design(db, draft)
     if draft.get('modular'):
         modular_catalog.save(db, draft)
 
@@ -301,16 +319,32 @@ def analyze(db, req, previous, infer, pending):
     if infer is None:
         from vision_cli import analyze as infer
     catalog = rules()
-    name_language = 'English' if buddy_locale.language() == 'en' else 'Korean'
-    prompt = (PROMPT + '\nCatalog IDs: ' + modular_catalog.choices()
-              + '\nLocal pigment hints: ' + ', '.join(modular_catalog.pigment_hints(image))
-              + f'\nGive the companion a short {name_language} name.'
-              + '\nSpecies keys: ' + ', '.join(catalog['species'])
-              + '\nElement keys: ' + ', '.join(catalog['elements']))
-    design = infer(provider, reference, prompt, profile['path'], profile['model'])
-    recipe, species, element, model = parse_analysis(design, catalog)
+    use_ai = settings['mode'] == 'ai'
+    mapper = 0
+    if use_ai:
+        name_language = 'English' if buddy_locale.language() == 'en' else 'Korean'
+        prompt = (PROMPT + '\nCatalog IDs: ' + modular_catalog.choices()
+                  + '\nLocal pigment hints: ' + ', '.join(modular_catalog.pigment_hints(image))
+                  + f'\nGive the companion a short {name_language} name.'
+                  + '\nSpecies keys: ' + ', '.join(catalog['species'])
+                  + '\nElement keys: ' + ', '.join(catalog['elements']))
+        try:
+            output = infer(provider, reference, prompt, profile['path'], profile['model'])
+            recipe, species, element, model = parse_analysis(output, catalog)
+        except (ValueError, OSError, TimeoutError):
+            if redraw:
+                raise
+            use_ai = False
+    if not use_ai:
+        if redraw and not previous['needsAiDesign']:
+            return
+        name, species, element, model = offline_design.design(image, modular_catalog.catalog(), buddy_locale.language())
+        traits(species, element, catalog)
+        recipe = recipe_json(modular_catalog.compatible_recipe(name, modular_catalog.checked(model)))
+        mapper = offline_design.VERSION
     draft = dict(id=previous['draftId'] if redraw else uuid.uuid4().hex,
-                 previousId=previous['draftId'], image=encoded, imageHash=image_hash, aiDrawn=True, modular=model,
+                 previousId=previous['draftId'], image=encoded, imageHash=image_hash, aiDrawn=use_ai,
+                 mapperVersion=mapper, modular=model,
                  recipe=recipe, recipeHash=digest(recipe.encode('utf-8')), species=species, element=element)
     if redraw:
         draft['replaceHash'] = digest(previous['recipeJson'].encode('utf-8'))
@@ -577,12 +611,12 @@ def _handle(store, req, infer, chat, work, *, lab):
     if op == 'prepare-image':
         return dict(ok=True, image=prepare_upload(req.get('image')))
     if op == 'check-ai':
-        import tempfile
         import vision_cli
-        provider, path, _ = ai_profile(req)
-        with tempfile.TemporaryDirectory(prefix='buddy-check-') as work:
-            vision_cli.signed_in(provider, vision_cli.command(provider, path), work)
-        return dict(ok=True)
+        provider, _, _ = ai_profile(dict(req, cliPath=''))
+        path = req.get('cliPath') or ''
+        if not isinstance(path, str) or len(path) > 2000 or (path and not Path(path).is_absolute()):
+            raise ValueError('설치된 CLI의 전체 파일 경로를 입력하거나 자동 탐색을 위해 비워 주세요.')
+        return vision_cli.connection_status(provider, path)
     if op not in ('load', 'analyze', 'birth', 'position', 'set-ai', 'reset', 'care', 'chat', 'adventure', 'memories', 'housing', 'refresh-design', 'work'):
         raise ValueError('알 수 없는 게임 요청입니다.')
     buddy_lab.check_path(store, DB_NAME, lab)

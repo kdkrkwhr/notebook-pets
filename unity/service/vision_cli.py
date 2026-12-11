@@ -20,6 +20,14 @@ class CliUnavailable(ValueError):
     """Preflight failed before any model process started."""
 
 
+class MissingCli(CliUnavailable):
+    pass
+
+
+class SignInRequired(CliUnavailable):
+    pass
+
+
 def command(provider, executable=''):
     found = executable or shutil.which(provider)
     if not found and provider == 'claude':
@@ -27,10 +35,10 @@ def command(provider, executable=''):
         if native.is_file():
             found = native
     if not found:
-        raise ValueError(f'{provider} CLI를 설치하고 로그인해 주세요.')
+        raise MissingCli(f'{provider} CLI를 설치하고 로그인해 주세요.')
     path = Path(found).resolve()
     if not path.is_file():
-        raise ValueError('설정한 CLI 실행 파일을 찾을 수 없어요.')
+        raise MissingCli('설정한 CLI 실행 파일을 찾을 수 없어요.')
     if path.suffix.lower() not in ('.cmd', '.bat', '.ps1'):
         return [str(path)]
     js = {'claude': '@anthropic-ai/claude-code/cli.js', 'codex': '@openai/codex/bin/codex.js'}
@@ -49,7 +57,7 @@ def environment():
 
 
 def signed_in(provider, cmd, work):
-    opts = dict(capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=20,
+    opts = dict(capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=8,
                 cwd=work, env=environment(), stdin=subprocess.DEVNULL)
     if os.name == 'nt':
         opts['creationflags'] = subprocess.CREATE_NO_WINDOW
@@ -63,14 +71,26 @@ def signed_in(provider, cmd, work):
         status = json.loads(auth.stdout) if auth.returncode == 0 else {}
         if (status.get('loggedIn') is not True or status.get('authMethod') != 'claude.ai'
                 or status.get('apiProvider') != 'firstParty'):
-            raise ValueError('Claude Code에 Claude 계정으로 로그인해 주세요.')
+            raise SignInRequired('Claude Code에 Claude 계정으로 로그인해 주세요.')
     else:
         help_text = subprocess.run([*cmd, 'exec', '--help'], **opts).stdout
         if any(flag not in help_text for flag in ('--ignore-user-config', '--ignore-rules', '--ephemeral')):
             raise ValueError('최신 Codex CLI로 업데이트해 주세요.')
         auth = subprocess.run([*cmd, 'login', 'status'], **opts)
         if auth.returncode or 'chatgpt' not in (auth.stdout + auth.stderr).lower():
-            raise ValueError('codex login 명령으로 ChatGPT 계정에 로그인해 주세요.')
+            raise SignInRequired('codex login 명령으로 ChatGPT 계정에 로그인해 주세요.')
+
+
+def connection_status(provider, executable):
+    """Probe only discovery and authentication. Never submit model input."""
+    try:
+        with tempfile.TemporaryDirectory(prefix='buddy-check-') as work:
+            signed_in(provider, command(provider, executable), work)
+        return dict(ok=True, connectionStatus='ready')
+    except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
+        status = 'missing' if isinstance(exc, MissingCli) else 'signed-out' if isinstance(exc, SignInRequired) else 'error'
+        return dict(ok=False, connectionStatus=status, error=str(exc) if isinstance(exc, ValueError)
+                    else 'CLI 설치 경로와 로그인 상태를 확인해 주세요.')
 
 
 def analyze(provider, png, prompt, executable='', model=''):
@@ -149,7 +169,7 @@ def request(provider, prompt, executable, model, png=None, *, work_mode=None):
             opts['start_new_session'] = True
         with tempfile.TemporaryFile() as events, subprocess.Popen(args, stdout=events, **opts) as proc:
             try:
-                proc.communicate(request, timeout=150)
+                proc.communicate(request, timeout=150 if work_mode else 75 if png is not None else 35)
             except subprocess.TimeoutExpired as exc:
                 if os.name == 'nt':
                     subprocess.run(['taskkill', '/PID', str(proc.pid), '/T', '/F'],

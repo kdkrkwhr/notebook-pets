@@ -7,7 +7,7 @@ namespace NoteBuddy.UnityGame
     {
         private void DrawPreview(Rect board)
         {
-            Frame(board, DarkLine, Paper, 12);
+            Frame(board, DarkLine, Paper, 5);
             ink.Text(new Rect(board.x + 19, board.y + 12, board.width - 38, 31), GameLanguage.Text("3D 미리보기", "3D Preview"), 17, Forest, true);
             ink.Text(new Rect(board.xMax - 160, board.y + 12, 140, 31),
                 GameLanguage.Text("좌우로 끌어 회전", "Drag to rotate"), 12, Dim, anchor:TextAnchor.MiddleRight);
@@ -55,7 +55,7 @@ namespace NoteBuddy.UnityGame
                         anchor:TextAnchor.UpperCenter, wrap:true);
             }
             Rect card = new Rect(board.x + 18, board.yMax - thumb - 47, thumb + 12, thumb + 30);
-            Fill(new Rect(card.x + 2, card.y + 3, card.width, card.height), Hex("A9B6A0"), 2);
+            Fill(new Rect(card.x + 2, card.y + 3, card.width, card.height), Line, 2);
             Frame(card, Line, Paper, 2);
             Rect src = new Rect(card.x + 6, card.y + 6, thumb, thumb);
             Fill(src, Color.white);
@@ -71,7 +71,8 @@ namespace NoteBuddy.UnityGame
                 name = "Studio paper", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
             };
             var colors = new Color32[width * height];
-            Color cream = Hex("FFF4DB"), edge = Hex("E6CDAF"), floor = Hex("E5C5A9");
+            var theme = NotebookTheme.Current;
+            Color cream = theme.Surface, edge = theme.Page, floor = theme.Grid;
             for (int y = 0; y < height; y++)
             for (int x = 0; x < width; x++)
             {
@@ -90,13 +91,13 @@ namespace NoteBuddy.UnityGame
             Frame(area, Line, Paper, 12);
             float x = area.x + 22, w = area.width - 44;
             ink.Text(new Rect(x, area.y + 14, w, 32), GameLanguage.Text("동료 정보", "Buddy Details"), 20, Forest, true);
-            if (record.canRemap && Action("draft.redraw", new Rect(area.xMax-160,area.y+12,138,33),
+            if (!BasicMode && record.canRemap && Action("draft.redraw", new Rect(area.xMax-160,area.y+12,138,33),
                     GameLanguage.Text("AI로 SD 만들기", "Create SD with AI"), !IsBusy))
                 _ = Request(new GameRequest { op="refresh-design", draftId=record.draftId });
             ink.Text(new Rect(x, area.y + 61, w, 25), GameLanguage.Text("이름", "Name"), 14, Ink, true);
             Rect box = new Rect(x, area.y + 90, w, 46);
             bool focused = GUI.GetNameOfFocusedControl() == "name";
-            Frame(box, focused ? Green : DarkLine, Color.white, 6, focused ? 2f : 1f);
+            Frame(box, focused ? Green : DarkLine, Snow, 5, focused ? 2f : 1f);
             var field = ink.Style(18);
             field.normal.textColor = Ink;
             field.focused.textColor = Ink;
@@ -106,25 +107,30 @@ namespace NoteBuddy.UnityGame
             chosenName = GUI.TextField(fieldArea, chosenName, 80, field);
             if (!focused && chosenName.Length == 0) ink.Text(fieldArea, GameLanguage.Text("동료의 이름", "Your buddy's name"), 16, Dim);
             Fill(new Rect(x, area.y + 159, w, 1), Line);
-            ink.Text(new Rect(x, area.y + 171, w, 30), GameLanguage.Text("그림에서 읽은 특징", "Traits from Your Drawing"), 16, Ink, true);
-            ink.Text(new Rect(x, area.y + 202, w, 24), GameLanguage.Text("화살표로 종족과 속성을 선택하세요.", "Use the arrows to change species and element."), 13, Dim);
+            ink.Text(new Rect(x, area.y + 171, w, 30), record.mapperVersion > 0 ? GameLanguage.Text("기본 모드 도안","Basic mode design") :
+                GameLanguage.Text("그림에서 읽은 특징", "Traits from Your Drawing"), 16, Ink, true);
+            Rect submit = new Rect(x, area.yMax - 66, w, 46);
+            Rect hint = new Rect(x, submit.y - 49, w, 41);
+            bool showFooter = hint.y >= area.y + 340;
+            bool hasName = !string.IsNullOrWhiteSpace(chosenName);
+            string note = record.needsAiDesign
+                ? (BasicMode ? GameLanguage.Text("저장된 원본으로 새 기본 도안을 만들 수 있어요.", "Make a basic design from your saved drawing.")
+                    : GameLanguage.Text("저장된 원본 그림을 AI로 다시 그릴 수 있어요.", "Redraw your saved picture with AI."))
+                : hasName ? GameLanguage.Text("확정한 동료와 함께 은신처로 이동해요.", "Confirm to visit your new buddy's hideout.")
+                    : GameLanguage.Text("동료에게 이름을 지어 주세요.", "Give your buddy a name.");
+            string selectorHint = GameLanguage.Text("화살표로 종족과 속성을 선택하세요.", "Use the arrows to change species and element.");
+            ink.Text(new Rect(x, area.y + 202, w, 32), showFooter || (hasName && !record.needsAiDesign) ? selectorHint : note, 13, Dim, wrap:true);
             speciesIndex = Selector("species", GameLanguage.Text("종족", "Species"), SpeciesNames, speciesIndex, new Rect(x, area.y + 238, w, 44));
             elementIndex = Selector("element", GameLanguage.Text("속성", "Element"), ElementNames, elementIndex, new Rect(x, area.y + 292, w, 44));
 
-            bool hasName = !string.IsNullOrWhiteSpace(chosenName);
-            Rect submit = new Rect(x, area.yMax - 66, w, 46);
+            if (showFooter) ink.Text(hint, note, 13, Dim, wrap:true);
             if (record.needsAiDesign)
             {
-                ink.Text(new Rect(x, submit.y - 51, w, 41), GameLanguage.Text(
-                    "저장된 원본 그림을 활성 AI에 보내 새 3D 도안을 받으세요.",
-                    "Send your saved original to your active AI for a new 3D design."), 13, Dim, wrap:true);
-                if (Action("draft.redraw", submit, IsBusy ? GameLanguage.Text("AI가 그리는 중…", "AI is drawing…")
+                if (Action("draft.redraw", submit, BasicMode ? GameLanguage.Text("기본 도안으로 다시 그리기","Redraw in Basic Mode") : IsBusy ? GameLanguage.Text("AI가 그리는 중…", "AI is drawing…")
                         : GameLanguage.Text("AI로 다시 그리기", "Redraw with AI"), !IsBusy, primary:true))
                     _ = Request(new GameRequest { op = "refresh-design", draftId = record.draftId });
                 return;
             }
-            ink.Text(new Rect(x, submit.y - 51, w, 41), hasName ? GameLanguage.Text("확정한 동료와 함께 은신처로 이동해요.", "Confirm to visit your new buddy's hideout.") :
-                GameLanguage.Text("동료에게 이름을 지어 주세요.", "Give your buddy a name."), 13, Dim, wrap:true);
             if (Action("confirm", submit, working == "birth" ? GameLanguage.Text("탄생 기록 저장 중…", "Saving birth record…") : GameLanguage.Text("탄생 확정하기", "Welcome My Buddy"), hasName, primary:true))
             {
                 GUI.FocusControl(null);
@@ -138,7 +144,7 @@ namespace NoteBuddy.UnityGame
             float labelWidth = GameLanguage.English ? 68 : 51;
             ink.Text(new Rect(area.x, area.y, labelWidth - 2, area.height), caption, 14, Ink, true);
             Rect control = new Rect(area.x + labelWidth, area.y, area.width - labelWidth, area.height);
-            Frame(control, Line, Color.white, 6);
+            Frame(control, Line, Snow, 5);
             Rect prev = new Rect(control.x + 2, control.y + 2, 37, control.height - 4);
             Rect next = new Rect(control.xMax - 39, control.y + 2, 37, control.height - 4);
             if (prev.Contains(Event.current.mousePosition)) Fill(prev, Mint, 4);
@@ -165,7 +171,7 @@ namespace NoteBuddy.UnityGame
             Fill(new Rect(0, 0, vw, vh), new Color(0.08f, 0.15f, 0.12f, 0.65f));
             float width = Mathf.Min(vw - 36, 510);
             Rect dialog = new Rect((vw - width) / 2, (vh - 280) / 2, width, 280);
-            Frame(dialog, DarkLine, Paper, 12);
+            Frame(dialog, DarkLine, Paper, 5);
             float x = dialog.x + 24, w = width - 48;
             ink.Text(new Rect(x, dialog.y + 18, w, 36), GameLanguage.Text("공책을 초기화할까요?", "Start a fresh notebook?"), 23, Forest, true);
             ink.Text(new Rect(x, dialog.y + 65, w, 57),
@@ -199,14 +205,14 @@ namespace NoteBuddy.UnityGame
             float infoWidth = Mathf.Min(232, vw-dockWidth-3*pad);
             homeInfo = new Rect(pad,pad,infoWidth,45);
             hudTooltip = null;
-            Frame(homeInfo,HudEdge,HudCream,14);
+            HudPanel(homeInfo);
             ink.Text(new Rect(pad+11,pad+1,infoWidth-72,21),GameLanguage.Text($"{record.name}의 은신처", $"{record.name}’s hideout"),14,Forest,true);
             float coinX = homeInfo.xMax-61;
             Icon(new Rect(coinX,pad+7,19,19),HudIcon.Coin);
             ink.Text(new Rect(coinX+21,pad+5,39,23),Mathf.RoundToInt(shownCoins).ToString(),13,Forest,true);
             HoverHint(new Rect(coinX,pad+4,61,24),CoinCaption());
-            Gauge(pad+10,pad+23,HudIcon.Meal,record.care?.fullness ?? 0,Hex("CC9553"),GameLanguage.Text("포만","Fullness"));
-            Gauge(pad+80,pad+23,HudIcon.Heart,record.care?.bond ?? 0,Hex("C78375"),GameLanguage.Text("친밀","Bond"));
+            Gauge(pad+10,pad+23,HudIcon.Meal,record.care?.fullness ?? 0,Green,GameLanguage.Text("포만","Fullness"));
+            Gauge(pad+80,pad+23,HudIcon.Heart,record.care?.bond ?? 0,Amber,GameLanguage.Text("친밀","Bond"));
             homeSaveError = Rect.zero;
             string saveError = GameBridge.PositionError;
             if (!string.IsNullOrWhiteSpace(saveError))

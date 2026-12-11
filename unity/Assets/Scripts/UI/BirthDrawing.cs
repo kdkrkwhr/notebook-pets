@@ -8,13 +8,13 @@ namespace NoteBuddy.UnityGame
     {
         private void DrawCanvas(Rect board)
         {
-            Frame(board, DarkLine, Hex("CCD9C5"), 12);
+            Frame(board, DarkLine, Snow, 5);
             Rect mat = Inset(board, 11);
-            DrawGraphPaper(mat, Hex("BECEB7"), 17);
+            DrawGraphPaper(mat, NotebookTheme.Current.Grid, 17);
             float size = Mathf.Min(board.width - 54, board.height - 64);
             Rect sheet = new Rect(board.center.x - size/2, board.center.y - size/2 + 1, size, size);
-            Fill(new Rect(sheet.x + 3, sheet.y + 5, size, size), Hex("AFBDA8"), 1);
-            Frame(new Rect(sheet.x - 1, sheet.y - 1, size + 2, size + 2), Hex("ACBAA6"), Color.white, 1);
+            Fill(new Rect(sheet.x + 3, sheet.y + 5, size, size), Line, 1);
+            Frame(new Rect(sheet.x - 1, sheet.y - 1, size + 2, size + 2), DarkLine, Color.white, 1);
             GUI.DrawTexture(sheet, page.Texture, ScaleMode.StretchToFill, false);
             Tape(sheet.center.x - 31, sheet.y - 6, 62, 13, -3);
             Register("canvas", sheet);
@@ -65,13 +65,14 @@ namespace NoteBuddy.UnityGame
                     float x1 = point.x + radius * Mathf.Cos(a), y1 = point.y + radius * Mathf.Sin(a);
                     float x2 = point.x + radius * Mathf.Cos(b), y2 = point.y + radius * Mathf.Sin(b);
                     Stroke(x1, y1, x2, y2, white, 2);
-                    Stroke(x1, y1, x2, y2, Ink, 0.85f);
+                    Stroke(x1, y1, x2, y2, Color.black, 0.85f);
                 }
             }
         }
 
         private static void DrawGraphPaper(Rect r, Color lines, float spacing)
         {
+            if (Event.current.type != EventType.Repaint) return;
             for (float x = r.x + spacing/2; x < r.xMax; x += spacing)
                 Fill(new Rect(x, r.y, 0.65f, r.height), lines);
             for (float y = r.y + spacing/2; y < r.yMax; y += spacing)
@@ -93,8 +94,8 @@ namespace NoteBuddy.UnityGame
             float firstHeight = Mathf.Round(area.height * 0.515f);
             Rect first = new Rect(area.x, area.y, area.width, firstHeight);
             Rect second = new Rect(area.x, first.yMax + 12, area.width, area.height - firstHeight - 12);
-            Frame(first, Line, Paper, 12);
-            Frame(second, Line, Paper, 12);
+            Frame(first, Line, Paper, 5, 1.5f);
+            Frame(second, Line, Paper, 5, 1.5f);
             if (uploadMode) DrawUploadInfo(first); else DrawPenTools(first);
             DrawCreate(second);
         }
@@ -150,7 +151,9 @@ namespace NoteBuddy.UnityGame
             ink.Text(new Rect(x, second.y + (compact ? 44 : 64), width, 38),
                 GameLanguage.Text("내 그림으로 만든 아기 피규어", "A Baby Figurine from Your Drawing"), 17, Forest, true);
             string hint = ready
-                ? GameLanguage.Text("활성 AI에 원본을 보내 이 버디의 얼굴, 색, 몸 모양을 3D로 그립니다.",
+                ? BasicMode ? GameLanguage.Text("기본 모드 · 이 PC에서 그림의 색과 실루엣으로 버디를 만들어요.",
+                    "Basic mode · Shape your buddy on this PC from the drawing’s colors and silhouette.")
+                : GameLanguage.Text("활성 AI에 원본을 보내 이 버디의 얼굴, 색, 몸 모양을 3D로 그립니다.",
                     "Send the drawing to your active AI to design this buddy’s face, colors and shape in 3D.")
                 : uploadMode ? GameLanguage.Text("사용할 이미지 파일을 골라 주세요.", "Choose an image for your buddy.")
                 : GameLanguage.Text("공책에 버디를 그려 주세요.", "Draw your buddy in the sketchbook.");

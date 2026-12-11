@@ -89,12 +89,12 @@ namespace NoteBuddy.UnityGame
         private Rect GrowthPage(string title, string backId)
         {
             Fill(new Rect(0, 0, vw, vh), Sage);
-            Fill(new Rect(0, 0, vw, 64), Forest);
-            Fill(new Rect(0, 62, vw, 2), Amber);
+            Fill(new Rect(0, 0, vw, 64), Paper);
+            Fill(new Rect(0, 62, vw, 2), Line);
             float width = Mathf.Min(vw - (narrow ? 28 : 64), 1000);
             float left = (vw - width) * .5f;
-            Mark(left, 20, 1.6f, Amber);
-            ink.Text(new Rect(left + 36, 8, width - 162, 46), title, 24, Paper, true, true);
+            Mark(left, 20, 1.6f, Green);
+            ink.Text(new Rect(left + 36, 8, width - 162, 46), title, 24, Ink, true, true);
             bool exitShop = journalHost == VillageRole.Tailor && adventurePanel == "catalog";
             string back = exitShop ? GameLanguage.Text("상점 닫기", "Leave shop") : GameLanguage.Text("성장 수첩으로", "Growth Journal");
             if (Action(backId, new Rect(left + width - 108, 13, 108, 36), back, !AdventureBusy))
@@ -122,7 +122,7 @@ namespace NoteBuddy.UnityGame
                 evolutionScroll = Vector2.zero;
             }
             var options = state.options ?? Array.Empty<GrowthOption>();
-            bool prepared = !string.IsNullOrEmpty(state.choiceId) && options.Length == 3;
+            bool prepared = !string.IsNullOrEmpty(state.choiceId) && options.Length >= 3;
             var selected = Array.Find(options, o => o != null && o.id == selectedRoute);
             bool enabled = prepared && state.ready && !state.blocked && !AdventureBusy;
             bool stacked = body.width < 730;
@@ -135,11 +135,13 @@ namespace NoteBuddy.UnityGame
                         + GrowthTextHeight(option.description, cardWidth - 36, 15));
             string nextStage = GrowthStageName(state, state.stage + 1);
             string prompt = prepared ? GameLanguage.Text($"{nextStage}에 간직할 모습을 골라 주세요.", $"Choose a look for the {nextStage} stage.") :
-                AdventureBusy ? GameLanguage.Text("세 가지 진화 방향을 펼치는 중…", "Loading the three evolution paths…") : GameLanguage.Text("진화 방향을 아직 불러오지 못했어요.", "Couldn't load the evolution paths.");
+                AdventureBusy ? GameLanguage.Text("진화 방향을 펼치는 중…", "Loading evolution paths…") : GameLanguage.Text("진화 방향을 아직 불러오지 못했어요.", "Couldn't load the evolution paths.");
             float promptHeight = Mathf.Max(38, GrowthTextHeight(prompt, width, 19, true));
             float noticeHeight = GrowthTextHeight(adventureNotice, width, 14);
             float cardsTop = promptHeight + noticeHeight + 12;
-            float cardsHeight = prepared ? (stacked ? height * 3 + 20 : height) : 0;
+            int columns = stacked ? 1 : 3;
+            int rows = (options.Length + columns - 1) / columns;
+            float cardsHeight = prepared ? rows * (height + 10) - 10 : 0;
             Rect viewport = new Rect(body.x, body.y, body.width, Mathf.Max(30, body.height - 59));
             var previousOffset = registrationOffset;
             evolutionScroll = GUI.BeginScrollView(viewport, evolutionScroll,
@@ -153,8 +155,8 @@ namespace NoteBuddy.UnityGame
                 {
                     var option = options[i];
                     if (option == null) continue;
-                    Rect card = new Rect(stacked ? 0 : i * (cardWidth + 10),
-                        cardsTop + (stacked ? i * (height + 10) : 0), cardWidth, height);
+                    Rect card = new Rect((i % columns) * (cardWidth + 10),
+                        cardsTop + (i / columns) * (height + 10), cardWidth, height);
                     if (DrawEvolutionOption(card, option, enabled)) selectedRoute = option.id;
                 }
             GUI.EndScrollView();

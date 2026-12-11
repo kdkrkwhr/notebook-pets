@@ -183,7 +183,6 @@ namespace NoteBuddy.UnityGame
             view.transform.SetParent(transform,false);
             view.tag = "MainCamera";
             view.clearFlags = CameraClearFlags.SolidColor;
-            view.backgroundColor = new Color(.93f,.9f,.805f);
             view.orthographic = true;
             view.nearClipPlane = .1f; view.farClipPlane = 150;
             view.allowHDR = false;
@@ -211,6 +210,20 @@ namespace NoteBuddy.UnityGame
             var ring = marker.AddComponent<MeshRenderer>();
             ring.sharedMaterial = markerPaint; ring.shadowCastingMode = ShadowCastingMode.Off;
             marker.SetActive(false);
+        }
+
+        internal void RefreshNotebookBackdrop()
+        {
+            if (!view || !bookPaper) return;
+            var theme = NotebookTheme.Current;
+            // The home camera tone-maps its paper plane as well as its meshes. Lift dark
+            // paper toward its own frame color so the ruling survives the toe of the curve.
+            float lift = .65f * (1f - theme.Page.maxColorComponent);
+            bookPaper.SetVector("_Paper", Color.Lerp(theme.Paper, theme.Frame, lift));
+            bookPaper.SetVector("_Page", Color.Lerp(theme.Page, theme.Frame, lift * .72f));
+            bookPaper.SetVector("_Grid", Color.Lerp(theme.Grid, theme.Frame, lift));
+            if (desktop) homeBackground = theme.Page;
+            else view.backgroundColor = theme.Page;
         }
 
         internal static Light MakeSun(Transform parent,int mask)
@@ -278,10 +291,11 @@ namespace NoteBuddy.UnityGame
             pet.Animator.ResetFacing(outside ? -14 : -35);
             pet.Pose(0, Vector3.zero);
             stage.localPosition = Vector3.up*(outside ? -.94f : -.63f);
-            bookPaper.SetFloat("_Room",outside ? 0 : 1);
+            RefreshNotebookBackdrop();
             var towardSun = outside ? new Vector3(-8,15,-9) : new Vector3(3,10,-7);
             sun.transform.rotation = Quaternion.LookRotation(-towardSun,Vector3.up);
             visuals.SetZone(zone, room ? room.transform : null);
+            RefreshDaylight();
             yaw = outside ? .39f : .42f; elevation = outside ? .48f : .53f; zoom = 1;
             CameraPose();
             dirty = persist || location != at;
@@ -445,6 +459,7 @@ namespace NoteBuddy.UnityGame
         public void FinishCare(bool accepted)
         {
             if (!InteractionBusy || (accepted && carePhase != CarePhase.AwaitingResult)) return;
+            bool sleeping = accepted && careAction == "sleep";
             bool meal=accepted && food;
             bool happy = accepted && careAction != "sleep";
             EndCare();
@@ -454,6 +469,7 @@ namespace NoteBuddy.UnityGame
                 if(meal) juice.CelebrateMeal(pet);
                 effects.Emit(PetCareEffects.Symbol.Heart, BubbleAnchorPosition, view);
             }
+            else effects.Emit(sleeping ? PetCareEffects.Symbol.Sleep : PetCareEffects.Symbol.Question, BubbleAnchorPosition, view);
             if (desktop && location.sqrMagnitude > .001f) route.Add(Vector2.zero);
         }
 
@@ -480,15 +496,17 @@ namespace NoteBuddy.UnityGame
             if(!pet || ActivityBlocked || HousingEditing || InteractionBusy) return;
             if(!desktop) { StopWalking(); chatCloseup=3.3f; }
             pet.Animator.Listen();
-            effects.Emit(PetCareEffects.Symbol.Alert,BubbleAnchorPosition,view);
+            effects.Emit(PetCareEffects.Symbol.Question,BubbleAnchorPosition,view);
         }
 
-        public void TalkReaction()
+        public void TalkReaction(string line, int bond)
         {
             if (HousingEditing || ActivityBlocked || !isActiveAndEnabled || !pet || InteractionBusy) return;
             pet.Animator.Listen();
             if(!desktop) chatCloseup=1.6f;
-            effects.Emit(PetCareEffects.Symbol.Spark,BubbleAnchorPosition,view);
+            var symbol = !string.IsNullOrEmpty(line) && line.TrimEnd().EndsWith("?") ? PetCareEffects.Symbol.Question :
+                bond >= 60 ? PetCareEffects.Symbol.Heart : PetCareEffects.Symbol.Note;
+            effects.Emit(symbol,BubbleAnchorPosition,view);
         }
 
         private void Go(Vector2 end,bool throughDoor)
@@ -556,6 +574,8 @@ namespace NoteBuddy.UnityGame
             if(site) Visit(site);
         }
 
+        internal Func<VillageRole, string> FriendshipCaption;
+
         private void BeginGreeting(VillageNpcInteractable site)
         {
             if (speakingSite || afterFarewell != null) return;
@@ -563,6 +583,8 @@ namespace NoteBuddy.UnityGame
             StopWalking();
             if (!site.HasActor) { VillageRequested?.Invoke(site.Role); return; }
             var text = site.Greeting(villageLevel, villageHasGear, villageAffordable, villageEligibleTip, villageRecommendedItem);
+            string caption = FriendshipCaption?.Invoke(site.Role);
+            if (!string.IsNullOrEmpty(caption)) text += "\n" + caption;
             PresentVillageLine(site, text, true, site.Role == VillageRole.Mayor && villageEligibleTip);
         }
 
@@ -716,9 +738,21 @@ namespace NoteBuddy.UnityGame
             return true;
         }
 
+        internal Func<float> LightingHour = () => (float)DateTime.Now.TimeOfDay.TotalHours;
+        private float nextLightUpdate;
+
+        private void RefreshDaylight()
+        {
+            var lighting = AtelierDaylight.At(LightingHour());
+            visuals.SetDaylight(lighting);
+            if (village) village.SetDaylight(lighting);
+            nextLightUpdate = Time.unscaledTime + .5f;
+        }
+
         private void Update()
         {
             if (!pet || Zone == null) return;
+            if (Time.unscaledTime >= nextLightUpdate) RefreshDaylight();
             if (UpdatePhotoCapture()) return;
             if (evolution != null) { AdvanceEvolution(); return; }
             float dt = Mathf.Min(Time.deltaTime,.12f);
@@ -823,7 +857,7 @@ namespace NoteBuddy.UnityGame
             float previousStride = pet.Animator.StridePhase;
             pet.Pose(dt,velocity, InteractionBusy ? null : view);
             if (!desktop && !pet.Hovers && pet.Animator.StridePhase < previousStride && velocity.sqrMagnitude > .0001f)
-                AtelierAudio.Current?.Footstep();
+                AtelierAudio.Current?.Footstep(Paths.FootstepSurface(location));
             effects.Step(dt, view);
         }
 

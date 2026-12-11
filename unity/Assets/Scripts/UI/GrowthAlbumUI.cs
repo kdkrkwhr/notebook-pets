@@ -127,7 +127,7 @@ namespace NoteBuddy.UnityGame
         {
             Frame(area, DarkLine, Mint, 10);
             Rect pose = new Rect(area.x + 8, area.y + 8, area.width - 16, area.height - 47);
-            DrawGraphPaper(pose, Hex("D4E0CD"), 24);
+            DrawGraphPaper(pose, NotebookTheme.Current.Grid, 24);
             Register("album.preview", pose);
             var e = Event.current;
             int id = GUIUtility.GetControlID("album.preview".GetHashCode(), FocusType.Passive, pose);

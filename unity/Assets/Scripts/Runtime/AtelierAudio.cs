@@ -6,12 +6,18 @@ namespace NoteBuddy.UnityGame
     [DisallowMultipleComponent]
     public sealed class AtelierAudio : MonoBehaviour
     {
-        [SerializeField] private AudioClip yardLoop, roomLoop;
+        [SerializeField] private AudioClip yardLoop, roomLoop, villageLoop, dungeonLoop, photoLoop;
         [SerializeField] private AudioClip click, bubble, stepA, stepB, feed, pet, play, sleep, birth;
         [SerializeField, Range(0f, 1f)] private float musicVolume = .5f;
         [SerializeField, Range(.05f, 3f)] private float fadeSeconds = .85f;
-        private AudioSource yard, room, effects, wanted;
-        private float yardLevel, roomLevel;
+        [SerializeField] private AudioClip woodA, woodB, bridgeA, bridgeB, snack, place, turn;
+        private AudioSource[] tracks;
+        private float[] levels;
+        private AudioSource effects;
+        private int wanted = -1;
+        private string preferenceKey;
+        internal float MusicVolume => musicVolume;
+        internal float EffectsVolume => effects.volume;
         private bool secondStep;
 
         public static AtelierAudio Current { get; private set; }
@@ -20,9 +26,13 @@ namespace NoteBuddy.UnityGame
         private void Awake()
         {
             Current = this;
-            yard = MakeSource(yardLoop);
-            room = MakeSource(roomLoop);
+            string profile = Environment.GetEnvironmentVariable("NOTEBUDDY_UNITY_STORE");
+            preferenceKey = "atelier.audio.v1" + (string.IsNullOrEmpty(profile) ? "" : "." + Hash128.Compute(System.IO.Path.GetFullPath(profile)));
+            tracks = new[] { MakeSource(roomLoop), MakeSource(yardLoop), MakeSource(villageLoop), MakeSource(dungeonLoop), MakeSource(photoLoop) };
+            levels = new float[tracks.Length];
+            musicVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(preferenceKey + ".music", musicVolume));
             effects = MakeSource(null);
+            effects.volume = Mathf.Clamp01(PlayerPrefs.GetFloat(preferenceKey + ".effects", 1f));
         }
 
         private AudioSource MakeSource(AudioClip loop)
@@ -36,30 +46,39 @@ namespace NoteBuddy.UnityGame
             return source;
         }
 
-        public void SetHome(string zone)
+        internal enum Place { Silent = -1, Room, Yard, Village, Dungeon, Photo }
+        internal Place CurrentPlace => (Place)wanted;
+
+        internal void SetPlace(Place place)
         {
-            var next = zone == "yard" ? yard : zone == "room" ? room : null;
+            int next = (int)place;
             if (wanted == next) return;
             wanted = next;
-            if (wanted && !wanted.isPlaying)
-            {
-                wanted.Play();
-                PlaybackStarted?.Invoke(wanted.clip);
-            }
+            if (next < 0 || !tracks[next].clip || tracks[next].isPlaying) return;
+            tracks[next].Play();
+            PlaybackStarted?.Invoke(tracks[next].clip);
+        }
+
+        internal void SetVolumes(float music, float sfx)
+        {
+            music = Mathf.Clamp01(music);
+            sfx = Mathf.Clamp01(sfx);
+            if (music == musicVolume && sfx == effects.volume) return;
+            musicVolume = music;
+            effects.volume = sfx;
+            PlayerPrefs.SetFloat(preferenceKey + ".music", music);
+            PlayerPrefs.SetFloat(preferenceKey + ".effects", sfx);
         }
 
         private void Update()
         {
             float delta = Time.unscaledDeltaTime / fadeSeconds;
-            Fade(yard, ref yardLevel, delta);
-            Fade(room, ref roomLevel, delta);
-        }
-
-        private void Fade(AudioSource track, ref float level, float delta)
-        {
-            level = Mathf.MoveTowards(level, track == wanted ? 1f : 0f, delta);
-            track.volume = level * musicVolume;
-            if (track != wanted && level == 0f && track.isPlaying) track.Stop();
+            for (int i = 0; i < tracks.Length; i++)
+            {
+                levels[i] = Mathf.MoveTowards(levels[i], i == wanted ? 1f : 0f, delta);
+                tracks[i].volume = Mathf.Sin(levels[i] * Mathf.PI * .5f) * musicVolume;
+                if (levels[i] == 0f && i != wanted && tracks[i].isPlaying) tracks[i].Stop();
+            }
         }
 
         private void OneShot(AudioClip clip, float volume)
@@ -73,17 +92,25 @@ namespace NoteBuddy.UnityGame
         public void Bubble() => OneShot(bubble, .48f);
         public void Birth() => OneShot(birth, .8f);
 
-        public void Footstep()
+        internal enum Surface { Grass, Wood, Bridge }
+
+        internal void Footstep(Surface surface)
         {
-            OneShot(secondStep ? stepB : stepA, .27f);
+            var clip = surface == Surface.Wood ? (secondStep ? woodB : woodA) :
+                surface == Surface.Bridge ? (secondStep ? bridgeB : bridgeA) : (secondStep ? stepB : stepA);
+            OneShot(clip, .27f);
             secondStep = !secondStep;
         }
+
+        internal void PlaceFurniture() => OneShot(place, .48f);
+        internal void TurnFurniture() => OneShot(turn, .40f);
 
         public void Care(string action)
         {
             switch (action)
             {
-                case "feed": case "snack": OneShot(feed, .68f); break;
+                case "feed": OneShot(feed, .68f); break;
+                case "snack": OneShot(snack, .64f); break;
                 case "pet": OneShot(pet, .68f); break;
                 case "play": OneShot(play, .68f); break;
                 case "sleep": OneShot(sleep, .6f); break;

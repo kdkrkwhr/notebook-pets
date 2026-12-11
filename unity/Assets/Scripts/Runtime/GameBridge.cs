@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
+using Newtonsoft.Json;
 using UnityEngine;
 
 namespace NoteBuddy.UnityGame
@@ -14,7 +15,7 @@ namespace NoteBuddy.UnityGame
         public string requestId, action, message;
         public string choiceId, routeId, dungeonId, sourceStore;
         public string itemId, day, turnId, speaker;
-        public string workId, mode, rating;
+        public string workId, mode, rating, jobId, feedback, resident;
         public int cellX, cellZ, rotation, revision;
         public int stage;
         public float x, z;
@@ -38,12 +39,13 @@ namespace NoteBuddy.UnityGame
     public sealed class AiProfile
     {
         public string path = "", model = "";
+        [NonSerialized] public string connectionStatus;
     }
 
     [Serializable]
     public sealed class AiSettings
     {
-        public string active = "claude";
+        public string active = "claude", mode = "basic";
         public AiProfile claude = new AiProfile(), codex = new AiProfile();
         public AiProfile Profile(string key) => key == "codex" ? codex : claude;
     }
@@ -63,6 +65,9 @@ namespace NoteBuddy.UnityGame
         public int awardedCoins, awardedXp;
         public MemoryNotebookState memories;
         public bool accepted, needsNewRequest, needsAiDesign, canRemap;
+        public int mapperVersion;
+        public bool basicReply;
+        public string connectionStatus;
         public string line;
         public string error, phase, name, species, element, recipeJson, image, zone, draftId, notebookId, backupName;
         public float x, z;
@@ -72,6 +77,10 @@ namespace NoteBuddy.UnityGame
     {
         private static readonly object PositionLock = new object();
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
+        // A CLI probe can finish while Unity is shutting down. Workers must not enter the native serializer.
+        private static readonly JsonSerializerSettings WireSettings = new JsonSerializerSettings {
+            NullValueHandling = NullValueHandling.Ignore, DateParseHandling = DateParseHandling.None
+        };
         private static string toolPath, storePath, sourceStore, identity;
         public static bool Laboratory { get; private set; }
         internal static string ProfileDirectory { get { Configure(); return storePath; } }
@@ -185,14 +194,14 @@ namespace NoteBuddy.UnityGame
                     Task.WaitAll(output, diagnostic);
                     if (string.IsNullOrWhiteSpace(output.Result) || output.Result.Length > 24000000)
                         return Failed(GameLanguage.Text("버디 도구에서 결과를 읽을 수 없습니다.", "Could not read the reply from BuddyService."));
-                    var result = JsonUtility.FromJson<GameReply>(output.Result);
+                    var result = JsonConvert.DeserializeObject<GameReply>(output.Result, WireSettings);
                     if (!string.IsNullOrEmpty(result?.backupWarning))
                         System.Threading.Interlocked.Exchange(ref backupNotice, result.backupWarning);
                     return result ?? Failed(GameLanguage.Text("버디 도구의 응답 형식을 확인해 주세요.", "BuddyService returned an unreadable reply."));
                 }
             }
             catch (Exception e) when (e is IOException || e is System.ComponentModel.Win32Exception ||
-                                       e is ArgumentException || e is InvalidOperationException || e is AggregateException)
+                                       e is ArgumentException || e is InvalidOperationException || e is AggregateException || e is JsonException)
             {
                 return Failed(GameLanguage.Text("버디 도구를 실행하거나 응답을 읽지 못했습니다.", "Could not start BuddyService or read its reply."));
             }
@@ -220,7 +229,7 @@ namespace NoteBuddy.UnityGame
                     if (next == null) { writer = Task.CompletedTask; return; }
                     queued = null;
                 }
-                var result = Invoke(JsonUtility.ToJson(next), 20000);
+                var result = Invoke(JsonConvert.SerializeObject(next, WireSettings), 20000);
                 lock (PositionLock)
                 {
                     if (next.draftId != identity) continue;

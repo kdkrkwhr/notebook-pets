@@ -43,6 +43,7 @@ class BuddyTests(unittest.TestCase):
         self.scratch = tempfile.TemporaryDirectory()
         self.addCleanup(self.scratch.cleanup)
         self.root = Path(self.scratch.name)
+        service.handle(self.root, dict(op='set-ai', provider='claude'))
         self.infer = Mock(return_value=json.dumps(recipe(), ensure_ascii=False))
         self.request = dict(op='analyze', image=drawing(), provider='claude')
 
@@ -69,16 +70,11 @@ class BuddyTests(unittest.TestCase):
     def reset_request(self, saved):
         return dict(op='reset', notebookId=saved['notebookId'], draftId=saved['draftId'], expectedPhase=saved['phase'])
 
-    def test_birth_requires_ai_and_reuses_the_accepted_design(self):
+    def test_ai_birth_uses_selected_profile_and_reuses_the_accepted_design(self):
         with self.assertRaises(ValueError):
             self.call(dict(self.request, offlineDesign=True, localDesign=json.dumps(recipe())))
         self.infer.assert_not_called()
         self.call(dict(op='set-ai', provider='codex', model='vision-model'))
-        self.infer.side_effect = ValueError('provider unavailable')
-        with self.assertRaisesRegex(ValueError, 'provider unavailable'):
-            self.call(self.request)
-        self.assertEqual('empty', self.call(dict(op='load'))['phase'])
-        self.infer.side_effect = None
         draft = self.call(self.request)
         self.assertFalse(draft['needsAiDesign'])
         self.assertEqual('modular-v1', json.loads(draft['recipeJson'])['designSource'])
@@ -88,7 +84,7 @@ class BuddyTests(unittest.TestCase):
         self.assertEqual(draft, self.call(self.request))
         born = self.call(self.confirm(draft))
         self.assertEqual(born, self.call(dict(op='load')))
-        self.assertEqual(self.infer.call_count, 2)
+        self.assertEqual(self.infer.call_count, 1)
 
     def test_redraw_uses_saved_original_and_recovers_without_another_model_call(self):
         draft = self.call(self.request)
@@ -222,8 +218,8 @@ class BuddyTests(unittest.TestCase):
     def test_unconfirmed_chat_is_never_reissued_by_request_replay(self):
         born = self.call(self.confirm(self.call(self.request)))
         req = dict(op='chat', notebookId=born['notebookId'], draftId=born['draftId'], message='안녕', requestId='failed')
-        chat = Mock(side_effect=ValueError('로그인을 확인해 주세요.'))
-        with self.assertRaisesRegex(ValueError, '로그인'):
+        chat = Mock(side_effect=RuntimeError('interrupted process'))
+        with self.assertRaisesRegex(RuntimeError, 'interrupted'):
             service.handle(self.root, req, chat=chat)
         with self.assertRaisesRegex(ValueError, '이미 전송'):
             service.handle(self.root, req, chat=chat)
@@ -231,16 +227,18 @@ class BuddyTests(unittest.TestCase):
         self.assertTrue(self.child(req)['needsNewRequest'])
         self.assertEqual(self.child(dict(op='load'))['care'], born['care'])
 
-    def test_failed_cli_preflight_can_retry_same_message_after_settings_change(self):
+    def test_failed_cli_preflight_keeps_local_answer_after_settings_change(self):
         born = self.call(self.confirm(self.call(self.request)))
         req = dict(op='chat', notebookId=born['notebookId'], draftId=born['draftId'], message='안녕', requestId='safe')
         self.call(dict(op='set-ai', provider='codex'))
         missing = self.child(req)
-        self.assertFalse(missing['ok'])
-        self.assertIn('CLI', missing['error'])
+        self.assertTrue(missing['ok'] and missing['basicReply'])
         self.assertFalse(missing.get('needsNewRequest'))
         self.call(dict(op='set-ai', provider='claude'))
-        reply = service.handle(self.root, req, chat=Mock(return_value='안녕!'))
+        ai = Mock(return_value='안녕!')
+        reply = service.handle(self.root, req, chat=ai)
+        self.assertEqual(reply, missing)
+        ai.assert_not_called()
         self.assertTrue(reply['accepted'])
         self.assertEqual(self.child(req), reply)
 
@@ -416,10 +414,13 @@ class BuddyTests(unittest.TestCase):
                      dict(recipe(), tailPart='Shell'), dict(recipe(), accentColor='red')]:
             self.infer.return_value = json.dumps(item)
             calls = self.infer.call_count
-            with self.assertRaises(ValueError):
-                self.call(bad)
+            fallback = self.call(bad)
+            self.assertEqual(fallback['mapperVersion'], 1)
             self.assertEqual(self.infer.call_count, calls + 1)
-            self.assertEqual(self.call({'op': 'load'}), saved)
+            self.assertEqual(self.call({'op': 'load'}), fallback)
+            self.assertEqual(self.call(self.request), saved)
+            # A distinct valid PNG exercises the next malformed model response.
+            bad['image'] = drawing((calls, 120, 8))
         for invalid in [dict(self.request, image='not-base64!'), dict(self.request, image=drawing('white')),
                         dict(self.request, provider='invalid'), dict(self.confirm(saved), species='alien')]:
             calls = self.infer.call_count

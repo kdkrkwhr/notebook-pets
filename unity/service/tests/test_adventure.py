@@ -288,9 +288,15 @@ class AdventureTests(unittest.TestCase):
         for outcome, odds in [('lose', (0, .2)), ('draw', (0, 0))]:
             entered = self.act(buddy, 'debug-enter', dungeonId='hellgate', lab=True)
             token = entered['adventure']['expedition']['choiceId']
-            req = self.request(buddy, 'risk' if outcome == 'lose' else 'safe', choiceId=token)
+            # Pin the damage branch: trap HP loss also decides a timed-out fight at equal HP ratios.
+            with closing(sqlite3.connect(self.lab / service.DB_NAME)) as db, db:
+                core = json.loads(db.execute('SELECT core FROM companion').fetchone()[0])
+                core['dungeons']['expedition']['event'] = 'trap'
+                db.execute('UPDATE companion SET core=? WHERE slot=1', (json.dumps(core),))
+            has_trap = outcome == 'lose'
+            req = self.request(buddy, 'risk' if has_trap else 'safe', choiceId=token)
             self.dice.call, self.dice.combat = 0, odds
-            self.dice.script = [.1] if outcome == 'lose' else []
+            self.dice.script = [.1] if has_trap else []
             with closing(sqlite3.connect(self.lab / service.DB_NAME)) as db:
                 db.execute("""CREATE TRIGGER fail_receipt BEFORE INSERT ON adventure_receipts
                               BEGIN SELECT RAISE(ABORT, 'injected storage failure'); END""")
@@ -299,7 +305,7 @@ class AdventureTests(unittest.TestCase):
                 self.assertEqual(self.open_lab()['adventure']['expedition']['choiceId'], token)
                 db.execute('DROP TRIGGER fail_receipt')
             self.dice.call = 0
-            self.dice.script = [.1] if outcome == 'lose' else []
+            self.dice.script = [.1] if has_trap else []
             result = service.handle(self.lab, req, lab=True)
             run = result['adventure']['lastRun']
             self.assertEqual((run['outcome'], run['itemId'], run['coins'], result['adventure']['coins']), (outcome, '', 0, 0))
@@ -310,14 +316,15 @@ class AdventureTests(unittest.TestCase):
         for expected in ('일반', '일반', '일반', '희귀', ''):
             expedition = self.act(buddy, 'debug-enter', dungeonId='dreamforest', lab=True)['adventure']['expedition']
             for room in range(expedition['roomCount']):
-                # The risk path may award immediate coins even before the guardian.
-                self.dice.script = [.9]
+                # The reward depends on the room offer; pass costly offers on this collections run.
+                self.dice.script = [.9] if expedition['eventName'] in ('fork','trap','thorns') else []
                 self.dice.call = 0
                 token = expedition['choiceId']
-                state = self.act(buddy, 'risk', choiceId=token, lab=True)['adventure']
+                bonus = expedition['eventName'] in ('fork', 'trap', 'sanctuary', 'shrine', 'thorns')
+                state = self.act(buddy, 'risk' if bonus else 'safe', choiceId=token, lab=True)['adventure']
                 run = state['lastRun']
                 self.assertEqual(run['outcome'], 'win')
-                self.assertEqual(run['coins'], 12 if run['complete'] else 2)
+                self.assertEqual(run['coins'], (10 if run['complete'] else 0) + (2 if bonus else 0))
                 if run['complete']:
                     self.assertEqual(run['itemRarity'], expected)
                     self.assertEqual(bool(run['itemId']), bool(expected))

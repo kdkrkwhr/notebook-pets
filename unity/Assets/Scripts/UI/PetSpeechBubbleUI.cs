@@ -32,6 +32,12 @@ namespace NoteBuddy.UnityGame
         public event Action Spoke;
         public Rect ScreenBounds { get; private set; }
 
+        internal void RefreshTheme()
+        {
+            if (label) label.color = BookInk.Ink;
+            if (paper) paper.SetVerticesDirty();
+        }
+
         internal void SetPhotoHidden(bool hidden)
         {
             if (hidden == photoHidden) return;

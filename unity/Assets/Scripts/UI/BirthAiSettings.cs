@@ -8,6 +8,32 @@ namespace NoteBuddy.UnityGame
     public sealed partial class BirthScreen
     {
         private static string AiLabel(string key) => key == "codex" ? "Codex" : "Claude Code";
+        private bool BasicMode => settings.mode != "ai";
+
+        private string ConnectionLabel(string key)
+        {
+            string state = settings.Profile(key).connectionStatus;
+            string text = state switch {
+                "ready" => GameLanguage.Text("사용 가능","Ready"),
+                "missing" => GameLanguage.Text("미설치","Not installed"),
+                "signed-out" => GameLanguage.Text("로그인 필요","Sign in"),
+                "error" => GameLanguage.Text("확인 실패","Check failed"),
+                _ => GameLanguage.Text("확인 중","Checking")
+            };
+            return AiLabel(key) + " · " + text;
+        }
+
+        private async Task ProbeSavedProfile(string key)
+        {
+            AiProfile profile = settings.Profile(key);
+            profile.connectionStatus = null;
+            try
+            {
+                var reply = await GameBridge.CallAsync(new GameRequest { op="check-ai", provider=key, cliPath=profile.path });
+                if (profile.connectionStatus == null) profile.connectionStatus = reply.connectionStatus ?? "error";
+            }
+            catch (Exception) { if (profile.connectionStatus == null) profile.connectionStatus = "error"; }
+        }
 
         private void EditProfile(string key)
         {
@@ -23,7 +49,10 @@ namespace NoteBuddy.UnityGame
         {
             EditProfile(settings.active);
             settingsScroll = Vector2.zero;
+            themePickerOpen = false;
             settingsOpen = true;
+            _ = ProbeSavedProfile("claude");
+            _ = ProbeSavedProfile("codex");
         }
 
         private void DrawLanguageToggle(string id, Rect bounds)
@@ -60,7 +89,7 @@ namespace NoteBuddy.UnityGame
             finally { working = null; }
         }
 
-        private async Task ApplySettings(bool check)
+        private async Task ApplySettings(bool check, bool basic = false)
         {
             if (IsBusy) return;
             working = check ? "check-ai" : "set-ai";
@@ -68,8 +97,9 @@ namespace NoteBuddy.UnityGame
             try
             {
                 var reply = await GameBridge.CallAsync(new GameRequest { op = working, provider = settingsProvider,
-                    cliPath = settingsPath.Trim(), model = settingsModel.Trim() });
+                    cliPath = (settingsPath ?? "").Trim(), model = (settingsModel ?? "").Trim(), mode = basic ? "basic" : "ai" });
                 if (this == null) return;
+                if (check) settings.Profile(settingsProvider).connectionStatus = reply.connectionStatus ?? "error";
                 if (!reply.ok) throw new InvalidOperationException(reply.error);
                 if (check) settingsStatus = AiLabel(settingsProvider) + GameLanguage.Text(" 설치 및 로그인 확인 완료", " is installed and signed in.");
                 else
@@ -86,7 +116,7 @@ namespace NoteBuddy.UnityGame
 
         private string SettingField(string id, Rect box, string value, int limit)
         {
-            Frame(box, GUI.GetNameOfFocusedControl() == id ? Green : Line, Color.white, 5);
+            Frame(box, GUI.GetNameOfFocusedControl() == id ? Green : Line, Snow, 5);
             Register(id, box);
             GUI.SetNextControlName(id);
             var style = ink.Style(15);

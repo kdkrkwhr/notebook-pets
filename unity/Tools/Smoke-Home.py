@@ -66,6 +66,7 @@ class HomeSmoke(driver.AdventureSmoke):
         assert buddy['phase'] == 'born'
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'service'))
         import buddy_service
+        buddy_service.handle(lab, dict(op='set-ai', provider='claude'), lab=True)
         chat = dict(op='chat', notebookId=buddy['notebookId'], draftId=buddy['draftId'],
                     requestId='home-test-quote', message='오늘은 어디에 쉴까?')
         response = buddy_service.handle(lab, chat, chat=lambda *args: '튤립 옆에 앉으면 봄 냄새가 나.', lab=True)
@@ -127,8 +128,15 @@ class HomeSmoke(driver.AdventureSmoke):
         return self.saved('nest',5,7,0,state['housingRevision']+1)
 
     def memories(self):
+        self.desktop.focus(self.hwnd)
         s = self.observe(lambda v: v['frameVisible'] and v['zone']=='room', 'wall frame')
-        self.click_at(s,*point(s['frameScreen']))
+        self.desktop.move(self.hwnd, s, *point(s['frameScreen']))
+        time.sleep(.15)
+        self.desktop.mouse(True)
+        try:
+            time.sleep(.12)
+        finally:
+            self.desktop.mouse(False)
         self.observe(lambda v: v['adventurePage']=='memories' and v['memoryReady'] and not v['memoryError'],
                      'open the notebook by clicking the wall frame')
         for index in range(4):
@@ -144,7 +152,8 @@ class HomeSmoke(driver.AdventureSmoke):
                 self.observe(lambda v: any(c['id'] == 'memories.remove.home-test-quote.buddy' for c in v['controls']),
                              'saved dialogue from the recent conversation')
                 self.click('memories.saved')
-                assert self.hit(self.state(), 'memories.remove.home-test-quote.buddy')
+                self.observe(lambda v: any(c['id'] == 'memories.remove.home-test-quote.buddy' for c in v['controls']),
+                             'saved dialogue visible on the saved tab')
             time.sleep(.23)
             self.capture('memory-tab-'+str(index+1))
         self.click('memories.home')
@@ -181,6 +190,9 @@ class HomeSmoke(driver.AdventureSmoke):
         assert set(expected)=={'desk','nest','yard-tulips'} and s['housingCoins']==10
         self.return_home()
         self.capture('room-decorated')
+        audio_log = (self.run_dir / f'player-{self.launches}.log').read_text('utf-8', errors='replace')
+        for clip in ('sfx_furniture_turn', 'sfx_furniture_place'):
+            assert '[Audio probe] ' + clip in audio_log, clip
         self.stop()
         restored = self.launch('born')
         assert restored['zone']=='room' and restored['nestVisible'] and restored['draftId']==first['draftId']
@@ -200,6 +212,8 @@ def main():
     parser.add_argument('--out', required=True, type=Path)
     args = parser.parse_args()
     game = HomeSmoke(args.player,args.out)
+    # World drag reads the physical cursor. Focus the isolated test window before sending input.
+    game.desktop.focus = driver.player_smoke.Desktop.focus.__get__(game.desktop)
     try:
         result = game.run()
         (game.out/'home-results.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')

@@ -2,6 +2,18 @@
 import {readFile, writeFile} from 'node:fs/promises';
 import {items} from '../../anna/bundle/items.mjs';
 import {chapters, outcomes, settings} from '../../anna/bundle/journey-stories.mjs';
+import {themes} from '../../anna/bundle/themes.mjs';
+
+async function exportJson(path, value) {
+  const content = JSON.stringify(value, null, 2) + '\n';
+  if (process.argv.includes('--check')) {
+    if ((await readFile(path, 'utf8')).replaceAll('\r\n', '\n') !== content) {
+      throw Error(`Regenerate ${path.pathname} with node unity/service/export_catalog.mjs`);
+    }
+  } else {
+    await writeFile(path, content);
+  }
+}
 
 for (const [language, index] of [['en', 0], ['ko', 1]]) {
   const catalog = {
@@ -18,12 +30,21 @@ for (const [language, index] of [['en', 0], ['ko', 1]]) {
     }])),
   };
   const path = new URL(`./catalog_${language}.json`, import.meta.url);
-  const content = JSON.stringify(catalog, null, 2) + '\n';
-  if (process.argv.includes('--check')) {
-    if ((await readFile(path, 'utf8')).replaceAll('\r\n', '\n') !== content) {
-      throw Error(`Regenerate ${path.pathname} with node unity/service/export_catalog.mjs`);
-    }
-  } else {
-    await writeFile(path, content);
-  }
+  await exportJson(path, catalog);
 }
+
+// The Windows theme picker uses the same localized titles and palette swatches as the original notebook.
+const css = await readFile(new URL('../../anna/bundle/themes.css', import.meta.url), 'utf8');
+const palettes = themes.map(({id, en, ko}) => {
+  const colors = {};
+  for (const block of css.matchAll(/\[data-palette="([^"]+)"\]\s*\{([^{}]+)\}/g)) {
+    if (block[1] !== id) continue;
+    for (const [_, role, color] of block[2].matchAll(/--([\w-]+):(#\w+)/g)) colors[role] = color;
+  }
+  for (const role of ['page','paper','grid','frame','ink','muted','green','gold','surface','hover',
+                      'user-surface','action','action-hover','action-ink','danger-surface','danger-ink']) {
+    if (!colors[role]) throw Error(`Missing ${role} in ${id}`);
+  }
+  return {id, en: en[0], ko: ko[0], colors};
+});
+await exportJson(new URL('../Assets/Resources/NotebookThemes.json', import.meta.url), palettes);

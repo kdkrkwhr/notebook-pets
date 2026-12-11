@@ -22,7 +22,7 @@ def main():
                '--distpath', str(dist), '--specpath', scratch,
                '--workpath', str(Path(scratch) / 'work'), '--paths', str(repo / 'engine'),
                '--paths', str(repo), '--exclude-module', 'tkinter', '--log-level', 'WARN']
-        for source in ('game_data.json', 'image_prompts.json'):
+        for source in ('game_data.json', 'image_prompts.json', 'offline_dialogue.json', 'offline_work.json'):
             cmd += ['--add-data', f'{repo / "data" / source}:data']
         cmd += ['--add-data', f'{repo / "unity/Assets/Resources/ModularBuddyCatalog.json"}:.',
                 '--add-data', f'{here / "catalog_ko.json"}:.',

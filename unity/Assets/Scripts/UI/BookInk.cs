@@ -7,16 +7,21 @@ namespace NoteBuddy.UnityGame
     // Paper, type and the small stationery symbols shared by the studio and the in-world overlay.
     internal sealed class BookInk : IDisposable
     {
-        public static readonly Color Forest = Hex("233E37"), Ink = Hex("263D35"), Dim = Hex("546B5C");
-        public static readonly Color Sage = Hex("E0E7D9"), Paper = Hex("FCFAF1"), Line = Hex("C6D0BE");
-        public static readonly Color DarkLine = Hex("92A58E"), Amber = Hex("EABF76"), Green = Hex("35644C");
-        public static readonly Color Mint = Hex("E5EEDF"), Snow = Color.white;
+        public static Color Forest => NotebookTheme.Current.Ink;
+        public static Color Ink => NotebookTheme.Current.Ink;
+        public static Color Dim => NotebookTheme.Current.Muted;
+        public static Color Sage => NotebookTheme.Current.Page;
+        public static Color Paper => NotebookTheme.Current.Paper;
+        public static Color Line => NotebookTheme.Current.Frame;
+        public static Color DarkLine => Color.Lerp(Line, Ink, .28f);
+        public static Color Amber => NotebookTheme.Current.Gold;
+        public static Color Green => NotebookTheme.Current.Accent;
+        public static Color Mint => NotebookTheme.Current.Selection;
+        public static Color Snow => NotebookTheme.Current.Surface;
         private readonly Font sans = Font.CreateDynamicFontFromOSFont(new[] {
             "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", "UnDotum", "Arial Unicode MS", "Arial"
         }, 24);
-        private readonly Font serif = Font.CreateDynamicFontFromOSFont(new[] {
-            "Batang", "바탕", "Noto Serif CJK KR", "AppleMyungjo", "Malgun Gothic", "Noto Sans CJK KR", "Georgia"
-        }, 36);
+        private readonly Font pixel = Resources.Load<Font>("NotebookType/Galmuri11");
         private readonly Dictionary<(int, bool, bool, TextAnchor, bool), GUIStyle> styles =
             new Dictionary<(int, bool, bool, TextAnchor, bool), GUIStyle>();
 
@@ -32,7 +37,7 @@ namespace NoteBuddy.UnityGame
             var key = (size, bold, display, anchor, wrap);
             if (styles.TryGetValue(key, out GUIStyle result)) return result;
             result = new GUIStyle {
-                font = display && serif != null ? serif : sans, fontSize = size,
+                font = (display || bold) && pixel ? pixel : sans, fontSize = size,
                 fontStyle = bold ? FontStyle.Bold : FontStyle.Normal, alignment = anchor,
                 wordWrap = wrap, clipping = TextClipping.Clip, richText = false
             };
@@ -99,7 +104,6 @@ namespace NoteBuddy.UnityGame
         public void Dispose()
         {
             if (sans != null) UnityEngine.Object.Destroy(sans);
-            if (serif != null && serif != sans) UnityEngine.Object.Destroy(serif);
         }
     }
 }

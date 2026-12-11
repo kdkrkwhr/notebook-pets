@@ -8,7 +8,7 @@ namespace NoteBuddy.UnityGame
 {
     public sealed partial class BirthScreen
     {
-        private async Task PickImage()
+        private async Task PickImage(string selectedPath = null)
         {
             if (IsBusy) return;
             working = "import";
@@ -16,7 +16,7 @@ namespace NoteBuddy.UnityGame
             {
                 await Task.Yield();
                 if (this == null) return;
-                string path = ImportDrawing.Pick();
+                string path = selectedPath ?? ImportDrawing.Pick();
                 if (path == null) return;
                 string encoded = await Task.Run(() => Convert.ToBase64String(File.ReadAllBytes(path)));
                 if (this == null) return;
@@ -38,9 +38,9 @@ namespace NoteBuddy.UnityGame
 
         private void DrawUpload(Rect board)
         {
-            Frame(board, DarkLine, Hex("CCD9C5"), 12);
+            Frame(board, DarkLine, Snow, 5);
             Rect mat = Inset(board, 11);
-            DrawGraphPaper(mat, Hex("BECDB7"), 17);
+            DrawGraphPaper(mat, NotebookTheme.Current.Grid, 17);
             if (uploaded != null)
             {
                 Rect inner = Inset(mat, 23);

@@ -57,6 +57,12 @@ namespace NoteBuddy.UnityGame
             }
         }
 
+        internal AtelierAudio.Surface FootstepSurface(Vector2 at)
+        {
+            if (!outside) return AtelierAudio.Surface.Wood;
+            return at.x < 8.1f && Height(at) > 0f ? AtelierAudio.Surface.Bridge : AtelierAudio.Surface.Grass;
+        }
+
         public float Height(Vector2 at)
         {
             if (outside && at.x >= 22f) return VillageLayout.Height(at.x);

@@ -61,12 +61,13 @@ namespace NoteBuddy.UnityGame
         private async void StartHudChecks()
         {
             string[] args = Environment.GetCommandLineArgs();
-            if (Array.IndexOf(args, "-notebuddy-hud-check") < 0) return;
+            bool offlineCheck = Array.IndexOf(args, "-notebuddy-offline-check") >= 0;
+            if (!offlineCheck && Array.IndexOf(args, "-notebuddy-hud-check") < 0) return;
             try
             {
                 string source = Path.GetFullPath(Environment.GetEnvironmentVariable("NOTEBUDDY_UNITY_STORE") ?? ".");
                 string token = Environment.GetEnvironmentVariable("NOTEBUDDY_HUD_TOKEN");
-                if (Array.IndexOf(args, "-notebuddy-lab") < 0 || string.IsNullOrEmpty(token) ||
+                if ((offlineCheck ? GameBridge.Laboratory : Array.IndexOf(args, "-notebuddy-lab") < 0) || string.IsNullOrEmpty(token) ||
                     !string.Equals(Path.GetDirectoryName(source), Path.GetTempPath().TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase) ||
                     File.ReadAllText(Path.Combine(source, "hud-check.owner")) != token)
                     throw new InvalidOperationException("Run this check through Smoke-HudPhoto.py with a fresh temporary lab.");
@@ -76,6 +77,23 @@ namespace NoteBuddy.UnityGame
                 QualitySettings.vSyncCount = 0;
                 Application.targetFrameRate = 30;
                 smokeLabels = new Dictionary<string, string>();
+                if (offlineCheck)
+                {
+                    await CheckOfflineMode(source, args);
+                    Debug.Log("Packaged basic mode passed.");
+                    Application.Quit(0);
+                    return;
+                }
+                if (Array.IndexOf(args, "-notebuddy-theme-resume") >= 0)
+                {
+                    await ProbeUntil(() => !IsBusy && controls.ContainsKey("settings.open") && phase == "empty");
+                    HudExpect(NotebookTheme.Current.Id == "dreamforest", "The saved theme was lost on restart.");
+                    HudExpect(Mathf.Abs(AtelierAudio.Current.MusicVolume-.32f)<.002f &&
+                        Mathf.Abs(AtelierAudio.Current.EffectsVolume-.64f)<.002f,"Volume settings were lost on restart.");
+                    Debug.Log("Notebook theme restart check passed.");
+                    Application.Quit(0);
+                    return;
+                }
                 hudStep = "load";
                 await ProbeUntil(() => phase == "born" && !IsBusy && controls.ContainsKey("settings.open"));
                 HudExpect(GameBridge.Laboratory && failure == null, "The isolated notebook failed to load.");
@@ -84,6 +102,21 @@ namespace NoteBuddy.UnityGame
                 HudExpect(record.name == buddyName, "The localized lab seed used the wrong name.");
                 await CheckHomeHud(language);
                 await PressHud("settings.open");
+                await HudReady("settings.language");
+                HudExpect(NotebookTheme.Current.Id == "night", "A fresh profile must open in Quiet Night.");
+                await PressHud("settings.themes");
+                await HudReady("settings.theme.notebook");
+                await CaptureHud("themes-" + language);
+                foreach (var palette in NotebookTheme.All)
+                {
+                    string id = "settings.theme." + palette.Id;
+                    HudLabel(id);
+                    await PressHud(id);
+                    HudExpect(NotebookTheme.Current == palette && record.draftId == identity &&
+                        world.ViewCamera.backgroundColor == palette.Page, "Failed to apply " + palette.Id);
+                }
+                await PressHud("settings.theme.night");
+                await PressHud("settings.themes.done");
                 await HudReady("settings.language");
                 HudLabel("settings.save");
                 await CaptureHud("settings-" + language);
@@ -113,6 +146,9 @@ namespace NoteBuddy.UnityGame
                 await PressHud("settings.background.clear");
                 HudExpect(!DesktopAppearance.Paper, "Clear background was not selected.");
                 CheckDesktopPresentation(false);
+                await HudReady("settings.music");
+                await HudReady("settings.effects");
+                AtelierAudio.Current.SetVolumes(.32f,.64f);
                 await CaptureHud("settings-lower-" + language);
                 await CheckPhotoHud(language);
                 await PressHud("settings.save");
@@ -171,6 +207,10 @@ namespace NoteBuddy.UnityGame
                     File.Exists(Path.Combine(GameBridge.ProfileDirectory, "backups", backupName)), "Reset backup was not created.");
                 await HudReady("mode.draw");
                 await CaptureHud("birth-" + language);
+                await PressHud("settings.open");
+                await PressHud("settings.themes");
+                await PressHud("settings.theme.dreamforest");
+                await PressHud("settings.themes.done");
                 Debug.Log("Packaged HUD and photo checks passed (" + language + ").");
                 Application.Quit(0);
             }
@@ -180,6 +220,71 @@ namespace NoteBuddy.UnityGame
                 Debug.LogException(ex);
                 Application.Quit(1);
             }
+        }
+
+        private async Task CheckOfflineMode(string source, string[] args)
+        {
+            if (Array.IndexOf(args, "-notebuddy-quit-during-probe") >= 0)
+            {
+                await HudReady("settings.open");
+                OpenSettings();
+                HudExpect(settings.claude.connectionStatus == null && settings.codex.connectionStatus == null,
+                    "Expected two connection checks in flight at shutdown.");
+                return;
+            }
+            if (Array.IndexOf(args, "-notebuddy-resume") >= 0)
+            {
+                await HudReady("care.feed");
+                HudExpect(phase == "born" && BasicMode && record.mapperVersion == 1 && record.care.history.Length == 1,
+                    "Basic buddy or conversation was lost on restart.");
+                return;
+            }
+            await HudReady("tutorial.next");
+            await PressHud("tutorial.next");
+            await PressHud("tutorial.skip"); // Step two offers Basic Mode directly.
+            await ProbeUntil(() => !IsBusy && tutorialStep == 3);
+            await PressHud("settings.open");
+            await ProbeUntil(() => settings.claude.connectionStatus == "missing" && settings.codex.connectionStatus == "missing");
+            HudLabel("settings.basic");
+            await CaptureHud("settings");
+            await PressHud("settings.basic");
+            await ProbeUntil(() => !settingsOpen && !IsBusy && BasicMode);
+            if (Array.IndexOf(args, "-notebuddy-photo-input") >= 0)
+            {
+                await PressHud("mode.upload");
+                await PickImage(Path.Combine(source, "reference.jpg"));
+                HudExpect(uploaded && uploadPng != null, "Photograph import failed.");
+            }
+            else
+            {
+                page.Begin(new Vector2(104,220), new Color32(73,133,113,255), 32, false);
+                page.Continue(new Vector2(200,332));
+                page.Continue(new Vector2(260,214));
+                page.Continue(new Vector2(385,220));
+                page.Continue(new Vector2(104,220));
+                page.End();
+            }
+            await CaptureHud("original");
+            await PressHud("analyze");
+            await HudReady("confirm");
+            HudExpect(record.mapperVersion == 1 && record.image.Length > 0 && model && string.IsNullOrEmpty(previewError),
+                "Expected a rendered basic figurine.");
+            foreach (int angle in new[] { 0, 90, 180 })
+            {
+                previewYaw = angle;
+                RefreshPreview();
+                await CaptureHud("draft-" + angle);
+            }
+            await PressHud("confirm");
+            await HudReady("care.pet");
+            if (TutorialVisible) await PressHud("tutorial.next");
+            await PressHud("care.pet");
+            await ProbeUntil(() => InteractionFree && !world.InteractionBusy);
+            chatInput = GameLanguage.Text("산책 갈까?", "Shall we take a walk?");
+            await PressHud("chat.send");
+            await ProbeUntil(() => InteractionFree && record.care.history.Length == 1);
+            HudExpect(record.care.history[0].reply == lastLine && !string.IsNullOrEmpty(lastLine), "Chat was not saved.");
+            await CaptureHud("home");
         }
 
         private async Task CheckHomeHud(string language)
@@ -236,6 +341,7 @@ namespace NoteBuddy.UnityGame
             Vector2 at = world.CurrentPosition;
             await PressHud("settings.photo");
             await ProbeUntil(() => world.PhotoActive && controls.Count == 0);
+            await ProbeUntil(()=>AtelierAudio.Current.CurrentPlace == AtelierAudio.Place.Photo);
             HudExpect(!bubble.Visible && Array.TrueForAll(canvases, c => !c.enabled), "A world overlay remained visible.");
             Vector3 point = camera.WorldToViewportPoint(world.PhotoFocusPoint);
             HudExpect(point.z > 0 && Mathf.Abs(point.x - .5f) < .01f && Mathf.Abs(point.y - .5f) < .01f,
@@ -251,6 +357,8 @@ namespace NoteBuddy.UnityGame
             HudExpect(world.HandlePhotoKey(KeyCode.Escape) && !world.PhotoActive && world.CurrentPosition == at,
                 "Esc failed to restore the world.");
             for (int i = 0; i < canvases.Length; i++) HudExpect(canvases[i].enabled == flags[i], "A canvas did not restore.");
+            await ProbeUntil(()=>AtelierAudio.Current.CurrentPlace == (world.InVillage ? AtelierAudio.Place.Village :
+                world.Zone=="room" ? AtelierAudio.Place.Room : AtelierAudio.Place.Yard));
             HudExpect(settingsOpen && bubble.Visible, "Settings or speech page was lost after photo mode.");
             bubble.Dismiss();
             await HudReady("settings.save");

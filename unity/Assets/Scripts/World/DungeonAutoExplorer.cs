@@ -22,7 +22,7 @@ namespace NoteBuddy.UnityGame
         private string element;
         private int roomCount, room, waypoint, playbackSpeed = 1;
         private DungeonRun run;
-        private float elapsed, shake, heroFlash, enemyFlash;
+        private float elapsed, shake, heroFlash, enemyFlash, impactHold;
         private bool hopped;
         public bool Paused { get; set; }
         public int PlaybackSpeed { get => playbackSpeed; set => playbackSpeed = value >= 3 ? 3 : 1; }
@@ -148,9 +148,16 @@ namespace NoteBuddy.UnityGame
         {
             if (!scene || Paused) return;
             float realDt = Mathf.Min(frameTime, .12f);
-            float dt = realDt * PlaybackSpeed;
             heroFlash = Mathf.Max(0f,heroFlash-realDt);
             enemyFlash = Mathf.Max(0f,enemyFlash-realDt);
+            if (impactHold > 0f)
+            {
+                float held = Mathf.Min(impactHold, realDt);
+                impactHold -= held;
+                realDt -= held;
+                if (realDt <= 0f) return;
+            }
+            float dt = realDt * PlaybackSpeed;
             if (actor && actor.gameObject.activeSelf) actor.Step(dt);
             dungeon.StepEffects(dt);
             effects.BeginFrame(view);
@@ -243,9 +250,15 @@ namespace NoteBuddy.UnityGame
                 var turn = run.turns[i];
                 float outgoingHit = (i+Contact*.5f)*TurnLength, incomingHit = outgoingHit+TurnLength*.5f;
                 if (turn.enemyDamage>0f && !turn.enemyDodged && fightTime-dt<outgoingHit && fightTime>=outgoingHit)
+                {
                     enemyFlash = InteractionJuiceController.HitDuration;
+                    if (actor && actor.Guardian) impactHold = .055f;
+                }
                 if (turn.damage>0f && !turn.dodged && fightTime-dt<incomingHit && fightTime>=incomingHit)
+                {
                     heroFlash = InteractionJuiceController.HitDuration;
+                    if (actor && actor.Guardian) impactHold = .065f;
+                }
             }
             if (turnIndex < turns)
             {
@@ -319,9 +332,11 @@ namespace NoteBuddy.UnityGame
             else effects.Shot(to, from, incoming, run.bossElement);
             if (hitEnemy) effects.Burst(to,Mathf.InverseLerp(Contact,1f,outgoing),RecipeBuddy.ElementTint(element));
             if (hitHero) effects.Burst(from,Mathf.InverseLerp(Contact,1f,incoming),RecipeBuddy.ElementTint(run.bossElement));
+            if (boss && hitEnemy) effects.SkillImpact(to, Mathf.InverseLerp(Contact,1f,outgoing), element);
+            if (boss && hitHero) effects.SkillImpact(from, Mathf.InverseLerp(Contact,1f,incoming), run.bossElement);
             EnemyHp = outgoing >= Contact ? turn.enemyHp : index == 0 ? run.maxEnemyHp : run.turns[index-1].enemyHp;
             PlayerHp = incoming >= Contact ? turn.hp : index == 0 ? run.startHp : run.turns[index-1].hp;
-            shake = Mathf.Max(recoilEnemy,recoilHero)*(boss ? .13f : .032f);
+            shake = Mathf.Max(recoilEnemy,recoilHero)*(boss ? .17f : .032f);
         }
 
         private static float Knockback(float phase)
@@ -387,7 +402,7 @@ namespace NoteBuddy.UnityGame
 
         private void ResetEnemy()
         {
-            heroFlash = enemyFlash = shake = 0f;
+            impactHold = heroFlash = enemyFlash = shake = 0f;
             if (buddy) EncounterStyle.Flash(buddy.transform,0f);
             if (!actor) return;
             enemy.position = enemyRest;

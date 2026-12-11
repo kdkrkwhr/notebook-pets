@@ -30,6 +30,7 @@ class ModularCatalogTests(unittest.TestCase):
 
     def test_fitting_and_gear_follow_confirmed_species_after_restart(self):
         with tempfile.TemporaryDirectory() as folder:
+            service.handle(folder, dict(op="set-ai", provider="claude"))
             ai = Mock(return_value=json.dumps(recipe()))
             draft = service.handle(folder, dict(op='analyze',image=drawing()), ai)
             self.assertIn('Local pigment hints: #0000FF', ai.call_args.args[2])
@@ -47,6 +48,7 @@ class ModularCatalogTests(unittest.TestCase):
     def test_v1_catalog_draft_can_be_upgraded_once_without_replacing_its_art(self):
         import hashlib
         with tempfile.TemporaryDirectory() as folder:
+            service.handle(folder, dict(op="set-ai", provider="claude"))
             ai = Mock(return_value=json.dumps(recipe()))
             created = service.handle(folder, dict(op='analyze', image=drawing()), ai)
             with closing(sqlite3.connect(Path(folder)/service.DB_NAME, isolation_level=None)) as db:
@@ -80,6 +82,7 @@ class ModularCatalogTests(unittest.TestCase):
 
     def test_old_ai_draft_requires_explicit_conversion_and_keeps_its_original(self):
         with tempfile.TemporaryDirectory() as folder:
+            service.handle(folder, dict(op="set-ai", provider="claude"))
             ai = Mock(return_value=json.dumps(recipe()))
             draft = service.handle(folder, dict(op='analyze',image=drawing()), ai)
             service.handle(folder, dict(op='load'))

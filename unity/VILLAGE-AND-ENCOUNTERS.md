@@ -13,17 +13,19 @@ These are notebook coordinates `(x, z)` in the existing `yard` zone. Unity uses 
 | Timber arch | 8.10, 1.43 | Cross between the original yard and village |
 | Fountain | 17.00, 1.50 | Meet the two roaming pets, rest by the benches |
 | Notice board | 12.55, 3.80 | Open attendance and daily quest rewards |
-| Tori the Carpenter | 14.00, −2.35 | Buy 12 cabin or 36 yard furniture designs, then choose **Place at home** to enter the matching grid |
+| Tori the Carpenter | 14.00, −2.35 | Buy 16 cabin or 36 yard furniture designs, then choose **Place at home** to enter the matching grid |
 | Luna the Tailor | 19.00, −2.35 | Preview, buy and wear any of the 24 accessories |
 | Mayor Oliver | 15.45, 2.80 | Give your buddy written work, rate the result and collect an earned tip |
 | Captain Bram | 25.60, 0.85 | Hear a greeting about your level and equipment, then open walking stories and the five-dungeon map |
 | Hilltop portal | 27.70, −0.50 | Select a discovered dungeon or resume an expedition |
 
-The camera follows the buddy as it crosses the arch. The hill rises 1.45 units between x=22 and x=26.5. Five lamps turn on at 18:00 and turn off at 06:00 local time.
+The camera follows the buddy as it crosses the arch. The hill rises 1.45 units between x=22 and x=26.5. The fountain and five lanterns brighten between 16:30 and 20:00 local time and fade between 05:00 and 08:00. The same clock sets the light at the cabin window.
 
 ## Work and the village shops
 
-Open **Journal → Buddy Work** at home or talk to Oliver. Enter a writing, translation or planning task and select **Quick** or **Thorough**. Your active Claude Code or Codex CLI returns a written answer. The notebook keeps it ready to rate across restarts. The elapsed time is measured by the service.
+Open **Journal → Buddy Work** at home or talk to Oliver. In Basic Mode, select a local commission to sort supplies, write Luna a letter or prepare for a trail. Rate the result and choose Insight, Empathy or Courage. A positive rating adds 2 points to the selected aptitude, and a negative rating adds 1. At 3 points, its path appears the next time you prepare an evolution. The Growth Journal lists each aptitude and resident blueprint. [Commission selection](Captures/village-work/commissions-en.png) · [Rating a result](Captures/village-work/feedback-en.png)
+
+In AI Mode, enter a writing, translation or planning task and select **Quick** or **Thorough**. Your active Claude Code or Codex CLI returns a written answer. The notebook keeps it ready to rate across restarts. The elapsed time is measured by the service.
 
 | Rating and mode | Under 15 s | 15–44 s | 45 s and over |
 | --- | --- | --- | --- |
@@ -33,7 +35,7 @@ Open **Journal → Buddy Work** at home or talk to Oliver. Enter a writing, tran
 
 These are base XP amounts. Ordinary experience bonuses and the level cap apply. Oliver gives a further 3 coins on a later visit for each positively rated task. The result, rating and tip receipt belong to that buddy. Each settlement updates the existing notebook coin balance and the receipt together.
 
-Luna sells common accessories for 50 coins and rare ones for 150. The traveler's hat is a birth gift. Regional accessories bought from Luna count as owned for dungeon rewards. You can preview before buying and equip a compatible item after purchase. Tori uses the same coins and each furniture design keeps its catalog price. Click **Place at home** to take an owned piece to its cabin or yard grid, then choose a valid square to save it.
+Luna sells common accessories for 50 coins and rare ones for 150. The traveler's hat is a birth gift. Regional accessories bought from Luna count as owned for dungeon rewards. You can preview before buying and equip a compatible item after purchase. Four cabin designs unlock at 5 friendship points with their respective residents. First daily conversations earn 1 point, completed daily quests earn 1 with every resident, and each purchase, work rating or guardian victory earns 2 with the corresponding resident. Tori uses the same coins and each furniture design keeps its catalog price. Click **Place at home** to take an owned piece to its cabin or yard grid, then choose a valid square to save it.
 
 ## Dungeon residents
 

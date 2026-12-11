@@ -69,14 +69,15 @@ namespace NoteBuddy.UnityGame
             var labels = new[] { "creek", "workshop", "square" };
             var positions = new[]{ new HideoutPaths(true).Spawn, new HideoutPaths(false).Spawn, new Vector2(16.1f, -.5f) };
             world.CanWander = () => false;
+#if !ATELIER_BASELINE
+            world.LightingHour = () => 12f;
+#endif
             for (int i = 0; i < zones.Length; i++)
             {
                 world.Open(Recipe, null, zones[i], positions[i].x, positions[i].y, null, "dragon", 1, "wind");
                 Camera camera = world.ViewCamera;
                 camera.aspect = (float)Width / Height;
                 for (int j = 0; j < 45; j++) yield return null;
-                var village = world.GetComponentInChildren<AtelierVillageBuilder>();
-                if (village) village.SetNight(12);
                 if ((world.CurrentPosition - positions[i]).sqrMagnitude > .001f) throw new InvalidOperationException("Unexpected art-check spawn " + labels[i]);
                 Capture(camera, dir, labels[i], report);
 #if !ATELIER_BASELINE
@@ -84,6 +85,17 @@ namespace NoteBuddy.UnityGame
                 for (int j = 0; j < 30; j++) yield return null;
                 Capture(camera, dir, labels[i] + "-photo", report);
                 world.ExitPhotoMode();
+                if (i>0)
+                {
+                    foreach (var hour in new[]{18.25f,23f})
+                    {
+                        world.LightingHour = () => hour;
+                        float until = Time.realtimeSinceStartup + .7f;
+                        while (Time.realtimeSinceStartup < until) yield return null;
+                        Capture(camera,dir,labels[i]+(hour<20f ? "-dusk" : "-night"),report);
+                    }
+                    world.LightingHour = () => 12f;
+                }
                 if (world.PhotoActive) throw new InvalidOperationException("Photo mode did not release the world camera.");
 #endif
             }

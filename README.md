@@ -10,7 +10,7 @@ Draw a buddy in your notebook and meet it as a 3D character. Click the yard to w
 
 Open **Decorate** to place and rotate room or garden furniture. The portrait on the cabin wall opens the memory notebook with your original drawing, past evolutions, first guardian victories and saved conversations.
 
-Cross the footbridge and follow the wooden arch into Atelier Village. Press **F** near a villager or click them to talk. Mayor Oliver opens Buddy Work. Rate your buddy’s written answer to earn XP and coins, then visit Oliver after a positive rating for a tip. Spend coins on Luna’s accessories or Tori’s furniture. Captain Bram keeps the walk journal and dungeon map. The notice board holds daily gifts and quests.
+Cross the footbridge and follow the wooden arch into Atelier Village. Press **F** near a villager or click them to talk. Mayor Oliver opens Buddy Work. In the development build, Basic Mode offers three local village commissions. Choose Insight, Empathy or Courage when rating the result to work toward an evolution path. Writing a free-form assignment uses a connected CLI. Rate your buddy’s written answer to earn XP and coins, then visit Oliver after a positive rating for a tip. Spend coins on Luna’s accessories or Tori’s furniture. Captain Bram keeps the walk journal and dungeon map. The notice board holds daily gifts and quests.
 
 Walks can bring one of the 72 original species and element illustrations to the trail as a textured 3D figure. Dungeons have a resident enemy and a guardian for each region. [Village map, encounter guide and screenshots](unity/VILLAGE-AND-ENCOUNTERS.md)
 
@@ -18,14 +18,20 @@ Walks can bring one of the 72 original species and element illustrations to the 
 
 Open **Settings → General → Language** to switch between English and Korean. The first launch follows the Windows display language. Your choice and notebook carry over between launches. Names, drawings and conversations keep their original form.
 
+In the current source build, new notebooks use Basic Mode. You can create a buddy and chat offline, or enable a signed-in CLI under **Settings → AI connection**. [English Basic Mode settings](unity/Captures/basic-mode/settings-en.jpg)
+
+**Settings → General → Theme** offers seven palettes from the original Notebook Pets. Quiet Night is the default. [Theme picker](unity/Captures/notebook-themes/themes-en.jpg) · [Drawing studio](unity/Captures/notebook-themes/birth-en.jpg) · [Home in Quiet Night](unity/Captures/notebook-themes/home-en.jpg)
+
+Music follows you between the cottage, yard, village, dungeon and Photo Mode. Adjust the music and effects separately in Settings. [English sound controls](unity/Captures/atelier-polish/audio-settings-en.jpg)
+
 ## First play
 
 [All releases](https://github.com/kdkrkwhr/notebook-pets/releases) · [SHA-256 checksum](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256)
 
 1. [Download the Windows x64 installer](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe), run it and open **NoteBuddy Atelier** from the Windows Start menu. The installer includes Unity’s player and the local Python service. To update an existing installation, close the game and run the new installer. Your notebook stays in your Windows user profile.
 2. Choose **Draw** to sketch, or **Upload Image** for a still PNG, JPEG or WebP. Files can be up to 16 MiB and 4096 pixels on each side. The game preserves the aspect ratio and prepares a PNG of up to 2048 pixels per side and 4 MiB.
-3. Connect a signed-in Claude Code or Codex CLI under **Settings → AI connection**. Choose **Bring My Drawing to Life** to send the drawing to that AI. It chooses one of four sculpted bodies, head ornaments, back pieces, a tail, coat markings and two pigments from the subject.
-4. Drag the 3D preview to turn the figurine. Changing species previews a different fitted set. Returning to the suggested species restores the AI selection. Changing element swaps the enamel badge. Choose a name and confirm. If you have an unfinished draft from an earlier version, use **Create SD with AI** on a 0.5.3 draft or **Redraw with AI** on an older local draft.
+3. In the development build, choose **Basic Mode** during the first-run guide, then create a buddy from your picture. The local service selects the body, parts, markings and two colors on your PC. For an AI design, choose a signed-in Claude Code or Codex under **Settings → AI connection → Use this AI**. The public 0.7.0 installer requires a CLI for the first design.
+4. Drag the 3D preview to turn the figurine. Changing species previews a different fitted set. Returning to the suggested species restores the original selection. Changing element swaps the enamel badge. Choose a name and confirm. If you have an unfinished draft from an earlier version, use **Create SD with AI** on a 0.5.3 draft or **Redraw with AI** on an older local draft.
 
 | The sketchbook | Settings |
 | --- | --- |

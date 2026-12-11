@@ -107,7 +107,9 @@ namespace NoteBuddy.UnityGame
                     var paused=target.transform.position;
                     explorer.Paused=true; explorer.Advance(.12f); explorer.Paused=false;
                     Require(target.transform.position==paused && explorer.EnemyHp==52,"Pause advanced the encounter");
-                    for(int i=0;i<7;i++) explorer.Advance(.02f);
+                    explorer.Advance(.02f);
+                    if (boss) Require(target.transform.position==paused && explorer.EnemyHp==52,"Guardian impact did not hold the hit pose");
+                    for(int i=0;i<6;i++) explorer.Advance(.02f);
                     body.GetPropertyBlock(block);
                     Require(block.GetFloat("_HitFlash")==0,"White flash outlasted impact");
                     explorer.PlaybackSpeed=3;

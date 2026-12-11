@@ -1,0 +1,41 @@
+{
+  "sort": {
+    "trait": "insight",
+    "ko": [
+      "토리의 재료 정리",
+      "나무못과 실타래와 단추를 작업대별로 분류해 줘.",
+      "목공대에는 나무못을, 재봉대에는 실타래와 단추를 두었어. 작은 단추는 뚜껑 있는 통에 담았어."
+    ],
+    "en": [
+      "Sort Tori’s supplies",
+      "Sort the pegs, thread and buttons by workbench.",
+      "The wooden pegs belong at the carpentry bench. I left the thread and buttons at the sewing table, with the buttons in a lidded tin."
+    ]
+  },
+  "letter": {
+    "trait": "empathy",
+    "ko": [
+      "루나에게 감사 편지",
+      "찢어진 망토를 기워 준 루나에게 편지를 써 줘.",
+      "루나에게. 네가 망토에 놓은 작은 별을 봤어. 다음 산책길에도 같이 가는 기분일 거야. 정말 고마워!"
+    ],
+    "en": [
+      "Write Luna a letter",
+      "Thank Luna for mending the torn cape.",
+      "Dear Luna, I found the little star you stitched into my cape. It will feel like you’re coming along on my next walk. Thank you!"
+    ]
+  },
+  "trail": {
+    "trait": "courage",
+    "ko": [
+      "브람의 탐사 준비",
+      "비가 오기 전 개울을 살필 탐사대를 준비해 줘.",
+      "지도와 우비를 챙겼어. 다리에서 물높이를 확인하고, 비가 굵어지면 건너기 전에 마을로 돌아올게."
+    ],
+    "en": [
+      "Pack for Bram’s patrol",
+      "Prepare a creek patrol before the rain.",
+      "I packed a map and rain capes. We’ll check the water from the bridge and head home before crossing if the rain gets heavy."
+    ]
+  }
+}

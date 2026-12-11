@@ -300,7 +300,7 @@ namespace NoteBuddy.UnityGame
         {
             Frame(area, Line, Mint, 7);
             var pose = Inset(area, 3);
-            DrawGraphPaper(pose, Hex("D1DECC"), 22);
+            DrawGraphPaper(pose, NotebookTheme.Current.Grid, 22);
             Register("catalog.preview", pose);
             var e = Event.current;
             int id = GUIUtility.GetControlID("catalog.preview".GetHashCode(), FocusType.Passive, pose);

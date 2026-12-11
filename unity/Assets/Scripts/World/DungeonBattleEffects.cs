@@ -103,6 +103,41 @@ namespace NoteBuddy.UnityGame
             Diamond(p, .085f * (1f-phase), .13f * (1f-phase), Opacity(Color.white, 1f-phase));
         }
 
+        public void SkillImpact(Vector3 center, float phase, string element)
+        {
+            if (phase <= 0f || phase >= 1f) return;
+            var color = Opacity(RecipeBuddy.ElementTint(element), 1f-phase);
+            float radius = .12f + .54f*Mathf.Sqrt(phase);
+            if (element == "water" || element == "wind")
+            {
+                Ring(center, radius, .035f, color);
+                Ring(center + up*(element == "wind" ? phase*.45f : .03f), radius*.68f, .023f, color);
+                return;
+            }
+            for (int i=0;i<6;i++)
+            {
+                float angle = i*Mathf.PI/3f + (element == "dark" ? phase*3f : 0f);
+                var ray = right*Mathf.Cos(angle) + up*Mathf.Sin(angle);
+                var tip = center + ray*(element == "dark" ? .80f-radius : radius);
+                switch (element)
+                {
+                    case "thunder":
+                        var elbow = Vector3.Lerp(center,tip,.50f) + up*.09f;
+                        Line(center,elbow,.018f,color);
+                        Line(elbow,tip,.024f,color);
+                        break;
+                    case "light":
+                        Line(center,tip,.018f,color);
+                        Diamond(tip,.055f,.055f,color);
+                        break;
+                    case "fire": Diamond(tip+up*phase*.38f,.046f,.13f,color); break;
+                    case "nature": Diamond(tip+right*Mathf.Sin(phase*5f+i)*.10f,.07f,.105f,color); break;
+                    case "earth": Diamond(tip-up*phase*phase*.25f,.09f,.07f,color); break;
+                    default: Diamond(tip,.055f,.095f,color); break;
+                }
+            }
+        }
+
         public void Shot(Vector3 a, Vector3 b, float phase, string element)
         {
             float t = Mathf.InverseLerp(.12f, .64f, phase);

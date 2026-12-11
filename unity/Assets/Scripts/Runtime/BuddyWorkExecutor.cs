@@ -4,10 +4,13 @@ using UnityEngine;
 
 namespace NoteBuddy.UnityGame
 {
+    [Serializable] public sealed class VillageCommission { public string id, title, brief; }
+
     [Serializable]
     public sealed class BuddyWorkState
     {
-        public string workId, mode, message, result, state, rating, tipWorkId;
+        public string workId, mode, message, result, state, rating, tipWorkId, jobId, feedback;
+        public VillageCommission[] commissions;
         public int elapsedSeconds, rewardCoins, rewardXp, tipCoins, tipCount, coins, level, xp, xpNext;
     }
 
@@ -16,6 +19,7 @@ namespace NoteBuddy.UnityGame
         private GameRequest pendingWork, retryWork;
         private string workText = "", workMode = "quick", workNotice = "";
         private bool composeWork;
+        private string selectedJob = "sort", workFeedback = "insight";
         private float shownCoins, startingCoins, coinAnimationTime;
         private int coinTarget = -1;
         private Vector2 workScroll;
@@ -44,9 +48,19 @@ namespace NoteBuddy.UnityGame
             shownCoins = Mathf.SmoothStep(startingCoins, coinTarget, coinAnimationTime);
         }
 
+        private static string AptitudeName(string key) => key == "courage" ? GameLanguage.Text("모험심", "Courage") :
+            key == "empathy" ? GameLanguage.Text("감성", "Empathy") : GameLanguage.Text("지능", "Insight");
+
+        private string ResidentCaption(VillageRole role)
+        {
+            var progress = Array.Find(record.adventure.residents ?? Array.Empty<ResidentProgress>(), r => r.id == ResidentId(role));
+            return progress == null ? "" : FriendshipLine(progress);
+        }
+
         private void RefreshVillageContext()
         {
             if (!world || record?.adventure == null) return;
+            world.FriendshipCaption = ResidentCaption;
             var gear = record.adventure.wardrobe;
             var items = gear?.items ?? Array.Empty<CatalogItem>();
             int coins = record.adventure.coins;
@@ -74,13 +88,15 @@ namespace NoteBuddy.UnityGame
             request.action = action;
             request.workId = workId;
             request.rating = rating;
+            if (action == "rate") request.feedback = workFeedback;
             if (action == "run")
             {
                 request.mode = workMode;
                 request.message = workText.Trim();
-                if (request.message.Length == 0) return;
+                if (BasicMode) request.jobId = selectedJob;
+                else if (request.message.Length == 0) return;
             }
-            if (action != "run" && retryWork?.action == action && retryWork.workId == workId && retryWork.rating == rating)
+            if (action != "run" && retryWork?.action == action && retryWork.workId == workId && retryWork.rating == rating && retryWork.feedback == request.feedback)
                 request = retryWork;
             pendingWork = request;
             workNotice = "";
@@ -113,6 +129,8 @@ namespace NoteBuddy.UnityGame
                 workNotice = reply.line ?? "";
                 if (request.action == "run")
                 {
+                    if (!string.IsNullOrEmpty(work.jobId))
+                        workFeedback = work.jobId == "letter" ? "empathy" : work.jobId == "trail" ? "courage" : "insight";
                     composeWork = false;
                     workScroll = Vector2.zero;
                 }
@@ -122,6 +140,7 @@ namespace NoteBuddy.UnityGame
                     workNotice = graded
                         ? GameLanguage.Text($"경험치 +{reply.awardedXp} · {reply.awardedCoins} 코인을 받았어요!", $"+{reply.awardedXp} XP · Earned {reply.awardedCoins} coins!")
                         : GameLanguage.Text($"올리버가 격려금 {reply.awardedCoins}코인을 건넸어요.", $"Oliver gave you a {reply.awardedCoins}-coin tip.");
+                    if (graded) workNotice += $"  ·  {AptitudeName(work.feedback)} +{(work.rating == "positive" ? 2 : 1)}";
                     if (graded && adventurePanel == "work") CloseAdventure();
                     if (world)
                     {

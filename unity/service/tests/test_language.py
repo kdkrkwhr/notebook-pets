@@ -67,6 +67,7 @@ class LanguageTests(unittest.TestCase):
         line = '코인이 부족해요.'
         infer = Mock(return_value=json.dumps(recipe()))
         request = dict(op='analyze', image=drawing(), language='en')
+        service.handle(self.store, dict(op='set-ai', provider='claude'))
         draft = service.handle(self.store, request, infer=infer)
         self.assertIn('a short English name', infer.call_args.args[2])
         service.handle(self.store, dict(request, language='ko'), infer=infer)

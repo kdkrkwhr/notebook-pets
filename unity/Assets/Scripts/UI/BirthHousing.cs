@@ -8,7 +8,8 @@ namespace NoteBuddy.UnityGame
     [Serializable] public sealed class HousingItem
     {
         public string id, label, zone, kind, color;
-        public int width, depth, price, count, variant;
+        public int width, depth, price, count, variant, friendshipNeeded;
+        public bool locked;
     }
 
     [Serializable] public sealed class HousingPlacement
@@ -21,6 +22,7 @@ namespace NoteBuddy.UnityGame
     {
         public int revision, coins;
         public HousingItem[] items;
+        public ResidentProgress[] residents;
         public HousingPlacement[] placements;
     }
 
@@ -73,9 +75,11 @@ namespace NoteBuddy.UnityGame
                 if (!this || record != owner || !world) return;
                 if (!reply.ok || reply.housing == null) throw new InvalidOperationException(reply.error);
                 owner.housing = reply.housing;
+                if (owner.adventure != null) owner.adventure.residents = reply.housing.residents;
                 SyncWallet(reply.housing.coins);
                 world.SetHousing(reply.housing);
                 if (!string.IsNullOrEmpty(reply.line)) housingMessage = reply.line;
+                if (reply.accepted && action == "place") AtelierAudio.Current?.PlaceFurniture();
                 if (reply.accepted && action == "buy" && villageShop) boughtFurniture = true;
                 if (reply.accepted && action == "buy" && !villageShop)
                 {
@@ -157,7 +161,7 @@ namespace NoteBuddy.UnityGame
                 HousingItem item = items[i];
                 if (i*33+30 < housingScroll.y || i*33 > housingScroll.y+list.height) continue;
                 if (Action("housing.item."+item.id, new Rect(0,i*33,inner-17,30),
-                    shop ? item.label + "  ·  " + (item.count>0?GameLanguage.Text("보유","Owned"):item.price.ToString()) : item.label, !housingBusy, selectedFurniture == item.id))
+                    shop ? item.label + "  ·  " + (item.locked ? GameLanguage.Text("잠김", "Locked") : item.count>0 ? GameLanguage.Text("보유","Owned") : item.price.ToString()) : item.label, !housingBusy, selectedFurniture == item.id))
                 {
                     selectedFurniture = item.id;
                     if (!shop && !villageShop) world.SelectHousingItem(item.id);
@@ -176,7 +180,7 @@ namespace NoteBuddy.UnityGame
             else if (shop)
             {
                 if (Action("housing.buy", new Rect(x,bottom,inner,32), GameLanguage.Text("구매하기", "Buy"),
-                    !housingBusy && selected != null && selected.count==0 && state.coins >= selected.price, primary:true))
+                    !housingBusy && selected != null && selected.count==0 && !selected.locked && state.coins >= selected.price, primary:true))
                     _ = ChangeHousing("buy", selected.id);
             }
             else if (!villageShop)
@@ -187,7 +191,7 @@ namespace NoteBuddy.UnityGame
                     !housingBusy && selected != null && Array.Exists(state.placements, v => v.itemId == selected.id)))
                     _ = ChangeHousing("store", selected.id);
             }
-            ink.Text(new Rect(x,bottom + 37,inner,37), villageShop ? GameLanguage.Text("실내 12종 · 마당 36종","12 cabin pieces · 36 yard pieces") : GameLanguage.Text("드래그로 이동 · R로 90° 회전\n빨간 칸에는 놓을 수 없어요.", "Drag to move · R to turn 90°\nRed squares are blocked."), 12, Dim, wrap:true);
+            ink.Text(new Rect(x,bottom + 37,inner,37), selected != null && selected.locked ? GameLanguage.Text($"주민 호감도 {selected.friendshipNeeded}점 더 필요해요.", $"Earn {selected.friendshipNeeded} more friendship points.") : villageShop ? GameLanguage.Text("실내 16종 · 마당 36종","16 cabin pieces · 36 yard pieces") : GameLanguage.Text("드래그로 이동 · R로 90° 회전\n빨간 칸에는 놓을 수 없어요.", "Drag to move · R to turn 90°\nRed squares are blocked."), 12, Dim, wrap:true);
             ink.Text(new Rect(x,bottom + 76,inner,39), housingBusy ? GameLanguage.Text("공책을 확인하는 중…", "Checking notebook…") : housingMessage, 12, Forest, wrap:true);
         }
     }

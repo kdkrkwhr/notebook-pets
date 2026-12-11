@@ -13,6 +13,14 @@ CATALOG = {
     'sunkenpalace': {'species': ['reptile', 'plant'], 'elements': ['water', 'nature']},
     'clockworkcity': {'species': ['machine', 'monster'], 'elements': ['earth', 'dark']},
 }
+# Each offer is bound to its saved room token. Old notebooks keep their existing fork, trap or spring.
+ROOM_EVENTS = {
+    'altar': ('불씨 제단', 'Ember altar', '최대 체력 15%를 바치면 이번 전투 공격력이 25% 올라요.', 'Offer 15% of max HP for 25% more attack in this battle.'),
+    'provisions': ('길 잃은 짐꾼', 'Lost porter', '일반 사료 1개를 나누면 최대 체력의 30%를 회복해요.', 'Share one regular feed to recover 30% of max HP.'),
+    'thorns': ('가시 보물함', 'Briar chest', '절반의 확률로 2코인과 사료 1개를 얻어요. 실패하면 최대 체력의 15%를 잃어요.', 'An even chance of 2 coins and 1 feed. The thorns otherwise take 15% of max HP.'),
+    'shrine': ('메아리 성소', 'Echo shrine', '2코인을 받는 대신 이번 전투 방어력이 25% 줄어요.', 'Take 2 coins in exchange for 25% less defense in this battle.'),
+    'trial': ('수호자의 시험', 'Guardian trial', '25% 강해진 상대에게 이기면 맛있는 사료 1개를 얻어요.', 'Face a 25% stronger opponent. Win to earn one rare feed.'),
+}
 CHOICES = {'dungeon_safe', 'dungeon_risk'}
 COMMANDS = {f'explore_{key}': key for key in CATALOG}
 REWARD = 10
@@ -176,7 +184,7 @@ def validate_expedition(ex):
     ensure(type(ex['max_hp']) in (int, float) and math.isfinite(ex['max_hp']) and ex['max_hp'] > 0)
     ensure(type(ex['hp']) in (int, float) and math.isfinite(ex['hp']) and 0 < ex['hp'] <= ex['max_hp'])
     ensure(ex['bonus_percent'] in (0, BONUS_PERCENT))
-    ensure(ex['event'] in ('fork', 'trap', 'sanctuary'))
+    ensure(ex['event'] in ('fork', 'trap', 'sanctuary') or ex['event'] in ROOM_EVENTS)
     ensure(isinstance(ex['choice_id'], str) and len(ex['choice_id']) == 32)
 
 
@@ -196,6 +204,10 @@ def validate_stage(run):
     ensure(run['coins_awarded'] == (REWARD if run['complete'] else 0) + run['route_coins'])
     ensure(type(run['route_coins']) is int and run['route_coins'] in (0, 2))
     ensure(not run['route_coins'] or run['choice'] == 'risk')
+    event = run.get('event') if run['choice'] == 'risk' else None
+    expected_feed = -1 if event == 'provisions' else int(event == 'thorns' and run['route_coins'] == 2)
+    ensure(type(run.get('feed_delta', 0)) is int and run.get('feed_delta', 0) == expected_feed)
+    ensure(type(run.get('rare_feed', 0)) is int and run.get('rare_feed', 0) == int(event == 'trial' and run['outcome'] == 'win'))
     for key in ('hp_me', 'max_hp_me', 'hp_enemy', 'max_hp_enemy', 'trap_damage'):
         ensure(type(run[key]) in (int, float) and math.isfinite(run[key]) and run[key] >= 0)
     ensure(0 <= run['hp_me'] <= run['max_hp_me'] and 0 <= room['start_hp'] <= run['max_hp_me'])

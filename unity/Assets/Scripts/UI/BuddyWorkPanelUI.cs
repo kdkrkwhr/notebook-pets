@@ -10,8 +10,8 @@ namespace NoteBuddy.UnityGame
             Fill(new Rect(0, 0, vw, vh), Sage);
             float width = Mathf.Min(710, vw - 32), x = (vw - width) / 2;
             var banner = new Rect(x, 15, width, 62);
-            Frame(banner, DarkLine, Forest, 10);
-            ink.Text(new Rect(x+16, 18, width-220, 53), GameLanguage.Text("버디의 업무 수첩", "Buddy Work"), 23, Paper, true, true);
+            Frame(banner, DarkLine, Paper, 5);
+            ink.Text(new Rect(x+16, 18, width-220, 53), GameLanguage.Text("버디의 업무 수첩", "Buddy Work"), 23, Ink, true, true);
             ink.Text(new Rect(banner.xMax-207, 24, 95, 40), CoinCaption(), 15, Amber, true, anchor:TextAnchor.MiddleRight);
             if (Action("work.close", new Rect(banner.xMax-98, 28, 86, 34), GameLanguage.Text("닫기", "Close"),
                 pendingWork == null || pendingWork.action == "run"))
@@ -46,13 +46,22 @@ namespace NoteBuddy.UnityGame
                 float bodyWidth = inner-22;
                 string content = state.message + "\n\n" + state.result;
                 float contentHeight = GrowthTextHeight(content, bodyWidth, 16);
-                Rect viewport = new Rect(left,y,inner,Mathf.Max(44,bottom-y-133));
+                Rect viewport = new Rect(left,y,inner,Mathf.Max(44,bottom-y-174));
                 workScroll = GUI.BeginScrollView(viewport, workScroll, new Rect(0,0,bodyWidth,Mathf.Max(viewport.height,contentHeight)));
                 ink.Text(new Rect(0,0,bodyWidth,contentHeight), content, 16, Ink, wrap:true);
                 GUI.EndScrollView();
                 y = viewport.yMax+12;
                 if (state.state == "ready")
                 {
+                    string[] keys = { "insight", "empathy", "courage" };
+                    string[] names = { GameLanguage.Text("지능", "Insight"), GameLanguage.Text("감성", "Empathy"), GameLanguage.Text("모험심", "Courage") };
+                    ink.Text(new Rect(left,y,inner,22), GameLanguage.Text("어떤 점을 평가할까요?", "Which quality are you rating?"), 14, Dim);
+                    y += 23;
+                    float third = (inner-8)/3;
+                    for (int i=0; i<keys.Length; i++)
+                        if (Action("work.feedback."+keys[i], new Rect(left+i*(third+4),y,third,30), names[i], pendingWork==null, workFeedback==keys[i]))
+                            workFeedback=keys[i];
+                    y += 35;
                     float half = (inner-8)/2;
                     if (Action("work.positive", new Rect(left,y,half,40), GameLanguage.Text("★ 잘했어!", "★ Well done!"), pendingWork == null, primary:true))
                         StartWorkRequest("rate", state.workId, "positive");
@@ -66,6 +75,21 @@ namespace NoteBuddy.UnityGame
                     if (Action("work.new", new Rect(left+inner-140,y,140,40), GameLanguage.Text("새 업무", "New task"), pendingWork == null))
                     { composeWork = true; workText = ""; workNotice = ""; }
                 }
+            }
+            else if (BasicMode)
+            {
+                var jobs = state?.commissions ?? System.Array.Empty<VillageCommission>();
+                foreach (var job in jobs)
+                {
+                    if (Action("work.job."+job.id, new Rect(left,y,inner,35), job.title, pendingWork==null, selectedJob==job.id))
+                        selectedJob = job.id;
+                    y += 39;
+                }
+                var selection = System.Array.Find(jobs, job => job.id==selectedJob);
+                ink.Text(new Rect(left,y,inner,52), selection?.brief ?? "", 15, Dim, wrap:true);
+                y += 55;
+                if (Action("work.run", new Rect(left,y,inner,40), GameLanguage.Text("마을 의뢰 맡기기", "Take commission"), selection!=null && pendingWork==null, primary:true))
+                    StartWorkRequest("run");
             }
             else
             {

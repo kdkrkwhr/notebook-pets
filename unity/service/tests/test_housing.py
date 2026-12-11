@@ -25,7 +25,7 @@ class HousingTests(unittest.TestCase):
 
     def test_place_rotate_restore_and_reject_stale_writes(self):
         catalog = self.born['housing']['items']
-        self.assertEqual([sum(i['zone'] == zone for i in catalog) for zone in ('room','yard')], [12,36])
+        self.assertEqual([sum(i['zone'] == zone for i in catalog) for zone in ('room','yard')], [16,36])
         self.assertEqual(sum(item['count'] for item in catalog), 1)
         self.assertFalse(self.act('place', cellX=0, cellZ=0, rotation=0)['accepted'])
         self.assertFalse(self.act('place', cellX=5, cellZ=3, rotation=45)['accepted'])

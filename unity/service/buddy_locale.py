@@ -24,6 +24,8 @@ def language():
 
 # Only authored labels, diagnostics and offline action receipts are eligible for lookup.
 ENGLISH = {
+    "주민 호감도를 올려 이 도안을 해금해 주세요.": "Earn friendship with this resident to unlock the blueprint.",
+    "진화 방향을 준비했어요.": "Your evolution paths are ready.",
     "원본 그림을 활성 AI로 다시 그린 뒤 탄생을 확정해 주세요.": "Redraw the original with your active AI before confirming birth.",
     "임시 분석 저장본의 원본 그림이 다릅니다.": "The pending design belongs to a different drawing.",
     "16MB 이하의 이미지 파일을 골라 주세요.": "Choose an image no larger than 16 MB.",

@@ -7,14 +7,14 @@ namespace NoteBuddy.UnityGame
     // World-space silhouettes stay legible when the camera orbits or zooms.
     internal sealed class PetCareEffects : MonoBehaviour
     {
-        internal enum Symbol { Heart, Note, Sleep, Spark, Alert, Crumb, Coin }
+        internal enum Symbol { Heart, Note, Sleep, Spark, Alert, Crumb, Coin, Question }
 
         private struct Mote
         {
             public Transform Shape;
             public Vector3 Origin;
             public float Age, Side;
-            public bool Coin;
+            public Symbol Kind;
         }
         private readonly Dictionary<Symbol,Mesh> meshes = new Dictionary<Symbol,Mesh>();
         private readonly List<Mote> motes = new List<Mote>();
@@ -23,6 +23,9 @@ namespace NoteBuddy.UnityGame
 
         public void Emit(Symbol symbol, Vector3 anchor, Camera camera, float scatter=0, float delay=0)
         {
+            if (symbol != Symbol.Coin && symbol != Symbol.Crumb)
+                foreach (var existing in motes)
+                    if (existing.Kind == symbol && existing.Age < .18f && (existing.Origin-anchor).sqrMagnitude < .04f) return;
             if (!paint) paint = Scenery.Paint();
             if (!meshes.TryGetValue(symbol, out var mesh)) meshes.Add(symbol, mesh = MakeSymbol(symbol));
             var shape = new GameObject(symbol.ToString()).transform;
@@ -34,7 +37,7 @@ namespace NoteBuddy.UnityGame
             renderer.receiveShadows = false;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             var mote = new Mote { Origin = anchor + camera.transform.right*scatter, Shape = shape, Age = -delay,
-                Coin = symbol == Symbol.Coin, Side = count++ % 2 == 0 ? 1f : -1f };
+                Kind = symbol, Side = count++ % 2 == 0 ? 1f : -1f };
             Draw(mote, camera);
             motes.Add(mote);
         }
@@ -60,7 +63,7 @@ namespace NoteBuddy.UnityGame
         {
             if (mote.Age < 0) { mote.Shape.localScale = Vector3.zero; return; }
             float t = mote.Age / 1.12f;
-            if (mote.Coin)
+            if (mote.Kind == Symbol.Coin)
             {
                 float arc = 1f - (1f-t)*(1f-t);
                 mote.Shape.position = mote.Origin + Vector3.up*(.12f + 1.15f*arc)
@@ -73,7 +76,7 @@ namespace NoteBuddy.UnityGame
             var right = camera.transform.right;
             mote.Shape.position = mote.Origin + right * (mote.Side * (.29f + .28f*t + .06f*Mathf.Sin(t*7f)))
                 + Vector3.up * (.10f + .87f*t) - camera.transform.forward * .18f;
-            mote.Shape.rotation = camera.transform.rotation * Quaternion.Euler(0, 0, mote.Side * (12f - 24f*t));
+            mote.Shape.rotation = camera.transform.rotation * Quaternion.Euler(0, mote.Side * Mathf.Lerp(22f,-12f,t), mote.Side * (12f - 24f*t));
             float scale = .38f * Mathf.Lerp(.42f, 1f, Mathf.SmoothStep(0, 1, t * 6f));
             mote.Shape.localScale = Vector3.one * (scale * (1f - Mathf.SmoothStep(0, 1, (t - .75f) * 4f)));
         }
@@ -148,6 +151,20 @@ namespace NoteBuddy.UnityGame
                     Face(tip,side,-side);
                 }
             }
+            else if(kind==Symbol.Question)
+            {
+                color = new Color(.64f,.87f,1f);
+                Vector2 last = new Vector2(-.29f,.23f);
+                for (int i=1;i<=16;i++)
+                {
+                    float angle = Mathf.Lerp(Mathf.PI, -.46f*Mathf.PI, i/16f);
+                    var next = new Vector2(.29f*Mathf.Cos(angle), .23f+.27f*Mathf.Sin(angle));
+                    Line(last,next,.12f);
+                    last = next;
+                }
+                Line(last,new Vector2(0,-.20f),.12f);
+                Line(new Vector2(0,-.32f),new Vector2(0,-.45f),.13f);
+            }
             else if(kind==Symbol.Alert)
             {
                 color=new Color(1,.53f,.24f);
@@ -170,14 +187,44 @@ namespace NoteBuddy.UnityGame
                 Line(new Vector2(.27f,.33f), new Vector2(-.27f,-.33f), .15f);
                 Line(new Vector2(-.32f,-.36f), new Vector2(.32f,-.36f), .14f);
             }
+            int frontCount = vertices.Count;
+            if (kind != Symbol.Crumb) AddDepth(vertices, triangles);
             var mesh = new Mesh { name = kind.ToString() };
             mesh.SetVertices(vertices);
             mesh.SetTriangles(triangles, 0);
             var colors = new Color[vertices.Count];
-            for (int i = 0; i < colors.Length; i++) colors[i] = color;
+            for (int i = 0; i < colors.Length; i++) colors[i] = i < frontCount ? color : Color.Lerp(color, Color.black, .32f);
             mesh.colors = colors;
             mesh.RecalculateNormals();
             return mesh;
+        }
+
+        private static void AddDepth(List<Vector3> vertices, List<int> triangles)
+        {
+            // Stroke triangles share positions even when their indices differ. Only outline edges need a wall.
+            var outline = new Dictionary<(Vector2Int,Vector2Int),(int a,int b)>();
+            Vector2Int Key(int index) => Vector2Int.RoundToInt((Vector2)vertices[index]*10000f);
+            int count = vertices.Count;
+            int faces = triangles.Count;
+            for (int i=0;i<count;i++) vertices.Add(vertices[i]+Vector3.forward*.13f);
+            for (int i=0;i<faces;i+=3)
+            {
+                triangles.Add(triangles[i+2]+count);
+                triangles.Add(triangles[i+1]+count);
+                triangles.Add(triangles[i]+count);
+                for (int k=0;k<3;k++)
+                {
+                    int a=triangles[i+k], b=triangles[i+(k+1)%3];
+                    var from=Key(a);
+                    var to=Key(b);
+                    if (from!=to && !outline.Remove((to,from))) outline[(from,to)]=(a,b);
+                }
+            }
+            foreach (var edge in outline.Values)
+            {
+                triangles.Add(edge.a); triangles.Add(edge.a+count); triangles.Add(edge.b);
+                triangles.Add(edge.b); triangles.Add(edge.a+count); triangles.Add(edge.b+count);
+            }
         }
 
         private void OnDestroy()

@@ -96,6 +96,15 @@ def compatible_recipe(name, model):
 def save(db, draft):
     model = checked(draft['modular'])
     raw = json.dumps(model, separators=(',', ':'))
+    if draft.get('mapperVersion'):
+        db.execute('''CREATE TABLE IF NOT EXISTS basic_figurines(
+            draft_id TEXT PRIMARY KEY REFERENCES drawings(id) ON DELETE CASCADE,
+            design TEXT NOT NULL, design_hash TEXT NOT NULL, mapper_version INTEGER NOT NULL)''')
+        db.execute('INSERT OR REPLACE INTO basic_figurines VALUES(?,?,?,?)',
+                   (draft['id'], raw, sha256(raw.encode()).hexdigest(), draft['mapperVersion']))
+        return
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='basic_figurines'").fetchone():
+        db.execute('DELETE FROM basic_figurines WHERE draft_id=?', (draft['id'],))
     db.execute('''CREATE TABLE IF NOT EXISTS modular_figurines(
         draft_id TEXT PRIMARY KEY REFERENCES drawings(id) ON DELETE CASCADE,
         design TEXT NOT NULL, design_hash TEXT NOT NULL)''')
@@ -103,13 +112,17 @@ def save(db, draft):
                (draft['id'], raw, sha256(raw.encode()).hexdigest()))
 
 
+def load_entry(db, draft_id):
+    for table, version in (('modular_figurines', '0'), ('basic_figurines', 'mapper_version')):
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
+            row = db.execute(f'SELECT design,design_hash,{version} FROM {table} WHERE draft_id=?', (draft_id,)).fetchone()
+            if row:
+                raw, signature, mapper = row
+                if sha256(raw.encode()).hexdigest() != signature or (table == 'basic_figurines' and mapper != 1):
+                    raise ValueError('저장된 3D 도안의 무결성을 확인할 수 없어요.')
+                return checked(json.loads(raw)), mapper
+    return None, 0
+
+
 def load(db, draft_id):
-    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='modular_figurines'").fetchone():
-        return None
-    row = db.execute('SELECT design,design_hash FROM modular_figurines WHERE draft_id=?', (draft_id,)).fetchone()
-    if not row:
-        return None
-    raw, signature = row
-    if sha256(raw.encode()).hexdigest() != signature:
-        raise ValueError('저장된 3D 도안의 무결성을 확인할 수 없어요.')
-    return checked(json.loads(raw))
+    return load_entry(db, draft_id)[0]

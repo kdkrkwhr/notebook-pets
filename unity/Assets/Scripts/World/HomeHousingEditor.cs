@@ -262,6 +262,7 @@ namespace NoteBuddy.UnityGame
         {
             if (selection == null) return;
             selection.rotation = (selection.rotation + 90) % 360;
+            AtelierAudio.Current?.TurnFurniture();
             grabOffset = Vector2.zero;
             RefreshHousingPreview();
         }

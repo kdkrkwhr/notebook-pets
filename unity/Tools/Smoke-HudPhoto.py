@@ -80,7 +80,12 @@ def run(player, output, language):
         text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
         if code or f"Packaged HUD and photo checks passed ({language})." not in text:
             raise RuntimeError(f"{language} player failed (exit {code}). See {log}")
-        files = [f"{screen}-{language}.png" for screen in ("home", "settings", "settings-lower", "photo", "birth")]
+        restart_log = output / f"theme-restart-{language}.log"
+        restart = [*command[:-1], str(restart_log), "-notebuddy-theme-resume"]
+        code = run_on_private_desktop(restart, player.parent, env, 90)
+        if code or "Notebook theme restart check passed." not in restart_log.read_text(encoding="utf-8"):
+            raise RuntimeError(f"{language} theme was not restored on restart. See {restart_log}")
+        files = [f"{screen}-{language}.png" for screen in ("home", "settings", "themes", "settings-lower", "photo", "birth")]
         if language == "en":
             files.extend(["journal-en.png", "album-en.png"])
         hashes = set()

@@ -135,6 +135,8 @@ namespace NoteBuddy.UnityGame
         private static string RunSummary(DungeonRun run)
         {
             string reward = run.coins > 0 ? run.coins + GameLanguage.Text(" 코인", " coins") : "";
+            if (run.feedDelta != 0) reward += GameLanguage.Text($"  사료 {run.feedDelta:+0;-0}", $"  Feed {run.feedDelta:+0;-0}");
+            if (run.rareFeed > 0) reward += GameLanguage.Text("  맛있는 사료 +1", "  Rare feed +1");
             if (!string.IsNullOrEmpty(run.itemName))
                 reward += (reward.Length > 0 ? "  ·  " : "") + run.itemRarity + " " + run.itemName;
             if (run.complete) return reward.Length > 0 ? reward : GameLanguage.Text("수호자를 물리쳤어요.", "Your buddy defeated the guardian.");
@@ -184,6 +186,8 @@ namespace NoteBuddy.UnityGame
                 dungeonView=="result" ? run.complete ? GameLanguage.Text("수호자의 보물상자", "Guardian's Treasure Chest") : GameLanguage.Text("탐험 기록", "Expedition Journal") : GameLanguage.Text("다음 방", "Next Room");
             string detail = choosing ? spring ? GameLanguage.Text("편히 쉬면 체력을 더 많이 회복하고, 짧게 쉬면 코인을 챙겨요.", "Take a long rest to recover more health, or rest briefly and collect coins.") :
                 GameLanguage.Text("안전한 길로 나아가거나 위험을 감수하고 코인을 찾아볼 수 있어요.", "Follow the safe path, or take a risk and look for coins.") : dungeonView=="result" ? RunSummary(run) : GameLanguage.Text("다음 방으로 이어지는 길이에요.", "The path leads to the next room.");
+            bool offer = choosing && !string.IsNullOrEmpty(ex.eventTitle);
+            if (offer) { title = ex.eventTitle; detail = ex.eventDetail; }
             if (!string.IsNullOrEmpty(adventureNotice) && (dungeonView=="next" || choosing || retryAdventure != null))
                 detail = adventureNotice;
             ink.Text(new Rect(left, card.y+8, inside, 31), title, 20, Forest, true);
@@ -191,9 +195,9 @@ namespace NoteBuddy.UnityGame
             float y = card.yMax-52, half = (inside-8)/2;
             if (choosing)
             {
-                if (Action("dungeon.safe",new Rect(left,y,half,39),spring ? GameLanguage.Text("충분히 쉬기", "Take a long rest") : GameLanguage.Text("안전한 길", "Take the safe path"),!AdventureBusy && !explorer.Paused))
+                if (Action("dungeon.safe",new Rect(left,y,half,39),offer ? GameLanguage.Text("지나가기", "Pass by") : spring ? GameLanguage.Text("충분히 쉬기", "Take a long rest") : GameLanguage.Text("안전한 길", "Take the safe path"),!AdventureBusy && !explorer.Paused))
                     RunAdventure("safe",ex.choiceId,dungeonId:ex.dungeonId);
-                if (Action("dungeon.risk",new Rect(left+half+8,y,half,39),spring ? GameLanguage.Text("짧게 쉬고 탐색", "Rest and explore") : GameLanguage.Text("위험한 지름길", "Risk the shortcut"),!AdventureBusy && !explorer.Paused))
+                if (Action("dungeon.risk",new Rect(left+half+8,y,half,39),offer ? GameLanguage.Text("제안 수락", "Accept offer") : spring ? GameLanguage.Text("짧게 쉬고 탐색", "Rest and explore") : GameLanguage.Text("위험한 지름길", "Risk the shortcut"),!AdventureBusy && !explorer.Paused))
                     RunAdventure("risk",ex.choiceId,dungeonId:ex.dungeonId);
             }
             else if (dungeonView=="result")

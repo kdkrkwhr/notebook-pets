@@ -5,6 +5,8 @@ namespace NoteBuddy.UnityGame
     [Serializable]
     public sealed class AdventureState
     {
+        public ResidentProgress[] residents;
+        public AptitudeProgress[] aptitudes;
         public int stage, coins;
         public string element, choiceId;
         public bool ready, blocked;
@@ -22,6 +24,9 @@ namespace NoteBuddy.UnityGame
         public PersonalityScores personality;
         public DailyRoutine daily;
     }
+
+    [Serializable] public sealed class ResidentProgress { public string id, blueprint; public int points, target; }
+    [Serializable] public sealed class AptitudeProgress { public string id, path; public int points, target; }
 
     [Serializable]
     public sealed class GrowthRequirement
@@ -131,6 +136,7 @@ namespace NoteBuddy.UnityGame
     [Serializable]
     public sealed class ExpeditionState
     {
+        public string eventTitle, eventDetail;
         public string id, dungeonId, choiceId, phase, eventName, bossElement;
         public int roomIndex, roomCount;
         public float hp, maxHp;
@@ -139,6 +145,7 @@ namespace NoteBuddy.UnityGame
     [Serializable]
     public sealed class DungeonRun
     {
+        public int feedDelta, rareFeed;
         public string id, dungeonId, outcome, roomKind, enemy, choice, itemId, itemName, itemRarity, bossElement;
         public int roomIndex, roomCount, coins;
         public bool complete, itemIsRare;

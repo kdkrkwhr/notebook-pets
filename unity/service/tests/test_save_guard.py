@@ -38,6 +38,7 @@ class SaveGuardTests(unittest.TestCase):
             return conn.execute(sql).fetchall()
 
     def test_corrupt_latest_archive_and_file_restore_entire_previous_save(self):
+        self.call('set-ai', provider='claude')
         born = self.buddy()
         ident = dict(draftId=born['draftId'], notebookId=born['notebookId'])
         self.call('chat', **ident, requestId='hello', message='안녕!')

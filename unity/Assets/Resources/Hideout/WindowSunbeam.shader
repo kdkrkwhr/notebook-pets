@@ -1,5 +1,6 @@
 Shader "NoteBuddy/Window Sunbeam"
 {
+    Properties { _BeamTint ("Window light", Color) = (1,.82,.58,1) }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent-20" "RenderType"="Transparent" }
@@ -13,6 +14,10 @@ Shader "NoteBuddy/Window Sunbeam"
             #pragma vertex BeamVertex
             #pragma fragment BeamFragment
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                half4 _BeamTint;
+            CBUFFER_END
 
             struct Varyings { float4 positionCS : SV_POSITION; float3 backOS : TEXCOORD0; float3 backWS : TEXCOORD1; };
             Varyings BeamVertex(float3 positionOS : POSITION)
@@ -50,7 +55,8 @@ Shader "NoteBuddy/Window Sunbeam"
                     density += aperture * paneGlow * (1.0 - smoothstep(.08, 1.0, axial) * .86);
                 }
                 half opacity = 1.0 - exp2(-density * stepLength * .24);
-                return half4(half3(1.14h, .80h, .47h) * opacity, opacity);
+                opacity *= _BeamTint.a;
+                return half4(_BeamTint.rgb * 1.12h * opacity, opacity);
             }
             ENDHLSL
         }

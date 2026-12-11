@@ -269,10 +269,17 @@ class DungeonTests(unittest.TestCase):
         self.assertEqual(engine.load_state('123')['coins'],10)
         self.assertEqual(engine.execute('123','explore_hellgate')['code'],'dungeon_cleared')
 
+    def set_room_event(self, event):
+        ex = self.enter()
+        saved = engine.load_state('123')
+        saved['dungeons']['expedition']['event'] = ex['event'] = event
+        engine.save_state(saved)
+        return ex
+
     def test_risk_can_damage_or_pay_and_safe_never_rolls_a_trap(self):
         for roll,damage,coins in [(0,True,0),(.9,False,2)]:
             self.opened(training_bonus={'atk':100,'def':100,'hp':100})
-            ex=self.enter()
+            ex=self.set_room_event('fork')
             with patch.object(engine.random,'random',return_value=roll):run=self.choose(ex,'risk')
             self.assertEqual(run['trap_damage']>0,damage)
             self.assertEqual(run['route_coins'],coins)
@@ -280,6 +287,47 @@ class DungeonTests(unittest.TestCase):
         self.opened(training_bonus={'atk':100,'def':100})
         ex=self.enter();run=self.choose(ex)
         self.assertEqual((run['trap_damage'],run['route_coins']),(0,0))
+
+    def test_new_room_offers_apply_costs_once_and_preserve_a_safe_exit(self):
+        for event in dungeons.ROOM_EVENTS:
+            for choice in ('risk', 'safe'):
+                with self.subTest(event=event, choice=choice):
+                    self.opened(training_bonus={'atk':100,'def':100,'hp':100})
+                    ex = self.set_room_event(event)
+                    before = engine.load_state('123')
+                    before['dungeons']['expedition']['hp'] = round(ex['max_hp'] * .55, 2)
+                    engine.save_state(before)
+                    with patch.object(engine.random, 'random', return_value=.9), patch.object(
+                            engine, 'simulate_battle', wraps=engine.simulate_battle) as battle:
+                        run = self.choose(ex, choice)
+                    saved = engine.load_state('123')
+                    accepted = event if choice == 'risk' else ''
+                    feed = -1 if accepted == 'provisions' else int(accepted == 'thorns')
+                    self.assertEqual(run['feed_delta'], feed)
+                    self.assertEqual(saved['inventory']['normal_feed'], before['inventory']['normal_feed'] + feed)
+                    self.assertEqual(run['rare_feed'], int(accepted == 'trial'))
+                    self.assertEqual(run['route_coins'], 2 if accepted in ('thorns','shrine') else 0)
+                    fighter, foe = battle.call_args.args
+                    self.assertEqual(fighter['training_bonus']['atk'] > 100, accepted == 'altar')
+                    self.assertEqual(fighter['training_bonus']['def'] < 100, accepted == 'shrine')
+                    self.assertAlmostEqual(foe['_dungeon_scale'], .32 * (1.25 if accepted == 'trial' else 1))
+                    hp_change = .30 if accepted == 'provisions' else -.15 if accepted == 'altar' else 0
+                    self.assertAlmostEqual(run['rooms'][0]['start_hp'], before['dungeons']['expedition']['hp'] + ex['max_hp']*hp_change, places=1)
+                    self.assertEqual(self.choose(ex, choice), run)
+                    self.assertEqual(engine.load_state('123'), saved)
+
+    def test_unaffordable_offers_keep_the_paid_room(self):
+        for event, code in [('altar','event_hp'),('provisions','event_feed')]:
+            self.opened()
+            ex = self.set_room_event(event)
+            state = engine.load_state('123')
+            state['inventory']['normal_feed'] = 0
+            state['dungeons']['expedition']['hp'] = 1
+            engine.save_state(state)
+            refused = engine.execute('123', 'dungeon_risk', [ex['choice_id']])
+            self.assertEqual(refused['code'], code)
+            self.assertEqual(engine.load_state('123'), state)
+            self.assertEqual(self.choose(ex)['choice'], 'safe')
 
     def test_stale_choice_cannot_resolve_a_later_stage_or_spend(self):
         self.opened(training_bonus={'atk':100,'def':100})
@@ -344,7 +392,7 @@ class DungeonTests(unittest.TestCase):
         dungeons.validate(st)
 
     def test_trap_at_one_hp_does_not_pay_for_a_failed_shortcut(self):
-        self.opened();ex=self.enter();st=engine.load_state('123')
+        self.opened();ex=self.set_room_event('trap');st=engine.load_state('123')
         st['dungeons']['expedition']['hp']=1;engine.save_state(st)
         with patch.object(engine.random,'random',return_value=0):run=self.choose(ex,'risk')
         self.assertEqual(run['route_coins'],0)

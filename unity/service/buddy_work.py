@@ -10,6 +10,17 @@ import buddy_housing
 from buddy_locale import feedback, language
 from vision_cli import CliUnavailable
 import work_rewards
+import village_affinity as village
+from functools import lru_cache
+from pathlib import Path
+import sys
+
+
+@lru_cache(maxsize=1)
+def commissions():
+    root = Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).resolve().parents[2]
+    return json.loads((root / 'data/offline_work.json').read_text('utf-8'))
+
 
 
 class UnconfirmedWork(ValueError):
@@ -49,6 +60,10 @@ def ensure_table(db):
         elapsed_seconds INTEGER NOT NULL DEFAULT 0, rating TEXT, reward_coins INTEGER NOT NULL DEFAULT 0,
         reward_xp INTEGER NOT NULL DEFAULT 0, rate_id TEXT, tip_id TEXT,
         PRIMARY KEY(draft_id, work_id), UNIQUE(draft_id, rate_id), UNIQUE(draft_id, tip_id))""")
+    existing = {r[1] for r in db.execute('PRAGMA table_info(buddy_work)')}
+    for column in ('job_id', 'feedback'):
+        if column not in existing:
+            db.execute(f"ALTER TABLE buddy_work ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
     db.execute("""CREATE TABLE IF NOT EXISTS buddy_work_refusals (
         draft_id TEXT NOT NULL REFERENCES drawings(id) ON DELETE CASCADE,
         request_id TEXT NOT NULL, arguments TEXT NOT NULL, reason TEXT NOT NULL,
@@ -60,14 +75,15 @@ def latest(db, draft_id):
 
 
 def view(db, draft_id, status, row=None):
-    result = dict(workId='', mode='', message='', result='', state='none', rating='', elapsedSeconds=0,
+    result = dict(workId='', jobId='', feedback='', mode='', message='', result='', state='none', rating='', elapsedSeconds=0,
                   rewardCoins=0, rewardXp=0, tipWorkId='', tipCount=0, tipCoins=0, coins=status['dungeons']['coins'],
                   level=status['level'], xp=status['xp'], xpNext=status['xp_next'])
+    result['commissions'] = [dict(id=k, title=v[language()][0], brief=v[language()][1]) for k,v in commissions().items()]
     if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='buddy_work'").fetchone():
         return result
     row = row or latest(db, draft_id)
     if row:
-        result.update(workId=row['work_id'], mode=row['mode'], message=row['message'], result=row['result'] or '',
+        result.update(jobId=row['job_id'] if 'job_id' in row.keys() else '', feedback=row['feedback'] if 'feedback' in row.keys() else '', workId=row['work_id'], mode=row['mode'], message=row['message'], result=row['result'] or '',
                       state='rated' if row['rating'] else 'ready' if row['result'] else 'unconfirmed',
                       rating=row['rating'] or '', elapsedSeconds=row['elapsed_seconds'],
                       rewardCoins=row['reward_coins'], rewardXp=row['reward_xp'])
@@ -100,6 +116,10 @@ def arguments(req):
         fields = [req.get('workId'), req.get('rating')]
     else:
         fields = [req.get('workId')]
+    if req['action'] == 'run' and req.get('jobId'):
+        fields.append(req['jobId'])
+    if req['action'] == 'rate' and req.get('feedback'):
+        fields.append(req['feedback'])
     return json.dumps([req['action'], *fields], ensure_ascii=False)
 
 
@@ -113,12 +133,19 @@ def refuse(db, req, core, context, reason):
 def run(db, req, current_core, settings, perform, core, context, previous):
     draft_id, work_id = req['draftId'], req['requestId']
     message, mode = req.get('message'), req.get('mode')
+    job_id = req.get('jobId') or ''
+    job = commissions().get(job_id) if isinstance(job_id, str) else None
+    if job_id and not job:
+        raise ValueError(local('마을 의뢰를 다시 골라 주세요.', 'Choose a village commission.'))
+    if job:
+        mode = 'quick'
+        message = job[previous['language'] if previous else language()][1]
     if not valid_text(message, 4000) or mode not in ('quick', 'thorough'):
         raise ValueError(local('실행 방식을 고르고 작업 내용을 1~4000자로 입력해 주세요.',
                                'Choose a mode and enter a task between 1 and 4000 characters.'))
     message = message.strip()
     if previous:
-        if (previous['work_id'], previous['message'], previous['mode']) != (work_id, message, mode):
+        if previous['job_id'] != job_id or (previous['work_id'], previous['message'], previous['mode']) != (work_id, message, mode):
             raise ValueError(local('이미 다른 내용으로 사용한 요청 번호예요.', 'This request ID was used for a different action.'))
         if previous['result'] is None:
             raise UnconfirmedWork(local('이미 시작한 작업에 저장된 결과가 없어요. 새 작업으로 다시 요청할 수 있어요.',
@@ -127,7 +154,14 @@ def run(db, req, current_core, settings, perform, core, context, previous):
     prior = latest(db, draft_id)
     if prior and prior['result'] and not prior['rating']:
         return refuse(db, req, core, context, 'awaiting_rating')
+    if job:
+        db.execute('''INSERT INTO buddy_work(draft_id,work_id,mode,message,language,result,job_id)
+                      VALUES(?,?,?,?,?,?,?)''', (draft_id, work_id, mode, message, language(), job[language()][2], job_id))
+        return reply(db, draft_id, core, context)
     profiles = settings()
+    if profiles['mode'] == 'basic':
+        raise ValueError(local('자유 입력 업무는 설정에서 AI를 연결한 뒤 시작할 수 있어요.',
+                               'Connect an AI in Settings to start a free-text task.'))
     provider = profiles['active']
     profile = profiles[provider]
     db.execute('INSERT INTO buddy_work(draft_id, work_id, mode, message, language) VALUES(?,?,?,?,?)',
@@ -159,9 +193,12 @@ def settle(db, req, core, context, previous):
     rating = req.get('rating')
     if action == 'rate' and rating not in ('positive', 'negative'):
         raise ValueError(local('작업 결과에 대한 평가를 골라 주세요.', 'Choose a rating for the work result.'))
+    focus = req.get('feedback') or ''
+    if action == 'rate' and focus and focus not in village.TRAITS:
+        raise ValueError(local('피드백 항목을 골라 주세요.', 'Choose a feedback category.'))
     key = (draft_id, work_id)
     if previous:
-        match = (previous['rate_id'] == receipt and previous['rating'] == rating
+        match = (previous['rate_id'] == receipt and previous['rating'] == rating and previous['feedback'] == focus
                  if action == 'rate' else previous['tip_id'] == receipt)
         if work_id != previous['work_id'] or not match:
             raise ValueError(local('이미 다른 내용으로 사용한 요청 번호예요.', 'This request ID was used for a different action.'))
@@ -176,12 +213,15 @@ def settle(db, req, core, context, previous):
     tip = action == 'tip'
     core, coins, xp = work_rewards.grant(core, context, mode=row['mode'], elapsed=row['elapsed_seconds'],
                                          rating=row['rating'] if tip else rating, tip=tip)
+    if not tip:
+        trait = focus or commissions().get(row['job_id'], {}).get('trait', 'insight')
+        village.record_rating(core, trait, rating)
     db.execute('UPDATE companion SET core=? WHERE slot=1', (json.dumps(core, ensure_ascii=False, allow_nan=False),))
     if tip:
         db.execute('UPDATE buddy_work SET tip_id=? WHERE draft_id=? AND work_id=?', (receipt, *key))
     else:
-        db.execute('UPDATE buddy_work SET rating=?, reward_coins=?, reward_xp=?, rate_id=? WHERE draft_id=? AND work_id=?',
-                   (rating, coins, xp, receipt, *key))
+        db.execute('UPDATE buddy_work SET rating=?, reward_coins=?, reward_xp=?, rate_id=?, feedback=? WHERE draft_id=? AND work_id=?',
+                   (rating, coins, xp, receipt, focus, *key))
     return reply(db, draft_id, core, context, awarded_coins=coins, awarded_xp=xp)
 
 

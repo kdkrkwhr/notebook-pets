@@ -36,6 +36,7 @@ class HomeTests(unittest.TestCase):
             self.assertEqual(before.get(field),result.state.get(field))
     def test_candidates_are_owned_accessible_and_bounded(self):
         self.state['coins']=1000
+        self.state['village'] = {npc: {'points': 5} for npc in home.village_affinity.RESIDENTS}
         for key in home.CATALOG:
             if key!='nest':self.assertTrue(self.action('home_buy',item_id=key).result['ok'])
         for _ in range(6):

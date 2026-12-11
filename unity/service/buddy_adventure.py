@@ -13,6 +13,8 @@ import dungeons
 import engine
 import evolution
 import memories
+import village_affinity as village
+import copy
 from game_api import transition, wardrobe_transition
 from ports import execution
 
@@ -89,7 +91,7 @@ def resolve_evolution(core, action, req, context):
         basis = pending['basis']
         reason = f"함께한 활동 · 훈련 {basis.get('train', 0)}회, 산책 {basis.get('walk', 0)}회"
         options = [dict(route_id=k, title=evolution.ROUTES[k][1], appearance=evolution.ROUTES[k][3], reason=reason)
-                   for k in pending['ids']]
+                   for k in pending['ids'][:3]]
         payload = dict(pet_id=pet_id, choice_id=pending['id'], options=options, language='ko',
                        memory=core['evolution']['memory'], features=evolution.ROUTES['keep'][3])
         saved = transition(core, 'evolution_options', context, arguments=[json.dumps(payload, ensure_ascii=False)])
@@ -145,7 +147,7 @@ def run_view(run):
     return dict(id=run['id'], dungeonId=key, outcome=run['outcome'], complete=run.get('complete', run['outcome']=='win'),
                 roomKind=room.get('kind', 'boss'), enemy=room.get('enemy') or '', choice=run.get('choice', ''),
                 roomIndex=room.get('index', 0), roomCount=run.get('room_count', 1), coins=run['coins_awarded'],
-                itemId=item, itemName=next((i['name'] for i in buddy_collection.catalog(language())['items'] if i['id'] == item), ''),
+                feedDelta=run.get('feed_delta', 0), rareFeed=run.get('rare_feed', 0), itemId=item, itemName=next((i['name'] for i in buddy_collection.catalog(language())['items'] if i['id'] == item), ''),
                 itemIsRare=item == collectibles.REWARDS[key][-1],
                 itemRarity=text('희귀' if item == collectibles.REWARDS[key][-1] else '일반') if item else '',
                 bossElement=run['boss_element'], trapDamage=run.get('trap_damage', 0),
@@ -167,9 +169,14 @@ def view(core, context, status, recipe):
     ex = state['expedition']
     expedition = dict(id='')
     if ex:
-        expedition = dict(id=ex['id'], dungeonId=ex['dungeon_id'], choiceId=ex['choice_id'], phase=ex['phase'],
+        details = dungeons.ROOM_EVENTS.get(ex['event'], ('','','',''))
+        lang = int(language() == 'en')
+        expedition = dict(eventTitle=details[lang], eventDetail=details[lang+2], id=ex['id'], dungeonId=ex['dungeon_id'], choiceId=ex['choice_id'], phase=ex['phase'],
                           eventName=ex['event'], roomIndex=ex['index'], roomCount=ex['room_count'],
                           hp=ex['hp'], maxHp=ex['max_hp'], bossElement=dungeons.boss_element(ex['dungeon_id'], ex['boss_date']))
+    result['residents'] = village.residents_view(core, language())
+    result['aptitudes'] = [dict(id=trait, points=village.aptitude(core, trait), target=village.ROUTE_POINTS,
+                               path=route_text(route, {})[0]) for trait, route in village.TRAIT_ROUTES.items()]
     result.update(**buddy_routines.view(core, status, context.rules),
                   coins=state['coins'], wardrobe=buddy_collection.wardrobe(core, recipe, context.rules),
                   walk=walk_view(core, status, context), lastWild=core.get('unity_last_wild'), dungeons=entries,
@@ -179,10 +186,19 @@ def view(core, context, status, recipe):
 
 def resolve(core, req, context, status, lab, recipe):
     action, token, key = req['action'], req.get('choiceId') or '', req.get('dungeonId')
+    if action == 'visit':
+        npc = req.get('resident')
+        if not isinstance(npc, str) or npc not in village.RESIDENTS:
+            raise ValueError('Unknown resident')
+        candidate = copy.deepcopy(core)
+        village.visit(candidate, npc, status['quest']['date'])
+        return candidate, dict(ok=True, msg='')
     if action in ('equip', 'unequip', 'buy'):
         outcome = wardrobe_transition(core, action, req.get('itemId'), context,
                                       entries=buddy_collection.catalog()['items'],
                                       available_slots=buddy_collection.available_slots(recipe, core['species']))
+        if action == 'buy' and outcome.result['ok']:
+            village.earn(outcome.state, 'luna', 2)
         return outcome.state, outcome.result
     if action in ('attendance', 'claimquest') and req.get('day') != status['quest']['date']:
         return core, dict(ok=False, msg='게임 날짜가 바뀌었어요. 오늘 일과를 다시 확인해 주세요.')
@@ -225,6 +241,11 @@ def resolve(core, req, context, status, lab, recipe):
         command, args = 'dungeon_' + action, [token]
 
     outcome = transition(core, command, context, arguments=args)
+    if outcome.result['ok'] and action == 'claimquest':
+        for npc in village.RESIDENTS:
+            village.earn(outcome.state, npc, 1)
+    if outcome.result.get('dungeon_run', {}).get('complete'):
+        village.earn(outcome.state, 'bram', 2)
     if outcome.result['ok'] and action in ('battle', 'flee', 'greet'):
         result = outcome.result
         loot = result.get('loot', {})
@@ -247,6 +268,8 @@ def message(result, action):
                   'walk_recharging':'산책 에너지가 충전 중이에요.', 'dungeon_cleared':'오늘 이미 탐험을 마친 던전이에요.',
                   'encounter_pending':'먼저 야생 친구와의 만남을 마쳐 주세요.', 'dungeon_pending':'진행 중인 던전을 먼저 마쳐 주세요.'}
     if not result['ok']:
+        if language() == 'en' and code in ('event_feed', 'event_hp'):
+            return 'You need one regular feed.' if code == 'event_feed' else 'You need more HP to make the offering.'
         return translated.get(code, result['msg'])
     if action == 'walk' and result.get('dungeon_discovered'):
         return result['msg'] + ' 던전으로 가는 입구도 발견했어요!'
@@ -270,7 +293,7 @@ def message(result, action):
     return result['msg']
 
 
-ACTIONS = {'attendance', 'claimquest', 'equip', 'unequip', 'buy', 'prepare', 'evolve', 'train', 'walk', 'collect', 'leave', 'battle', 'flee', 'greet',
+ACTIONS = {'visit', 'attendance', 'claimquest', 'equip', 'unequip', 'buy', 'prepare', 'evolve', 'train', 'walk', 'collect', 'leave', 'battle', 'flee', 'greet',
            'enter', 'safe', 'risk', 'debug-ready', 'debug-enter'}
 
 
@@ -302,6 +325,8 @@ def interact(db, req, current_core, context, lab):
             arguments.append(req.get('itemId'))
         if action in ('attendance', 'claimquest'):
             arguments.append(req.get('day'))
+        if action == 'visit':
+            arguments.append(req.get('resident'))
         args = json.dumps(arguments)
         key = (draft_id, rid)
         prior = db.execute('SELECT * FROM adventure_receipts WHERE draft_id=? AND request_id=?', key).fetchone()

@@ -9,7 +9,11 @@
 | Bottom | Feed, Snack, Pet, Play and Sleep. The chat capsule has send and history buttons. Enter sends a message and Escape releases the input. |
 | Settings | General holds language, desktop size, transparent or paper backdrop, the guide and photo mode. AI connection holds the active CLI, model and executable. Under Notebook data, starting a new buddy opens a separate confirmation. Cancel returns to Settings. Confirm archives the notebook and opens a fresh sketchbook. The three most recent reset backups are retained. |
 
-![The English home HUD](Captures/0.7.0/home-en.jpg)
+Open **Settings → General → Theme** in the studio or hideout to choose one of the seven original notebook palettes. A fresh profile uses **Quiet Night**. The picker previews each palette immediately and remembers it on this PC. The ruling around the diorama follows the notebook colors. The drawing sheet, original artwork and figurine keep their pigments.
+
+![The English home HUD](Captures/notebook-themes/home-en.jpg)
+
+![The seven notebook palettes in the English settings](Captures/notebook-themes/themes-en.jpg)
 
 ## Photographing your buddy
 
@@ -21,7 +25,7 @@ In the room, yard or village, press **H** or choose **Settings → Photo mode**.
 
 | Component | Settings and scope |
 | --- | --- |
-| Home lighting | A global Volume on the home camera’s volume layer uses HDR, ACES, white balance +7, exposure +0.1 and contrast −4. Bloom uses a 0.91 threshold and 0.16 intensity at quarter resolution. Vignette intensity is 0.135. |
+| Home lighting | A global Volume on the home camera’s volume layer uses HDR, ACES, white balance +7, daytime exposure +0.1 and contrast −4. Local time adjusts the exposure and colour continuously through dusk and night. Bloom uses a 0.91 threshold and 0.16 intensity at quarter resolution. Vignette intensity is 0.135. |
 | Contact shadows | The home renderer uses half-resolution, four-sample SSAO with a 0.27 radius. A single 2048 shadow atlas covers 46 metres with high-quality soft filtering. Photo mode raises the atlas to 4096 on supported hardware and restores the previous resolution on exit. |
 | Cabin | The round window anchors the translucent beams. Up to 48 motes drift through the light. Props and the room geometry occlude the beams. |
 | Creek and paths | Shared tiled noise varies the timber, turf, foliage and paving. Animated ripples, foam and reflected light follow the creek mesh. Clustered plantings share meshes and materials. |
@@ -40,7 +44,7 @@ The world code lives in [AtelierVisualMaster](Assets/Scripts/World/AtelierVisual
    python unity/Tools/Smoke-VillageRelease.py --player $player --out unity/Artifacts/Village
    ```
 
-3. To render the same views before and after an art change, set `NOTEBUDDY_UNITY_STORE` and `NOTEBUDDY_ART_OUTPUT` to disposable directories. Run the pinned editor with `-batchmode -force-d3d11 -projectPath unity -notebuddy-art-check -executeMethod NoteBuddy.UnityGame.AtelierArtChecks.Run`. The check writes six 1920×1080 frames and a CSV. It measures 24 warmed renders per view, including synchronous GPU readback. These timings measure the test render path and should be compared on the same GPU.
+3. To render the same views before and after an art change, set `NOTEBUDDY_UNITY_STORE` and `NOTEBUDDY_ART_OUTPUT` to disposable directories. Run the pinned editor with `-batchmode -force-d3d11 -projectPath unity -notebuddy-art-check -executeMethod NoteBuddy.UnityGame.AtelierArtChecks.Run`. The check writes ten 1920×1080 frames and a CSV, including the workshop and square at noon, dusk and night. It measures 24 warmed renders per view, including synchronous GPU readback. These timings measure the test render path and should be compared on the same GPU.
 
 
 On an Intel Iris Xe with Direct3D 11, the release check measured the following synchronous render times in milliseconds. Each figure is the median of 24 frames at 1920×1080. The before column uses the same camera test on the 0.6.2 source.

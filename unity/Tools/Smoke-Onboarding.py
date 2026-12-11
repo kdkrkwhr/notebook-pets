@@ -18,8 +18,7 @@ def seed_drawing(profile, born=False):
     # The player stays closed while the test service records its fixed, offline drawing fixture.
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'service' / 'tests'))
     from test_buddy_service import drawing, recipe, service
-    draft = service.handle(profile, dict(op='analyze', image=drawing()),
-                           infer=lambda *args: json.dumps(recipe(), ensure_ascii=False))
+    draft = service.handle(profile, dict(op='analyze', image=drawing()), infer=lambda *args: json.dumps(recipe()))
     if born:
         service.handle(profile, dict(op='birth', draftId=draft['draftId'], name='공책별',
                                      species=draft['species'], element=draft['element']))

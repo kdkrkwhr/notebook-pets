@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 
 import home
+import village_affinity as village
 from domain import GameError
 from buddy_locale import language
 
@@ -63,11 +64,14 @@ def view(core):
     items = []
     for key, item in home.CATALOG.items():
         art = item.get('art', {})
-        items.append(dict(id=key, label=item['en'] if language() == 'en' else item['name'], zone=zone_of(item), price=item['price'],
+        patron = village.blueprint_owner(key)
+        missing = max(0, village.BLUEPRINT_POINTS - village.points(core, patron)) if patron else 0
+        items.append(dict(locked=missing > 0, friendshipNeeded=missing, id=key, label=item['en'] if language() == 'en' else item['name'], zone=zone_of(item), price=item['price'],
                           width=item['size'][0], depth=item['size'][1], count=int(key in owned),
                           kind=art.get('kind', key), color=art.get('color', ''), variant=art.get('variant', 0)))
     placed = [dict(key=k, itemId=k, zone=zone_of(home.CATALOG[k]), **p) for k, p in state['placements'].items()]
-    return dict(revision=state['revision'], coins=core.get('coins', 0), items=items, placements=placed)
+    return dict(revision=state['revision'], coins=core.get('coins', 0), items=items, placements=placed,
+                residents=village.residents_view(core, language()))
 
 
 def interact(db, req, current_core):
@@ -88,6 +92,7 @@ def interact(db, req, current_core):
             if action == 'buy':
                 home.request(core, 'home_buy', json.dumps(dict(pet_id=core['pet_id'], item_id=key,
                              revision=home.state(core)['revision'])))
+                village.earn(core, 'tori', 2)
                 message = '가구를 보관함에 넣었어요.'
             else:
                 if key not in home.state(core)['owned']:

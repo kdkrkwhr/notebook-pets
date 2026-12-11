@@ -37,6 +37,18 @@ class EvolutionTests(unittest.TestCase):
         self.assertFalse(self.call('evolution_prepare',stage=1)['evolution_reserved'])
         self.assertEqual(engine.load_state('123')['stage'],1)
 
+    def test_work_routes_snapshot_and_restore_from_the_growth_album(self):
+        for trait, route, element in [('insight','scholar','wind'),('empathy','befriender','nature'),('courage','pathfinder','fire')]:
+            with self.subTest(trait=trait):
+                st = self.ready()
+                st['work_aptitudes'] = {trait: 3}
+                engine.save_state(st)
+                p = self.prepare(1)
+                self.assertEqual(p['ids'][3:], [route])
+                self.assertTrue(self.call('evolve', choice_id=p['id'], route_id=route)['ok'])
+                record = engine.load_state('123')['evolution']['records'][-1]
+                self.assertEqual((record['route_id'],record['element']), (route,element))
+
     def test_three_manual_steps_preserve_identity_stats_money_and_album_elements(self):
         before=self.ready();identity=engine.art.pet_identity(before)
         elements=['fire']
