@@ -29,8 +29,8 @@ def history(db, draft_id):
     return [dict(message=row['argument'], reply=row['line']) for row in reversed(rows)]
 
 
-def view(db, core, draft_id, context):
-    status = transition(core, 'status', context).result
+def view(db, core, draft_id, context, status=None):
+    status = status if status is not None else transition(core, 'status', context).result
     if not status['ok']:
         raise ValueError(status['msg'])
     energy = status['walk_energy']
@@ -57,8 +57,13 @@ def chat_prompt(core, care, message):
             + json.dumps(dict(buddy=facts, recent=care['history'][-6:], message=message), ensure_ascii=False))
 
 
-def reply(db, core, draft_id, context, accepted, line):
-    return dict(ok=True, error='', accepted=bool(accepted), line=line, care=view(db, core, draft_id, context))
+def reply(db, core, draft_id, context, accepted, line, op):
+    import buddy_adventure
+    status = buddy_adventure.saved_status(core, context)
+    result = dict(ok=True, error='', accepted=bool(accepted), line=line, care=view(db, core, draft_id, context, status))
+    if op == 'care':
+        result['adventure'] = buddy_adventure.view(core, context, status)
+    return result
 
 
 def interact(db, req, current_core, context, settings, chat):
@@ -81,7 +86,7 @@ def interact(db, req, current_core, context, settings, chat):
             raise ValueError('이미 다른 내용으로 사용한 요청 번호예요.')
         if previous['accepted'] is None:
             raise UnconfirmedChat('이 대화는 이미 전송을 시작했지만 저장된 답변이 없어요. 다시 보내면 새 AI 요청을 사용해요.')
-        return reply(db, core, draft_id, context, previous['accepted'], previous['line'])
+        return reply(db, core, draft_id, context, previous['accepted'], previous['line'], op)
     db.execute('INSERT INTO buddy_interactions (draft_id, request_id, op, argument) VALUES(?,?,?,?)',
                (*key, op, argument))
     if op == 'care':
@@ -116,6 +121,6 @@ def interact(db, req, current_core, context, settings, chat):
         accepted = True
     db.execute('UPDATE buddy_interactions SET accepted=?, line=? WHERE draft_id=? AND request_id=?',
                (int(accepted), line, *key))
-    result = reply(db, core, draft_id, context, accepted, line)
+    result = reply(db, core, draft_id, context, accepted, line, op)
     db.commit()
     return result

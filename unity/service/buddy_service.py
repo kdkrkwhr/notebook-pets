@@ -22,6 +22,9 @@ ROOT = Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).r
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'engine'))
 import buddy_care
+import buddy_adventure
+import buddy_lab
+import art
 from domain import GameError
 from ports import ExecutionContext
 from runtime import store_lock
@@ -135,18 +138,26 @@ def snapshot(db):
     if row['core'] is not None:
         core = born_core(row['core'], row['id'])
         traits(core['species'], core['element'], rules())
+        context = game_context()
+        status = buddy_adventure.saved_status(core, context)
         result.update(phase='born', name=core['name'], species=core['species'], element=core['element'],
-                      care=buddy_care.view(db, core, row['id'], game_context()))
+                      care=buddy_care.view(db, core, row['id'], context, status),
+                      adventure=buddy_adventure.view(core, context, status))
     return result
 
 
 def born_core(raw, draft_id):
     core = json.loads(raw)
     receipt = core['processed_requests']['birth:' + draft_id]
+    image = receipt['result']['image']
+    element = image['element']
+    for record in core.get('evolution', {}).get('records', []):
+        if record['from_element'] != element:
+            raise ValueError('진화 기록의 속성을 확인할 수 없습니다.')
+        element = record['element']
     if (receipt['command'] != 'start' or receipt['arguments'] != [core['name']]
-            or receipt['result']['image']['pet_id'] != core['pet_id']
-            or receipt['result']['image']['species'] != core['species']
-            or receipt['result']['image']['element'] != core['element']):
+            or image['pet_id'] != art.pet_identity(core) or image['species'] != core['species']
+            or element != core['element']):
         raise ValueError('저장된 버디의 탄생 기록을 확인할 수 없습니다.')
     return core
 
@@ -242,7 +253,9 @@ def birth(db, req, previous):
     species, element = req.get('species'), req.get('element')
     traits(species, element, rules())
     if previous['phase'] == 'born':
-        if (name, species, element) != (previous['name'], previous['species'], previous['element']):
+        core = born_core(db.execute('SELECT core FROM companion WHERE slot=1').fetchone()['core'], previous['draftId'])
+        original = core['processed_requests']['birth:' + previous['draftId']]['result']['image']
+        if (name, species, element) != (previous['name'], original['species'], original['element']):
             raise ValueError('이미 다른 선택으로 탄생한 버디입니다.')
         return
     # Reuse the exact drawing birth transition, including corrected artwork
@@ -255,6 +268,32 @@ def birth(db, req, previous):
         raise ValueError(outcome['result'].get('msg') or '버디를 저장할 수 없습니다.')
     db.execute('UPDATE companion SET core=? WHERE slot=1',
                (json.dumps(outcome['state'], ensure_ascii=False, allow_nan=False),))
+
+
+def seed_lab(db):
+    from io import BytesIO
+    from PIL import Image, ImageDraw
+
+    image = Image.new('RGB', (96, 96), '#fff8e8')
+    pen = ImageDraw.Draw(image)
+    pen.ellipse((49, 9, 71, 36), fill='#487e44')
+    pen.ellipse((18, 26, 78, 85), fill='#91c983')
+    for x in (38, 59):
+        pen.ellipse((x-3, 48, x+3, 56), fill='#302936')
+    stream = BytesIO()
+    image.save(stream, format='PNG')
+    data = stream.getvalue()
+    def part(name, color, p, s, joint='body', shape='oval'):
+        return dict(name=name, shape=shape, color=color, p=p, s=s, joint=joint)
+    parts = [part('연두색 몸', '#91c983', [0, .95, 0], [1.35, 1.45, 1.15]),
+             part('새싹', '#487e44', [.14, 1.82, 0], [.34, .63, .24], 'crest', 'leaf')]
+    for x in (-.25, .25):
+        parts.append(part('왼눈' if x < 0 else '오른눈', '#302936', [x, 1.05, .52], [.12, .18, .08]))
+    recipe = recipe_json(dict(name='새싹이', gait='hover', parts=parts))
+    draft_id = digest(data)[:32]
+    insert_drawing(db, dict(id=draft_id, imageHash=digest(data), recipe=recipe, recipeHash=digest(recipe.encode()),
+                            species='plant', element='nature'), data)
+    birth(db, dict(name='새싹이', species='plant', element='nature'), dict(phase='draft', draftId=draft_id))
 
 
 def save_position(db, req):
@@ -376,8 +415,59 @@ def interaction_core(db, req):
     return born_core(row['core'], row['draft_id'])
 
 
-def handle(store, req, infer=None, chat=None):
+def lab_rebirth(db, req):
+    request_id = req.get('requestId')
+    if not isinstance(request_id, str) or not re.fullmatch(r'[A-Za-z0-9:_-]{1,100}', request_id):
+        raise ValueError('실험 공책 요청 번호를 확인해 주세요.')
+    db.execute('BEGIN IMMEDIATE')
+    db.execute('''CREATE TABLE IF NOT EXISTS unity_lab_rebirth(
+        slot INTEGER PRIMARY KEY CHECK(slot=1), request_id TEXT NOT NULL, old_notebook TEXT NOT NULL,
+        draft_id TEXT NOT NULL, new_notebook TEXT NOT NULL)''')
+    current = snapshot(db)
+    info = notebook_info(db)
+    prior = db.execute('SELECT * FROM unity_lab_rebirth WHERE slot=1').fetchone()
+    if prior and prior['request_id'] == request_id:
+        if ((prior['old_notebook'], prior['draft_id'], prior['new_notebook'])
+                != (req.get('notebookId'), req.get('draftId'), info['notebookId'])):
+            raise ValueError('다른 실험 공책에서 사용한 요청 번호예요.')
+    else:
+        if req.get('notebookId') != info['notebookId'] or req.get('draftId') != current['draftId']:
+            raise ValueError('실험 공책이 바뀌었어요. 현재 상태를 다시 확인해 주세요.')
+        if current['phase'] == 'empty':
+            seed_lab(db)
+        else:
+            draft_id = current['draftId']
+            element = current['element']
+            if current['phase'] == 'born':
+                core = interaction_core(db, req)
+                element = core['processed_requests']['birth:' + draft_id]['result']['image']['element']
+            for table in ('buddy_interactions', 'adventure_receipts'):
+                if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
+                    db.execute(f'DELETE FROM {table} WHERE draft_id=?', (draft_id,))
+            db.execute('UPDATE companion SET core=NULL,zone=?,x=?,z=? WHERE slot=1', SPAWN)
+            birth(db, dict(name=current['name'], species=current['species'], element=element),
+                  dict(phase='draft', draftId=draft_id))
+        new_id = uuid.uuid4().hex
+        db.execute("UPDATE notebook_reset SET notebook_id=?,backup_name='' WHERE slot=1", (new_id,))
+        db.execute('INSERT OR REPLACE INTO unity_lab_rebirth VALUES(1,?,?,?,?)',
+                   (request_id, info['notebookId'], current['draftId'], new_id))
+        current = snapshot(db)
+        info = notebook_info(db)
+    result = dict(current, settings=ai_settings(db), accepted=True, line='실험 공책의 성장을 처음부터 시작했어요.', **info)
+    db.commit()
+    return result
+
+
+def handle(store, req, infer=None, chat=None, *, lab=False):
     op = req.get('op') if isinstance(req, dict) else None
+    store = Path(store)
+    if op == 'adventure' and req.get('action') in ('debug-ready', 'debug-enter', 'debug-rebirth') and not lab:
+        raise ValueError('실험용 공책에서만 사용할 수 있어요.')
+    if op == 'lab-open':
+        if not lab:
+            raise ValueError('실험 모드에서 실험용 공책을 열어 주세요.')
+        buddy_lab.open_profile(store, req.get('sourceStore'), DB_NAME, APPLICATION_ID, initialize, seed_lab, snapshot)
+        op = 'load'
     if op == 'prepare-image':
         return dict(ok=True, image=prepare_upload(req.get('image')))
     if op == 'check-ai':
@@ -387,14 +477,19 @@ def handle(store, req, infer=None, chat=None):
         with tempfile.TemporaryDirectory(prefix='buddy-check-') as work:
             vision_cli.signed_in(provider, vision_cli.command(provider, path), work)
         return dict(ok=True)
-    if op not in ('load', 'analyze', 'birth', 'position', 'set-ai', 'reset', 'care', 'chat'):
+    if op not in ('load', 'analyze', 'birth', 'position', 'set-ai', 'reset', 'care', 'chat', 'adventure'):
         raise ValueError('알 수 없는 게임 요청입니다.')
-    store = Path(store)
+    buddy_lab.check_path(store, DB_NAME, lab)
     store.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(store / DB_NAME, timeout=3, isolation_level=None)) as db:
         db.row_factory = sqlite3.Row
         db.execute('PRAGMA foreign_keys=ON')
+        buddy_lab.check_marker(db, store, lab)
         initialize(db)
+        if op == 'adventure':
+            if req.get('action') == 'debug-rebirth' and lab:
+                return lab_rebirth(db, req)
+            return buddy_adventure.interact(db, req, lambda: interaction_core(db, req), game_context(), lab)
         if op == 'set-ai':
             return save_ai(db, req)
         if op == 'position':
@@ -433,6 +528,7 @@ def handle(store, req, infer=None, chat=None):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--store', required=True, type=Path)
+    parser.add_argument('--lab', action='store_true')
     args = parser.parse_args()
     result = empty()
     try:
@@ -441,9 +537,9 @@ def main():
         if len(data) > limit:
             raise ValueError('게임 요청이 너무 큽니다.')
         request = json.loads(data.decode('utf-8-sig'))
-        if isinstance(request, dict) and request.get('op') in ('care', 'chat'):
+        if isinstance(request, dict) and request.get('op') in ('care', 'chat', 'adventure'):
             result = dict(ok=False, accepted=False, error='')
-        result = handle(args.store, request)
+        result = handle(args.store, request, lab=args.lab)
     except sqlite3.OperationalError as exc:
         busy = getattr(exc, 'sqlite_errorcode', 0) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
         result.update(ok=False, error='다른 게임 요청을 처리 중입니다.' if busy else '게임 저장소를 열거나 기록할 수 없습니다.')

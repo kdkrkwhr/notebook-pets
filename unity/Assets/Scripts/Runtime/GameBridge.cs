@@ -12,6 +12,8 @@ namespace NoteBuddy.UnityGame
     {
         public string op, image, provider, cliPath, model, name, species, element, draftId, zone, notebookId, expectedPhase;
         public string requestId, action, message;
+        public string choiceId, routeId, dungeonId, sourceStore;
+        public int stage;
         public float x, z;
     }
 
@@ -49,6 +51,7 @@ namespace NoteBuddy.UnityGame
         public bool ok;
         public AiSettings settings;
         public CareState care;
+        public AdventureState adventure;
         public bool accepted, needsNewRequest;
         public string line;
         public string error, phase, name, species, element, recipeJson, image, zone, draftId, notebookId, backupName;
@@ -59,11 +62,22 @@ namespace NoteBuddy.UnityGame
     {
         private static readonly object PositionLock = new object();
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
-        private static string toolPath, storePath, identity;
+        private static string toolPath, storePath, sourceStore, identity;
+        public static bool Laboratory { get; private set; }
         private static GameRequest queued;
         private static Task writer = Task.CompletedTask;
         private static volatile string positionError;
         public static string PositionError => positionError;
+
+#if UNITY_EDITOR
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetEditorProfile()
+        {
+            FlushPositions();
+            toolPath = storePath = sourceStore = identity = positionError = null;
+            Laboratory = false;
+        }
+#endif
 
         // Resolve Unity APIs on the main thread before the worker starts.
         private static void Configure()
@@ -75,14 +89,25 @@ namespace NoteBuddy.UnityGame
             toolPath = Path.Combine(Application.streamingAssetsPath, "BuddyService.exe");
 #endif
             var profile = Environment.GetEnvironmentVariable("NOTEBUDDY_UNITY_STORE");
-            storePath = string.IsNullOrEmpty(profile)
+            sourceStore = string.IsNullOrEmpty(profile)
                 ? Path.Combine(Application.persistentDataPath, "notebook")
                 : Path.GetFullPath(profile);
+            Laboratory = Array.IndexOf(Environment.GetCommandLineArgs(), "-notebuddy-lab") >= 0 ||
+                Environment.GetEnvironmentVariable("NOTEBUDDY_UNITY_LAB") == "1";
+#if UNITY_EDITOR
+            Laboratory |= UnityEditor.SessionState.GetBool("NoteBuddy.AdventureLab", false);
+#endif
+            storePath = Laboratory ? Path.Combine(sourceStore, "adventure-lab") : sourceStore;
         }
 
         public static async Task<GameReply> CallAsync(GameRequest request)
         {
             Configure();
+            if (Laboratory && request.op == "load")
+            {
+                request.op = "lab-open";
+                request.sourceStore = sourceStore;
+            }
             if (request.op == "reset")
             {
                 await PendingPositions();
@@ -123,7 +148,7 @@ namespace NoteBuddy.UnityGame
             try
             {
                 var info = new ProcessStartInfo {
-                    FileName = toolPath, Arguments = "--store \"" + storePath.TrimEnd('\\', '/') + "\"",
+                    FileName = toolPath, Arguments = "--store \"" + storePath.TrimEnd('\\', '/') + "\"" + (Laboratory ? " --lab" : ""),
                     UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
                     RedirectStandardOutput = true, RedirectStandardError = true,
                     StandardOutputEncoding = Utf8, StandardErrorEncoding = Utf8,

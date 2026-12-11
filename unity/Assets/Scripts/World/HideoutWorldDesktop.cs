@@ -15,7 +15,7 @@ namespace NoteBuddy.UnityGame
 
         public void EnterDesktop(Vector2 footPixels)
         {
-            if (!pet || !view || Zone == null || !isActiveAndEnabled) return;
+            if (ActivityBlocked || !pet || !view || Zone == null || !isActiveAndEnabled) return;
             if (desktop) { PoseDesktop(footPixels, 0); return; }
             CancelCare();
             touch.Clear();

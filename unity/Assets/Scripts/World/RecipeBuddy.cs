@@ -6,12 +6,13 @@ using UnityEngine;
 
 namespace NoteBuddy.UnityGame
 {
-    internal sealed class RecipeBuddy : MonoBehaviour
+    internal sealed partial class RecipeBuddy : MonoBehaviour
     {
         private sealed class Joint
         {
             public Transform Bone;
             public Vector3 Pivot, Foot;
+            public Bounds RestBounds;
             public bool Leg, Arm, Crest, Tail, Body;
             public int Side, Diagonal;
         }
@@ -26,7 +27,12 @@ namespace NoteBuddy.UnityGame
             public int[] Triangles;
         }
         private readonly Dictionary<Mesh,HitMesh> hitMeshes = new Dictionary<Mesh,HitMesh>();
-        private Transform motion;
+        private Transform motion, presentation;
+        private string recipeJson, speciesKey, elementKey;
+        private int growthStage;
+        private float presentationLift;
+        public float BodyHeight { get; private set; }
+        public float FaceHeight { get; private set; }
         private MeshRenderer[] partRenderers;
         public PetProceduralAnimator Animator { get; private set; }
         private PetVisualEnhancer enhancer;
@@ -60,12 +66,24 @@ namespace NoteBuddy.UnityGame
         private static Vector3 Mirror(Vector3 xyz) => new Vector3(xyz.x,xyz.y,-xyz.z);
 
         public static RecipeBuddy Spawn(Transform parent, string json, string species, int layer, bool showShadow)
+            => Spawn(parent, json, species, layer, showShadow, 1, null);
+
+        internal bool Matches(string recipe, string species, int stage, string element) =>
+            recipeJson == recipe && speciesKey == species && growthStage == Mathf.Clamp(stage, 1, 4) &&
+            (growthStage == 1 || elementKey == element);
+
+        public static RecipeBuddy Spawn(Transform parent, string json, string species, int layer, bool showShadow,
+                                        int stage, string element)
         {
             var prefab = Resources.Load<GameObject>("RecipeBuddy");
             var root = Instantiate(prefab, parent, false);
             try
             {
                 var actor = root.GetComponent<RecipeBuddy>();
+                actor.growthStage = Mathf.Clamp(stage, 1, 4);
+                actor.recipeJson = json;
+                actor.speciesKey = species;
+                actor.elementKey = element;
                 actor.Build(json, species, layer, showShadow);
                 return actor;
             }
@@ -88,8 +106,10 @@ namespace NoteBuddy.UnityGame
             if (parts == null || parts.Count < 1 || parts.Count > 60 ||
                 (gait != "hover" && gait != "biped" && gait != "quadruped")) throw Invalid();
             hover = gait == "hover";
+            presentation = new GameObject("Presentation").transform;
+            presentation.SetParent(transform, false);
             var visual = new GameObject("Visual Root").transform;
-            visual.SetParent(transform, false);
+            visual.SetParent(presentation, false);
             motion = new GameObject("보행").transform;
             motion.SetParent(visual,false);
             enhancer = GetComponent<PetVisualEnhancer>();
@@ -116,18 +136,25 @@ namespace NoteBuddy.UnityGame
                 }
                 if (firstJoint) { all = bounds; firstJoint = false; } else all.Encapsulate(bounds);
                 joint.Pivot = bounds.center;
+                joint.RestBounds = bounds;
                 if (joint.Leg || joint.Arm) joint.Pivot.y = bounds.max.y;
                 if (joint.Crest) joint.Pivot.y = bounds.min.y;
                 if (joint.Leg) shortest = Mathf.Min(shortest, joint.Pivot.y - joint.Foot.y);
                 joint.Bone.localPosition = joint.Pivot;
                 foreach (Transform piece in joint.Bone) piece.localPosition -= joint.Pivot;
             }
-            scale = 1.36f / Mathf.Max(.02f,all.size.y);
+            float baseScale = 1.36f / Mathf.Max(.02f,all.size.y);
+            scale = baseScale * (1f + .105f * (growthStage - 1));
+            BodyHeight = all.size.y * scale;
+            var torso = FindGrowthJoint();
+            FaceHeight = Mathf.Clamp((torso.RestBounds.center.y + torso.RestBounds.extents.y * .36f - all.min.y) * scale,
+                BodyHeight * .3f, BodyHeight * .93f);
+            if (growthStage > 1) Grow(torso, all.size.y, layer);
             FeedingReach = Mathf.Clamp(all.extents.z * scale + .16f, .55f, 1.5f);
             motion.localPosition = new Vector3(-all.center.x, -all.min.y, -all.center.z) * scale;
             motion.localScale = Vector3.one * scale;
             stride = Mathf.Clamp(1.5f*shortest,.34f,1);
-            Speed = hover || shortest >= 10 ? 1.6f : stride * scale / .84f * 2.35f;
+            Speed = hover || shortest >= 10 ? 1.6f : stride * baseScale / .84f * 2.35f;
             partRenderers = motion.GetComponentsInChildren<MeshRenderer>();
             Animator.Bind(visual, hover, species == "slime");
             GetComponent<PetBlinkController>().Bind(visual);
@@ -139,6 +166,30 @@ namespace NoteBuddy.UnityGame
         {
             transform.localPosition = position;
             enhancer.SetGroundNormal(normal);
+        }
+
+        // The root and contact shadow always stay on the sampled ground, including during a reveal.
+        internal void SetPresentation(float lift, float turn)
+        {
+            presentationLift = lift;
+            presentation.localPosition = Vector3.up * lift;
+            presentation.localRotation = Quaternion.Euler(0f, turn, 0f);
+            enhancer.SetHeight(Animator.HeightAboveGround + lift);
+        }
+
+        internal Bounds VisibleBounds()
+        {
+            var bounds = partRenderers[0].bounds;
+            for (int i = 1; i < partRenderers.Length; i++) bounds.Encapsulate(partRenderers[i].bounds);
+            return bounds;
+        }
+
+        internal int RenderLayer => partRenderers[0].gameObject.layer;
+
+        internal void SetRenderLayer(int layer)
+        {
+            foreach (var renderer in GetComponentsInChildren<MeshRenderer>(true))
+                renderer.gameObject.layer = layer;
         }
 
         public bool HitBy(Ray ray, bool precise = false)
@@ -233,12 +284,18 @@ namespace NoteBuddy.UnityGame
         public void Pose(float dt, Vector3 planarVelocity)
         {
             Animator.Step(dt, planarVelocity, Speed, stride * scale);
-            enhancer.SetHeight(Animator.HeightAboveGround);
+            enhancer.SetHeight(Animator.HeightAboveGround + presentationLift);
             effort = Mathf.MoveTowards(effort, Mathf.Clamp01(planarVelocity.magnitude / Speed), dt * 7);
             idlePhase = Mathf.Repeat(idlePhase + dt * (hover ? .56f : .38f), 1);
             float phase = Animator.StridePhase;
             float angle = phase*2*Mathf.PI, wave = Mathf.Sin(angle);
             float idle = idlePhase * 2 * Mathf.PI;
+            if (wings[0])
+            {
+                float flap = 3f * Mathf.Sin(idle) + 7f * wave * effort;
+                wings[0].localRotation = Quaternion.Euler(0f, 0f, flap);
+                wings[1].localRotation = Quaternion.Euler(0f, 0f, -flap);
+            }
             foreach (var joint in joints.Values)
             {
                 float pitch = joint.Leg ? -.42f*joint.Diagonal*wave*effort : 0;

@@ -1,7 +1,7 @@
 [Setup]
 AppId={{ABE51E26-31CF-4587-ADE3-6F776B47EDA4}
 AppName=NoteBuddy Atelier
-AppVersion=0.2.0
+AppVersion=0.3.0
 AppPublisher=NotebookPets
 DefaultDirName={localappdata}\Programs\NoteBuddy Atelier
 PrivilegesRequired=lowest
@@ -21,6 +21,7 @@ Source: "..\Builds\Windows\*"; DestDir: "{app}"; Flags: ignoreversion recursesub
 
 [Icons]
 Name: "{group}\NoteBuddy Atelier"; Filename: "{app}\NoteBuddy.exe"
+Name: "{group}\NoteBuddy - 성장·던전 실험실"; Filename: "{app}\NoteBuddy.exe"; Parameters: "-notebuddy-lab"
 
 [Run]
 Filename: "{app}\NoteBuddy.exe"; Description: "Play NoteBuddy Atelier"; Flags: postinstall nowait skipifsilent

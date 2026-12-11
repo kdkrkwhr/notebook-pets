@@ -8,7 +8,8 @@ namespace NoteBuddy.UnityGame
     [DefaultExecutionOrder(-100)]
     public sealed partial class HideoutWorld : MonoBehaviour
     {
-        private const int PreviewLayer = 30;
+        internal const int PreviewLayer = 30;
+        private const float HomeCameraDistance = 27f;
         private Camera view;
         private Light sun;
         private Transform stage;
@@ -40,7 +41,7 @@ namespace NoteBuddy.UnityGame
         public bool InteractionBusy => carePhase != CarePhase.None;
         public Camera ViewCamera => view;
         public Transform BuddyAnchor => pet ? pet.transform : null;
-        public Vector3 BubbleAnchorPosition => pet ? pet.transform.position + Vector3.up * (1.46f + pet.Animator.HeightAboveGround) : transform.position;
+        public Vector3 BubbleAnchorPosition => pet ? pet.transform.position + Vector3.up * (pet.BodyHeight + .1f + pet.Animator.HeightAboveGround) : transform.position;
         public bool PetUnderScreenPoint(Vector2 pixel) => pet && view && pet.HitBy(view.ScreenPointToRay(pixel), desktop);
 #if UNITY_STANDALONE_WIN
         // The isolated player smoke runner uses a projected, reachable floor point for a real mouse click.
@@ -73,9 +74,11 @@ namespace NoteBuddy.UnityGame
         private static Vector3 Place(Vector2 at, float height) => new Vector3(at.x,height,-at.y);
 
         public void Open(string recipeJson, Texture2D portrait, string zone, float x, float z,
-                         Action<string,float,float> onPosition, string species = null)
+                         Action<string,float,float> onPosition, string species = null, int growthStage = 1,
+                         string growthElement = null)
         {
-            var next = RecipeBuddy.Spawn(transform, recipeJson, species, 0, true);
+            EndEvolution();
+            var next = RecipeBuddy.Spawn(transform, recipeJson, species, 0, true, growthStage, growthElement);
             if (desktop) ExitDesktop();
             CancelCare();
             SavePosition();
@@ -100,8 +103,8 @@ namespace NoteBuddy.UnityGame
             view.orthographic = true;
             view.nearClipPlane = .1f; view.farClipPlane = 150;
             view.allowHDR = false;
-            view.cullingMask = ~(1 << PreviewLayer);
-            sun = MakeSun(transform,~(1 << PreviewLayer));
+            view.cullingMask = ~((1 << PreviewLayer) | (1 << 28));
+            sun = MakeSun(transform, view.cullingMask);
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = .68f;
             sun.shadowBias = .035f; sun.shadowNormalBias = .12f;
@@ -126,7 +129,7 @@ namespace NoteBuddy.UnityGame
             marker.SetActive(false);
         }
 
-        private static Light MakeSun(Transform parent,int mask)
+        internal static Light MakeSun(Transform parent,int mask)
         {
             var light = new GameObject("햇빛").AddComponent<Light>();
             light.transform.SetParent(parent,false);
@@ -208,18 +211,18 @@ namespace NoteBuddy.UnityGame
             float width = outside ? 8.9f : 5.96f;
             view.orthographicSize = Mathf.Max(outside ? 6.65f : 4.75f,width/Mathf.Max(.25f,view.aspect))/zoom;
             var offset = new Vector3(Mathf.Sin(yaw)*Mathf.Cos(elevation),Mathf.Sin(elevation),-Mathf.Cos(yaw)*Mathf.Cos(elevation));
-            view.transform.position = focus + offset*27;
+            view.transform.position = focus + offset * HomeCameraDistance;
             view.transform.LookAt(focus);
         }
 
         public void UseDoor()
         {
-            if (!desktop && pet && Zone != null && !InteractionBusy) Go(Paths.Door,true);
+            if (!ActivityBlocked && !desktop && pet && Zone != null && !InteractionBusy) Go(Paths.Door,true);
         }
 
         public bool BeginCare(string action, Action onReadyToCommit)
         {
-            if (!isActiveAndEnabled || !pet || Zone == null || InteractionBusy || onReadyToCommit == null) return false;
+            if (ActivityBlocked || !isActiveAndEnabled || !pet || Zone == null || InteractionBusy || onReadyToCommit == null) return false;
             bool serving = action == "feed" || action == "snack";
             if (!serving && action != "play" && action != "sleep" && action != "pet") return false;
             List<Vector2> approach = null;
@@ -338,7 +341,7 @@ namespace NoteBuddy.UnityGame
 
         public void TalkReaction()
         {
-            if (!isActiveAndEnabled || !pet || InteractionBusy) return;
+            if (ActivityBlocked || !isActiveAndEnabled || !pet || InteractionBusy) return;
             pet.Animator.Listen();
         }
 
@@ -411,7 +414,9 @@ namespace NoteBuddy.UnityGame
         private void Update()
         {
             if (!pet || Zone == null) return;
+            if (evolution != null) { AdvanceEvolution(); return; }
             float dt = Mathf.Min(Time.deltaTime,.12f);
+            if (activityPaused) { pet.Pose(dt, Vector3.zero); return; }
             if (!desktop)
             {
                 ReadInput();
@@ -499,6 +504,7 @@ namespace NoteBuddy.UnityGame
         }
         private void OnDisable()
         {
+            EndEvolution();
             if (desktop) ExitDesktop();
             CancelCare();
             touch.Clear();
