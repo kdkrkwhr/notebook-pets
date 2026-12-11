@@ -19,7 +19,7 @@ namespace NoteBuddy.UnityGame
         private Texture model;
         private GrowthTurntable birthTurntable;
         private Texture2D studioPaper;
-        private float previewYaw;
+        private float previewYaw, previewPointerX;
         private int previewDrag;
         private string previewError, failure, lastOp, working, chosenName = "", phase = "loading";
         private int speciesIndex, elementIndex, pigment, brush = 1;

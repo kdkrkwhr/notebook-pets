@@ -27,10 +27,13 @@ namespace NoteBuddy.UnityGame
                 {
                     case EventType.MouseDown when GUI.enabled && e.button == 0 && pose.Contains(e.mousePosition):
                         GUIUtility.hotControl = previewDrag = id;
+                        previewPointerX = e.mousePosition.x;
                         e.Use();
                         break;
                     case EventType.MouseDrag when GUIUtility.hotControl == id:
-                        previewYaw = Mathf.Repeat(previewYaw + e.delta.x * 360f / Mathf.Max(1f, pose.width), 360f);
+                        float dx = e.mousePosition.x - previewPointerX;
+                        previewPointerX = e.mousePosition.x;
+                        previewYaw = Mathf.Repeat(previewYaw + dx * 360f / Mathf.Max(1f, pose.width), 360f);
                         e.Use();
                         break;
                     case EventType.MouseUp when GUIUtility.hotControl == id:

@@ -87,14 +87,16 @@ namespace NoteBuddy.UnityGame
             for (int x = left; x <= right; x++)
             {
                 float u = (x - left + .5f) / w;
-                if (u >= .4f && u <= .6f) centerTop = Mathf.Max(centerTop, top[x]);
+                if (u >= .44f && u <= .56f) centerTop = Mathf.Max(centerTop, top[x]);
                 else if (u < .4f) leftPeak = Mathf.Max(leftPeak, top[x]);
-                else rightPeak = Mathf.Max(rightPeak, top[x]);
+                else if (u > .6f) rightPeak = Mathf.Max(rightPeak, top[x]);
             }
-            bool points = w > 5 && h > 5 && centerTop >= 0 && Mathf.Min(leftPeak, rightPeak) - centerTop > h * .09f;
-            int shoulderSpan = RowSpan(colors, width, bottom + h * 6 / 10, hasPaper, background);
-            int baseSpan = RowSpan(colors, width, bottom + h * 2 / 10, hasPaper, background);
-            bool wings = aspect > 1.05f && shoulderSpan > w * .84f && baseSpan < shoulderSpan * .60f;
+            bool points = w > 5 && h > 5 && centerTop >= 0 && Mathf.Min(leftPeak, rightPeak) - centerTop > h * .06f;
+            // Raised wings often spread above the shoulders; a tail can widen the foot row.
+            int SpanAt(float t) => RowSpan(colors, width, bottom + Mathf.RoundToInt((h - 1) * t), hasPaper, background);
+            int shoulderSpan = Mathf.Max(SpanAt(.58f), SpanAt(.72f), SpanAt(.83f));
+            int baseSpan = Mathf.Min(SpanAt(.22f), SpanAt(.35f));
+            bool wings = aspect > 1.05f && shoulderSpan > w * .84f && baseSpan < shoulderSpan * .70f;
             bool longTail = aspect > 1.45f;
             Color.RGBToHSV(coat, out float hue, out float saturation, out float brightness);
             bool leafy = saturation > .20f && hue > .17f && hue < .45f;

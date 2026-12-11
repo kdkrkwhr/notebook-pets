@@ -3,6 +3,7 @@ import argparse
 import importlib.util
 import json
 from pathlib import Path
+import time
 
 from PIL import Image, ImageDraw
 
@@ -50,27 +51,32 @@ def run(game):
         game.press("language.toggle")
         game.observe(lambda s: s["language"] == "en", "English sketchbook")
     game.press("mode.upload")
-    game.click("import")
+    game.press("import")
     game.desktop.select_file(game.proc.pid, original, game.wait)
     game.observe(lambda s:s["uploadReady"] and not s["working"], "prepared PNG")
     game.press("analyze")
     draft = game.observe(lambda s:s["phase"] == "draft" and s["preview"] and not s["working"], "local birth preview", 50)
-    for _ in range(9):
-        if draft["species"] == "dragon":
-            break
-        last = draft["species"]
-        game.press("species.next")
-        draft = game.observe(lambda s:s["species"] != last and s["preview"], "selected species")
-    assert draft["species"] == "dragon"
+    assert draft["species"] == "dragon", "Expected the raised wings and paired horns to suggest a dragon"
+    game.press("species.next")
+    game.observe(lambda s: s["species"] != "dragon" and s["preview"], "edited species")
+    game.press("species.prev")
+    draft = game.observe(lambda s: s["species"] == "dragon" and s["preview"], "restored dragon preview")
     game.capture("figurine-birth")
     def rotate(state, fraction):
         box = game.hit(state, "preview.orbit")
         x, y = box["x"] + box["w"]*.2, box["y"] + box["h"]*.5
         initial = state["birthAngle"]
-        game.pointer(state, x, y, [(0x200, 0), (0x201, 1)])
-        for step in range(1, 9):
-            game.pointer(state, x + box["w"]*fraction*step/8, y, [(0x200, 1)])
-        game.pointer(state, x + box["w"]*fraction, y, [(0x202, 0)])
+        def move(px):
+            game.desktop.move(game.hwnd, state, px, y)
+            time.sleep(.09)
+        move(x)
+        game.desktop.mouse(True)
+        try:
+            time.sleep(.14)
+            for step in range(1, 9):
+                move(x + box["w"]*fraction*step/8)
+        finally:
+            game.desktop.mouse(False)
         def delta(s):
             return (s["birthAngle"]-initial+180)%360-180
         final = game.observe(lambda s: abs(delta(s)-360*fraction) < 10, "turntable rotation")
