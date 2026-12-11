@@ -136,8 +136,17 @@ def snapshot(db):
         raise ValueError('저장된 3D 형태를 읽을 수 없습니다.')
     traits(row['species'], row['element'], rules())
     check_position(row['zone'], row['x'], row['z'])
+    # Keep the stored recipe readable by older installers; the presentation tag travels to Unity.
+    marked = db.execute("SELECT 1 FROM sqlite_master WHERE name='ai_drawing_designs' AND type='table'").fetchone()
+    if marked:
+        marked = db.execute('SELECT 1 FROM ai_drawing_designs WHERE draft_id=? AND recipe_hash=?',
+                            (row['id'], row['recipe_hash'])).fetchone()
+    render_recipe = row['recipe']
+    if marked:
+        render_recipe = json.dumps(dict(recipe, designSource='ai-reference-v1'), ensure_ascii=False, separators=(',', ':'))
     result = dict(ok=True, error='', phase='draft', draftId=row['id'], name=recipe['name'],
-                  recipeJson=row['recipe'], image=base64.b64encode(row['image']).decode('ascii'),
+                  recipeJson=render_recipe, needsAiDesign=not marked,
+                  image=base64.b64encode(row['image']).decode('ascii'),
                   species=row['species'], element=row['element'], zone=row['zone'], x=row['x'], z=row['z'])
     if row['core'] is not None:
         core = born_core(row['core'], row['id'])
@@ -185,7 +194,15 @@ def insert_drawing(db, draft, image):
     db.execute('INSERT INTO drawings VALUES(?,?,?,?,?,?,?)',
                (draft['id'], draft['imageHash'], image, draft['recipe'], draft['recipeHash'],
                 draft['species'], draft['element']))
+    if draft.get('aiDrawn'):
+        mark_ai_design(db, draft)
     attach_drawing(db, draft['id'])
+
+
+def mark_ai_design(db, draft):
+    db.execute('''CREATE TABLE IF NOT EXISTS ai_drawing_designs(
+        draft_id TEXT PRIMARY KEY REFERENCES drawings(id) ON DELETE CASCADE, recipe_hash TEXT NOT NULL)''')
+    db.execute('INSERT OR REPLACE INTO ai_drawing_designs VALUES(?,?)', (draft['id'], draft['recipeHash']))
 
 
 def begin_request(db, op, pending, reset_journal):
@@ -205,10 +222,14 @@ def begin_request(db, op, pending, reset_journal):
         draft = json.loads(pending.read_text('utf-8'))
         if not re.fullmatch(r'[a-f0-9]{32}', draft['id']):
             raise ValueError('임시 분석 저장본의 ID를 확인할 수 없습니다.')
-        if (draft['id'] == current['draftId'] or current['phase'] == 'born'
-                or draft['previousId'] != current['draftId']):
-            # The corresponding commit is already visible, or another drawing
-            # owns this slot. Only the writer holding the lock may clean up.
+        replacing = 'replaceHash' in draft
+        if replacing:
+            stale = (current['phase'] != 'draft' or not current['needsAiDesign'] or draft['id'] != current['draftId']
+                     or draft['replaceHash'] != digest(current['recipeJson'].encode('utf-8')))
+        else:
+            stale = (draft['id'] == current['draftId'] or current['phase'] == 'born'
+                     or draft['previousId'] != current['draftId'])
+        if stale:
             pending.unlink()
             return current
         image, _ = checked_png(draft['image'])
@@ -216,50 +237,71 @@ def begin_request(db, op, pending, reset_journal):
                 or recipe_json(json.loads(draft['recipe'])) != draft['recipe']):
             raise ValueError('임시 분석 저장본이 손상되었습니다.')
         traits(draft['species'], draft['element'], rules())
-        insert_drawing(db, draft, image)
+        if replacing:
+            if draft['image'] != current['image']:
+                raise ValueError('임시 분석 저장본의 원본 그림이 다릅니다.')
+            update_drawing(db, draft)
+        else:
+            insert_drawing(db, draft, image)
         db.commit()
         # Keep the journal until the commit is confirmed in a new transaction.
 
 
+def update_drawing(db, draft):
+    db.execute('UPDATE drawings SET recipe=?, recipe_hash=?, species=?, element=? WHERE id=?',
+               (draft['recipe'], draft['recipeHash'], draft['species'], draft['element'], draft['id']))
+    mark_ai_design(db, draft)
+
+
 def analyze(db, req, previous, infer, pending):
-    offline = req.get('offlineDesign', False)
-    if not isinstance(offline, bool) or (not offline and req.get('localDesign')):
-        raise ValueError('Invalid local drawing request.')
-    legacy = req.get('provider')
-    if not offline and legacy and legacy not in ('claude', 'codex'):
+    from runtime import atomic_write_json
+
+    if req.get('offlineDesign') or req.get('localDesign'):
         raise ValueError('활성 AI 설정을 확인해 주세요.')
-    image, reference = checked_png(req.get('image'))
+    legacy = req.get('provider')
+    if legacy and legacy not in ('claude', 'codex'):
+        raise ValueError('활성 AI 설정을 확인해 주세요.')
+
+    redraw = req['op'] == 'refresh-design'
+    if redraw:
+        if previous['phase'] != 'draft' or previous['draftId'] != req.get('draftId'):
+            raise ValueError('현재 버디와 요청의 그림이 다릅니다. 저장된 버디를 다시 열어 주세요.')
+        if not previous['needsAiDesign']:
+            return
+    encoded = previous['image'] if redraw else req.get('image')
+    image, reference = checked_png(encoded)
     image_hash = digest(image)
-    saved = db.execute('SELECT id FROM drawings WHERE image_hash=?', (image_hash,)).fetchone()
-    if saved and saved['id'] == previous['draftId']:
-        return
-    if previous['phase'] == 'born':
-        raise ValueError('이미 탄생한 버디가 있습니다.')
-    if saved:
-        attach_drawing(db, saved['id'])
+    if not redraw:
+        saved = db.execute('SELECT id FROM drawings WHERE image_hash=?', (image_hash,)).fetchone()
+        if saved and saved['id'] == previous['draftId']:
+            return
+        if previous['phase'] == 'born':
+            raise ValueError('이미 탄생한 버디가 있습니다.')
+        if saved:
+            attach_drawing(db, saved['id'])
+            return
+
+    settings = ai_settings(db)
+    provider = settings['active'] if settings['configured'] else (legacy or settings['active'])
+    profile = settings[provider]
+    if infer is None:
+        from vision_cli import analyze as infer
+    catalog = rules()
+    name_language = 'English' if buddy_locale.language() == 'en' else 'Korean'
+    prompt = (PROMPT + f'\nGive the companion a short {name_language} name.'
+              + '\nSpecies keys: ' + ', '.join(catalog['species'])
+              + '\nElement keys: ' + ', '.join(catalog['elements']))
+    design = infer(provider, reference, prompt, profile['path'], profile['model'])
+    recipe, species, element = parse_analysis(design, catalog)
+    draft = dict(id=previous['draftId'] if redraw else uuid.uuid4().hex,
+                 previousId=previous['draftId'], image=encoded, imageHash=image_hash, aiDrawn=True,
+                 recipe=recipe, recipeHash=digest(recipe.encode('utf-8')), species=species, element=element)
+    if redraw:
+        draft['replaceHash'] = digest(previous['recipeJson'].encode('utf-8'))
+    atomic_write_json(pending, draft)
+    if redraw:
+        update_drawing(db, draft)
     else:
-        from runtime import atomic_write_json
-        catalog = rules()
-        if offline:
-            # The Unity client extracts pigment and silhouette directly from its readable texture.
-            # Invalid local input must never fall through to a paid provider.
-            design = req.get('localDesign')
-        else:
-            settings = ai_settings(db)
-            provider = settings['active'] if settings['configured'] else (legacy or settings['active'])
-            profile = settings[provider]
-            if infer is None:
-                from vision_cli import analyze as infer
-            name_language = 'English' if buddy_locale.language() == 'en' else 'Korean'
-            prompt = (PROMPT + f'\nGive the companion a short {name_language} name.'
-                      + '\nSpecies keys: ' + ', '.join(catalog['species'])
-                      + '\nElement keys: ' + ', '.join(catalog['elements']))
-            design = infer(provider, reference, prompt, profile['path'], profile['model'])
-        recipe, species, element = parse_analysis(design, catalog)
-        draft = dict(id=uuid.uuid4().hex, previousId=previous['draftId'], image=req['image'],
-                     imageHash=image_hash, recipe=recipe, recipeHash=digest(recipe.encode('utf-8')),
-                     species=species, element=element)
-        atomic_write_json(pending, draft)
         insert_drawing(db, draft, image)
 
 
@@ -525,7 +567,7 @@ def _handle(store, req, infer, chat, *, lab):
         with tempfile.TemporaryDirectory(prefix='buddy-check-') as work:
             vision_cli.signed_in(provider, vision_cli.command(provider, path), work)
         return dict(ok=True)
-    if op not in ('load', 'analyze', 'birth', 'position', 'set-ai', 'reset', 'care', 'chat', 'adventure', 'memories', 'housing'):
+    if op not in ('load', 'analyze', 'birth', 'position', 'set-ai', 'reset', 'care', 'chat', 'adventure', 'memories', 'housing', 'refresh-design'):
         raise ValueError('알 수 없는 게임 요청입니다.')
     buddy_lab.check_path(store, DB_NAME, lab)
     store.mkdir(parents=True, exist_ok=True)
@@ -562,15 +604,17 @@ def _handle(store, req, infer, chat, *, lab):
         info = notebook_info(db)
         if op == 'load':
             return dict(previous, settings=ai_settings(db), **info)
-        if op in ('analyze', 'reset') and (req.get('notebookId') or '') != info['notebookId']:
+        if op in ('analyze', 'reset', 'refresh-design') and (req.get('notebookId') or '') != info['notebookId']:
             raise ValueError('새 공책이 열려 있습니다. 저장 상태를 다시 확인해 주세요.')
-        if op == 'analyze':
+        if op in ('analyze', 'refresh-design'):
             analyze(db, req, previous, infer, pending)
         elif op == 'reset':
             return reset_notebook(db, store, req, previous, reset_journal)
         else:
             if previous['phase'] == 'empty' or previous['draftId'] != req.get('draftId'):
                 raise ValueError('현재 버디와 요청의 그림이 다릅니다. 저장된 버디를 다시 열어 주세요.')
+            if previous['phase'] == 'draft' and previous.get('needsAiDesign'):
+                raise ValueError('원본 그림을 활성 AI로 다시 그린 뒤 탄생을 확정해 주세요.')
             birth(db, req, previous)
         result = dict(snapshot(db), settings=ai_settings(db), **info)
         db.commit()

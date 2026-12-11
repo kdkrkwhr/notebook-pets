@@ -8,8 +8,8 @@ Windows용 Unity 3D 게임입니다. 공책에 그린 버디를 탄생시키고,
 
 1. `NoteBuddy-Atelier-Setup.exe`를 실행하고 시작 메뉴에서 **NoteBuddy Atelier**를 엽니다.
 2. **직접 그리기**로 512×512 공책에 버디를 그리거나 **이미지 업로드 → 이미지 선택**에서 PNG·JPEG·WebP 한 장을 엽니다. 파일 미리보기를 확인하고 그대로 생성할 수 있습니다. **공책에 덧그리기**를 누르면 편집용 복사본을 만듭니다.
-3. **이 그림으로 버디 만들기**를 누르면 Unity가 색과 윤곽을 읽고, 로컬 공책에 그림과 피규어 도안을 기록합니다. **활성 AI 설정**의 CLI 연결은 대화에 사용합니다.
-4. 턴테이블을 드래그해 앞·뒤를 확인하고, 이름·종족·속성을 확정하세요. 1단계는 둥근 유년기 피규어로 표현하며 저장된 원본 그림과 도안을 계속 보존합니다.
+3. **이 그림으로 버디 만들기**를 누르면 **활성 AI 설정**에서 연결한 Claude Code 또는 Codex가 원본을 보고 입체 피규어 도안을 그립니다. 게임이 검증한 파츠와 원본을 로컬 공책에 저장합니다.
+4. 턴테이블을 드래그해 앞·뒤를 확인하고, 이름·종족·속성을 확정하세요. 이전 미확정 도안은 **AI로 다시 그리기**로 같은 원본을 다시 해석할 수 있습니다. 이미 탄생한 버디는 기존 외형과 진행 상태로 열립니다.
 5. 바닥을 클릭해 걷고 드래그로 시점을 돌립니다. 휠은 확대·축소, WASD와 방향키를 누르고 있으면 연속 이동입니다. 현관을 클릭하거나 오른쪽 위 버튼을 누르면 버디가 문으로 걸어가 방과 마당을 오갑니다. 방 액자에서 처음 그린 그림을 볼 수 있습니다. 채팅 입력 중 Esc를 누르면 다시 이동할 수 있습니다.
 
 모델이 그림에서 읽은 색, 몸통, 팔다리, 귀, 꼬리 등을 입체 부품으로 조합합니다. 다리가 있는 버디는 관절을 움직여 걷고 공중형 버디는 떠서 이동합니다. 한 장에서 보이지 않는 뒷면과 세밀한 손그림 무늬는 추정되며 모양 재현에는 차이가 있습니다. 탄생한 버디와 집은 오프라인으로 열 수 있습니다.
@@ -37,7 +37,7 @@ Windows에서 **밖으로 부르기**를 누르면 같은 버디가 작업 표�
 | [PetBlinkController](Assets/Scripts/World/PetBlinkController.cs) | 2.5~5초 간격에 0.12초 동안 눈을 감았다 뜹니다. 감았을 때 높이는 원래 눈 높이의 10%입니다. |
 | [PetVisualEnhancer](Assets/Scripts/World/PetVisualEnhancer.cs) | 광택 0.20, 그림자는 지면 위 0.01에 표시합니다. 높이 0.45에서 그림자 폭과 농도가 착지 때의 70%, 40%에 이릅니다. |
 
-Windows판은 URP에서 버디에 부드러운 2단 명암, 가장자리 역광, 갈색 외곽선을 그립니다. 유년기 버디는 원본 팔레트와 귀·뿔·날개·꼬리의 특징을 둥근 머리와 달걀형 몸체에 반영합니다. 탄생 화면에서는 세 방향의 조명 아래 피규어를 드래그해 한 바퀴 돌려 볼 수 있습니다.
+Windows판은 URP에서 버디에 부드러운 2단 명암, 가장자리 역광, 갈색 외곽선을 그립니다. 유년기 버디는 활성 AI가 정한 몸의 곡선, 얼굴, 색과 무늬를 도안대로 조립합니다. 탄생 화면에서는 세 방향의 조명 아래 피규어를 드래그해 한 바퀴 돌려 볼 수 있습니다.
 
 [같은 아기 용의 옆모습](Captures/figurine-turned.png) · [탄생 후 마당에서](Captures/figurine-home.png)
 
@@ -199,19 +199,21 @@ python -X utf8 unity/Tools/Smoke-Onboarding.py --player $player --out ".local/�
 
 Unity 에디터에서 작업할 때는 `unity`를 프로젝트로 열고 `Assets/Scenes/Notebook.unity`를 실행합니다. 로컬 서비스의 별도 빌드·테스트 방법과 저장 규약은 [서비스 문서](service/README.md)에 있습니다.
 
-플레이어 검증 도구는 빈 테스트 저장소에서 실제 마우스와 키보드로 그림을 그리고 로컬 피규어 생성을 요청합니다. `--out`에는 새 폴더를 지정합니다. 이미 분석한 테스트를 이어갈 때는 같은 경로에 `--resume`을 추가해 저장된 결과로 검증합니다.
+화면이나 마우스를 사용하지 않고 AI 도안을 검사하려면 Unity 배치 모드에서 `-batchmode -force-d3d11 -executeMethod NoteBuddy.UnityGame.DrawingIdentityChecks.Run`을 실행합니다. 환경 변수 `BUDDY_CHECK_RECIPE`는 검증한 `recipe` 객체와 `species`, `element`가 든 JSON 파일, `BUDDY_CHECK_SPECIES`는 기대 종족, `BUDDY_CHECK_RENDER`는 PNG 출력 경로입니다. 검사는 저장된 도안으로 턴테이블을 렌더링하고 메시 이름과 색상을 비교합니다.
+
+플레이어 검증 도구는 빈 테스트 저장소에서 실제 마우스와 키보드로 그림을 그리고 선택한 AI에 실제 3D 도안을 한 번 요청합니다. `--out`에는 새 폴더를 지정합니다. 이미 분석한 테스트를 이어갈 때는 같은 경로에 `--resume`을 추가해 저장된 결과로 검증합니다.
 
 ```powershell
 python unity/Tools/Smoke-Player.py --player "$env:LOCALAPPDATA/Programs/NoteBuddy Atelier/NoteBuddy Atelier.exe" --out .local/atelier-smoke --provider codex
 ```
 
-파일 입력을 검사할 때는 Pillow가 있는 Python으로 같은 명령에 `--upload <이미지 경로>`를 추가합니다. 검증 도구가 파일 선택 창을 열고, 업로드한 그림에서 로컬 피규어를 만든 뒤 저장된 이미지 픽셀을 비교합니다.
+파일 입력을 검사할 때는 Pillow가 있는 Python으로 같은 명령에 `--upload <이미지 경로>`를 추가합니다. 검증 도구가 파일 선택 창을 열고, 업로드한 그림에서 활성 AI의 피규어를 만든 뒤 저장된 이미지 픽셀을 비교합니다.
 
 유년기 피규어와 연속 입력을 검사하려면 다음 두 명령을 차례로 실행합니다. 첫 검사는 새 공책에서 PNG를 불러와 피규어를 회전하고 탄생 기록을 다시 엽니다. 두 번째 검사는 실제 키를 누른 채 이동 거리와 채팅 포커스를 기록합니다. 각각 새 결과 폴더를 사용합니다.
 
 ```powershell
 $player = "$env:LOCALAPPDATA/Programs/NoteBuddy Atelier/NoteBuddy Atelier.exe"
-python unity/Tools/Smoke-Figurine.py --player $player --out .local/figurine-test
+python unity/Tools/Smoke-Figurine.py --player $player --out .local/figurine-test --provider codex
 python unity/Tools/Smoke-Movement.py --player $player --out .local/movement-test
 ```
 

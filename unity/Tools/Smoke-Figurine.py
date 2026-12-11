@@ -1,7 +1,8 @@
-"""Verify a real offline upload, juvenile preview, drag rotation, birth and reload in a disposable notebook."""
+"""Verify one live AI design from an upload, juvenile preview, drag rotation, birth and reload in a disposable notebook."""
 import argparse
 import importlib.util
 import json
+import subprocess
 from pathlib import Path
 import time
 
@@ -37,7 +38,11 @@ def drawing(path):
     image.save(path)
 
 
-def run(game):
+def run(game, provider):
+    settings = subprocess.run([str(game.service), "--store", str(game.profile)],
+                              input=json.dumps(dict(op="set-ai", provider=provider)).encode(),
+                              capture_output=True, timeout=60, check=True)
+    assert json.loads(settings.stdout)["settings"]["active"] == provider
     game.env["NOTEBUDDY_UNITY_LAB"] = "0"
     game.desktop.focus = driver.player_smoke.Desktop.focus.__get__(game.desktop)
     original = (game.out/"reference-dragon.png").resolve()
@@ -60,7 +65,7 @@ def run(game):
     game.desktop.select_file(game.proc.pid, original, game.wait)
     game.observe(lambda s:s["uploadReady"] and not s["working"], "prepared PNG")
     game.press("analyze")
-    draft = game.observe(lambda s:s["phase"] == "draft" and s["preview"] and not s["working"], "local birth preview", 50)
+    draft = game.observe(lambda s:s["phase"] == "draft" and s["preview"] and not s["working"], "AI birth preview", 360)
     assert draft["species"] == "dragon", "Expected the raised wings and paired horns to suggest a dragon"
     game.press("species.next")
     game.observe(lambda s: s["species"] != "dragon" and s["preview"], "edited species")
@@ -94,7 +99,7 @@ def run(game):
         total += angle
     assert total > 360, total
     game.press("confirm")
-    born = game.observe(lambda s:s["phase"]=="born" and not s["working"],"confirmed local figurine",45)
+    born = game.observe(lambda s:s["phase"]=="born" and not s["working"],"confirmed AI figurine",45)
     game.capture("figurine-home")
     game.stop()
     restored = game.launch("born")
@@ -106,10 +111,12 @@ if __name__ == "__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--player", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--provider", required=True, choices=("claude","codex"),
+                        help="Signed-in CLI to receive the synthetic drawing for one live design")
     args=parser.parse_args()
     game=driver.AdventureSmoke(args.player,args.out)
     try:
-        run(game)
+        run(game, args.provider)
     finally:
         try:
             game.stop()

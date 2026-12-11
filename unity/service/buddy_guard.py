@@ -22,6 +22,7 @@ COLUMNS = {
     'companion': 'slot draft_id core zone x z',
     'notebook_reset': 'slot notebook_id backup_name',
     'ai_profiles': 'provider path model active',
+    'ai_drawing_designs': 'draft_id recipe_hash',
     'buddy_interactions': 'draft_id request_id op argument accepted line',
     'adventure_receipts': 'draft_id request_id arguments accepted line',
     'memory_quotes': 'draft_id turn_id speaker text',

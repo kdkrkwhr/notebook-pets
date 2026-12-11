@@ -10,7 +10,8 @@ Windows 플레이어는 `BuddyService.exe --store "<개인 저장 폴더>"`를 �
 | `prepare-image` | `image` | PNG·JPEG·WebP의 base64 입력을 받아 회전, 크기와 용량을 맞춘 PNG를 반환합니다. 입력 한도는 16MiB, 한 변 4096픽셀입니다. |
 | `set-ai` | `provider`, `cliPath`, `model` | 도구별 실행 파일 경로와 모델을 보존하며 선택한 도구를 활성화합니다. 빈 경로는 자동 탐색, 빈 모델은 CLI 기본값을 사용합니다. |
 | `check-ai` | `provider`, `cliPath`, `model` | 해당 설정의 CLI 설치·로그인을 확인합니다. 그림 전송이나 설정 저장은 발생하지 않습니다. |
-| `analyze` | `image`, `notebookId` | Unity가 보낸 로컬 도안을 검증해 그림과 함께 저장합니다. 같은 공책의 같은 그림은 저장한 도안을 다시 엽니다. 구형 클라이언트의 AI 분석 요청도 지원합니다. |
+| `analyze` | `image`, `notebookId` | 활성 CLI에 그림을 보내 도안을 받고 검증합니다. 같은 공책의 같은 그림은 저장한 도안을 다시 엽니다. |
+| `refresh-design` | `draftId`, `notebookId` | 이전 미확정 기록의 저장된 원본을 활성 AI로 한 번 다시 그립니다. 성공한 결과는 로컬에서 재사용합니다. |
 | `birth` | `draftId`, `name`, `species`, `element` | 플레이어가 확인한 속성으로 공용 게임 엔진의 탄생 전이를 적용합니다. 응답이 유실되면 같은 요청을 다시 보낼 수 있습니다. |
 | `position` | `draftId`, `zone`, `x`, `z` | 현재 버디의 마당(`yard`) 또는 실내(`room`) 좌표를 저장합니다. |
 | `care` | `draftId`, `notebookId`, `requestId`, `action` | `feed`, `snack`, `play`, `sleep`, `pet` 중 하나를 공용 게임 엔진에 적용하고 결과를 저장합니다. |
@@ -21,7 +22,7 @@ Windows 플레이어는 `BuddyService.exe --store "<개인 저장 폴더>"`를 �
 | `chat` | `draftId`, `notebookId`, `requestId`, `message` | 활성 CLI에 1~300자의 메시지, 버디 상태와 최근 대화 최대 6쌍을 보내고 답변을 SQLite에 기록합니다. |
 | `reset` | `notebookId`, `draftId`, `expectedPhase` | 확인한 탄생 기록(`draft`)이나 은신처(`born`)를 백업하고 빈 공책을 엽니다. 활성 AI와 도구별 프로필은 이어서 사용합니다. |
 
-`image`는 PNG 원본의 base64 문자열이며 최대 4 MiB, 한 변 최대 2048픽셀입니다. `provider`는 `claude` 또는 `codex`입니다. 종족과 속성 키는 저장소의 `data/game_data.json`을 사용합니다. Unity 공방의 생성 요청은 `offlineDesign: true`와 Unity가 계산한 `localDesign`을 함께 보내며 서비스는 도안을 검증·저장합니다. 이전 클라이언트의 명시적인 AI 분석 요청과 대화에는 선택한 CLI 및 로그인이 필요합니다.
+`image`는 PNG 원본의 base64 문자열이며 최대 4 MiB, 한 변 최대 2048픽셀입니다. `provider`는 `claude` 또는 `codex`입니다. 종족과 속성 키는 저장소의 `data/game_data.json`을 사용합니다. 그림 분석과 대화에는 선택한 CLI 및 로그인이 필요합니다. 모델 응답을 검증한 뒤 도안 ID와 해시를 `ai_drawing_designs`에 저장합니다. 기존 저장 형식을 보존하기 위해 Unity에 돌려주는 도안에만 `designSource: ai-reference-v1`을 붙입니다. Unity는 이를 읽어 원본에 맞춘 파츠의 형태, 위치와 색상을 복원합니다.
 
 응답 필드는 `ok`, `error`, `phase`, `draftId`, `name`, `species`, `element`, `recipeJson`, `image`, `zone`, `x`, `z`입니다. `phase`는 `empty`, `draft`, `born` 중 하나입니다. `recipeJson`은 3D 부품 배열과 관절을 담은 JSON 문자열입니다. 오류 응답에서는 `error`를 표시하고 현재 화면의 그림을 유지합니다. `load`를 보내면 실제 저장 상태를 확인할 수 있습니다.
 

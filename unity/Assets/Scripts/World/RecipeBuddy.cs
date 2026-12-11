@@ -30,6 +30,7 @@ namespace NoteBuddy.UnityGame
         private Transform motion, presentation;
         private string recipeJson, speciesKey, elementKey;
         private int growthStage;
+        private bool aiDesign;
         private float presentationLift;
         public float BodyHeight { get; private set; }
         public float FaceHeight { get; private set; }
@@ -116,7 +117,10 @@ namespace NoteBuddy.UnityGame
             string gait = (string)recipe["gait"];
             if (parts == null || parts.Count < 1 || parts.Count > 60 ||
                 (gait != "hover" && gait != "biped" && gait != "quadruped")) throw Invalid();
-            hover = gait == "hover" || growthStage == 1 && (species == "ghost" || species == "fairy");
+            // Preserve the appearance of older notebooks. New designs already contain the AI's baby geometry.
+            aiDesign = (string)recipe["designSource"] == "ai-reference-v1";
+            bool legacyFigurine = growthStage == 1 && !aiDesign;
+            hover = gait == "hover" || legacyFigurine && (species == "ghost" || species == "fairy");
             presentation = new GameObject("Presentation").transform;
             presentation.SetParent(transform, false);
             var visual = new GameObject("Visual Root").transform;
@@ -127,12 +131,11 @@ namespace NoteBuddy.UnityGame
             Animator = GetComponent<PetProceduralAnimator>();
             var drawing = new List<RecipePiece>(parts.Count);
             foreach (JToken part in parts) drawing.Add(ReadPiece(part));
-            bool juvenile = growthStage == 1;
-            if (juvenile) BuildJuvenile(drawing, species, layer);
+            if (legacyFigurine) BuildJuvenile(drawing, species, layer);
             else foreach (var part in drawing) BuildPart(part, layer);
             joints.TryGetValue("body", out var body);
             joints.TryGetValue("tail", out var tail);
-            var rig = juvenile ? new PetSegmentRig() :
+            var rig = legacyFigurine ? new PetSegmentRig() :
                 new PetSegmentRig(motion, body?.Bone, tail?.Bone, motion.GetComponentsInChildren<MeshFilter>());
 
             var all = new Bounds();
@@ -168,7 +171,7 @@ namespace NoteBuddy.UnityGame
             var torso = FindGrowthJoint();
             FaceHeight = Mathf.Clamp((torso.RestBounds.center.y + torso.RestBounds.extents.y * .36f - all.min.y) * scale,
                 BodyHeight * .3f, BodyHeight * .93f);
-            if (juvenile) FaceHeight = (JuvenileEyeHeight - all.min.y) * scale;
+            if (legacyFigurine) FaceHeight = (JuvenileEyeHeight - all.min.y) * scale;
             if (growthStage > 1) Grow(torso, all.size.y, layer);
             FeedingReach = Mathf.Clamp(all.extents.z * scale + .16f, .55f, 1.5f);
             motion.localPosition = new Vector3(-all.center.x, -all.min.y, -all.center.z) * scale;
@@ -202,7 +205,7 @@ namespace NoteBuddy.UnityGame
                 }
             }
             Equipment.BindAura(motion, visualBounds);
-            if (juvenile)
+            if (legacyFigurine)
             {
                 GroupJuvenileEyes(body.Bone);
                 if (tail != null) rig.BindJuvenileTail(motion, tail.Bone);
@@ -210,7 +213,7 @@ namespace NoteBuddy.UnityGame
             else rig.BindLinks(motion, body?.Bone, tail?.Bone);
             foreach (var joint in joints.Values)
             {
-                if (!juvenile && (joint.Leg || joint.Arm || joint.Crest))
+                if (!legacyFigurine && (joint.Leg || joint.Arm || joint.Crest))
                     rig.Attach(motion, joint.Bone, joint.Crest);
                 joint.RestLocalPosition = joint.Bone.localPosition;
             }
@@ -362,7 +365,7 @@ namespace NoteBuddy.UnityGame
             Mesh mesh;
             if (kind == "stroke")
             {
-                mesh = BuddyGeometry.Stroke(piece.Points, piece.Radius, growthStage == 1 ? 32 : 8);
+                mesh = BuddyGeometry.Stroke(piece.Points, piece.Radius, growthStage == 1 ? 32 : 8, roundEnds: aiDesign);
                 owned.Add(mesh);
             }
             else

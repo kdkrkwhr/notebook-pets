@@ -150,8 +150,8 @@ namespace NoteBuddy.UnityGame
             ink.Text(new Rect(x, second.y + (compact ? 44 : 64), width, 38),
                 GameLanguage.Text("내 그림으로 만든 아기 피규어", "A Baby Figurine from Your Drawing"), 17, Forest, true);
             string hint = ready
-                ? GameLanguage.Text("이 PC에서 그림의 색과 특징으로 만듭니다. 다음 장에서 종족을 바꿀 수 있어요.",
-                    "Made on this PC from your drawing’s colors and features. You can change the species on the next page.")
+                ? GameLanguage.Text("활성 AI에 원본을 보내 이 버디의 얼굴, 색, 몸 모양을 3D로 그립니다.",
+                    "Send the drawing to your active AI to design this buddy’s face, colors and shape in 3D.")
                 : uploadMode ? GameLanguage.Text("사용할 이미지 파일을 골라 주세요.", "Choose an image for your buddy.")
                 : GameLanguage.Text("공책에 버디를 그려 주세요.", "Draw your buddy in the sketchbook.");
             float hintY = compact ? 82 : 118;
@@ -161,8 +161,7 @@ namespace NoteBuddy.UnityGame
             if (Action("analyze", submit, working == "analyze" ? GameLanguage.Text("버디 생성 중…", "Creating buddy…") : GameLanguage.Text("이 그림으로 버디 만들기", "Bring My Drawing to Life"), ready, primary:true))
             {
                 page.End();
-                _ = Request(new GameRequest { op = "analyze", offlineDesign = true,
-                    localDesign = DrawingFeatures.Read(uploadMode ? uploaded : page.Texture),
+                _ = Request(new GameRequest { op = "analyze",
                     image = uploadMode ? uploadPng : Convert.ToBase64String(ImageConversion.EncodeToPNG(page.Texture)) });
             }
         }

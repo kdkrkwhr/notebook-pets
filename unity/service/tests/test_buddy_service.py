@@ -67,20 +67,67 @@ class BuddyTests(unittest.TestCase):
     def reset_request(self, saved):
         return dict(op='reset', notebookId=saved['notebookId'], draftId=saved['draftId'], expectedPhase=saved['phase'])
 
-    def test_offline_figurine_birth_never_invokes_a_provider(self):
-        request = dict(self.request, offlineDesign=True, localDesign=json.dumps(recipe()))
+    def test_birth_requires_ai_and_reuses_the_accepted_design(self):
         with self.assertRaises(ValueError):
-            self.call(dict(request, localDesign='{}'))
-        with self.assertRaises(ValueError):
-            self.call(dict(request, offlineDesign='true'))
-        draft = self.call(request)
-        self.assertEqual(draft['phase'], 'draft')
-        self.assertEqual(draft['draftId'], self.call(request)['draftId'])
-        born = self.call(self.confirm(draft))
-        reopened = self.call(dict(op='load'))
-        self.assertEqual(born['draftId'], reopened['draftId'])
-        self.assertEqual(request['image'], reopened['image'])
+            self.call(dict(self.request, offlineDesign=True, localDesign=json.dumps(recipe())))
         self.infer.assert_not_called()
+        self.call(dict(op='set-ai', provider='codex', model='vision-model'))
+        self.infer.side_effect = ValueError('provider unavailable')
+        with self.assertRaisesRegex(ValueError, 'provider unavailable'):
+            self.call(self.request)
+        self.assertEqual('empty', self.call(dict(op='load'))['phase'])
+        self.infer.side_effect = None
+        draft = self.call(self.request)
+        self.assertFalse(draft['needsAiDesign'])
+        self.assertEqual('ai-reference-v1', json.loads(draft['recipeJson'])['designSource'])
+        provider, png, _, _, model = self.infer.call_args.args
+        self.assertEqual((provider, model), ('codex', 'vision-model'))
+        self.assertEqual(png, service.checked_png(self.request['image'])[1])
+        self.assertEqual(draft, self.call(self.request))
+        born = self.call(self.confirm(draft))
+        self.assertEqual(born, self.call(dict(op='load')))
+        self.assertEqual(self.infer.call_count, 2)
+
+    def test_redraw_uses_saved_original_and_recovers_without_another_model_call(self):
+        draft = self.call(self.request)
+        self.call(dict(op='load'))  # settle the previous analysis journal
+        with closing(sqlite3.connect(self.root / service.DB_NAME, isolation_level=None)) as db:
+            raw = db.execute('SELECT recipe FROM drawings').fetchone()[0]
+            self.assertNotIn('designSource', json.loads(raw))  # older players validate these exact bytes
+            db.execute('DELETE FROM ai_drawing_designs')
+        saved = self.call(dict(op='load'))
+        self.assertTrue(saved['needsAiDesign'])
+        with self.assertRaises(ValueError):
+            self.call(self.confirm(saved))
+        update = dict(op='refresh-design', notebookId=saved['notebookId'], draftId=saved['draftId'])
+        with self.assertRaises(ValueError):
+            self.call(dict(update, draftId='stale'))
+        with self.assertRaises(ValueError):
+            self.call(dict(update, notebookId='stale'))
+        self.infer.reset_mock()
+        self.infer.return_value = '{}'
+        with self.assertRaises(ValueError):
+            self.call(update)
+        self.assertEqual(self.call(dict(op='load')), saved)
+        new = recipe()
+        new['parts'][0]['color'] = '#975632'
+        new['species'] = 'dragon'
+        self.infer.return_value = json.dumps(new)
+        with closing(sqlite3.connect(self.root / service.DB_NAME, isolation_level=None)) as db:
+            db.execute("CREATE TRIGGER simulate_full BEFORE UPDATE ON drawings "
+                       "BEGIN SELECT RAISE(ABORT,'disk full'); END")
+            with self.assertRaises(sqlite3.IntegrityError):
+                self.call(dict(update, image=drawing('red')))
+            db.execute('DROP TRIGGER simulate_full')
+        self.assertEqual(self.infer.call_args.args[1], service.checked_png(saved['image'])[1])
+        current = self.call(dict(op='load'))
+        self.assertEqual((current['species'], current['needsAiDesign']), ('dragon', False))
+        self.assertEqual((current['draftId'], current['image']), (saved['draftId'], saved['image']))
+        self.assertEqual(self.call(update), current)
+        self.call(self.confirm(current))
+        with self.assertRaises(ValueError):
+            self.call(update)
+        self.assertEqual(self.infer.call_count, 2)
 
     def test_care_persists_engine_rules_refusals_and_replays(self):
         draft = self.call(self.request)
