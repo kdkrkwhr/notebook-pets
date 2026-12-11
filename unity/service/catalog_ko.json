@@ -1,0 +1,510 @@
+{
+  "items": [
+    {
+      "id": "traveler-hat",
+      "region": "common",
+      "slot": "head",
+      "name": "작은 여행자 모자",
+      "description": "모자띠에 꽂힌 작은 잎이 첫 모험의 시작을 알려 줘요.",
+      "rarity": "standard",
+      "source": "gift"
+    },
+    {
+      "id": "red-scarf",
+      "region": "common",
+      "slot": "neck",
+      "name": "빨간 목도리",
+      "description": "낯선 길에서도 포근함을 잊지 않도록 꼭 묶은 목도리예요.",
+      "rarity": "standard",
+      "source": "coins"
+    },
+    {
+      "id": "traveler-cape",
+      "region": "common",
+      "slot": "back",
+      "name": "초보 탐험가 망토",
+      "description": "내일의 모험을 기다리는 가볍고 초록빛인 망토예요.",
+      "rarity": "standard",
+      "source": "coins"
+    },
+    {
+      "id": "little-starlight",
+      "region": "common",
+      "slot": "aura",
+      "name": "작은 별빛",
+      "description": "아주 작은 탐험가의 곁에도 다정한 별들이 따라와요.",
+      "rarity": "standard",
+      "source": "coins"
+    },
+    {
+      "id": "ember-horns",
+      "region": "hellgate",
+      "slot": "head",
+      "name": "잿불 뿔 장식",
+      "description": "봉인된 문 너머의 빛을 간직한 두 개의 뿔 장식이에요.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "sealstone-pendant",
+      "region": "hellgate",
+      "slot": "neck",
+      "name": "봉인석 펜던트",
+      "description": "차갑게 식은 봉인석 조각 속에 작은 불씨 하나가 남아 있어요.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "blazing-cape",
+      "region": "hellgate",
+      "slot": "back",
+      "name": "타오르는 망토",
+      "description": "수호자가 남긴 잿불이 주인을 태우지 않고 끝자락을 밝혀요.",
+      "rarity": "rare",
+      "source": "milestone"
+    },
+    {
+      "id": "drifting-embers",
+      "region": "hellgate",
+      "slot": "aura",
+      "name": "떠도는 잿불",
+      "description": "온화한 불씨들이 새 여행 친구의 주위에 둥근 빛을 그려요.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "frost-crown",
+      "region": "icekingdom",
+      "slot": "head",
+      "name": "서리 왕관",
+      "description": "푸른 결정에 얼어붙은 왕궁 깊은 곳의 고요함이 담겨 있어요.",
+      "rarity": "rare",
+      "source": "milestone"
+    },
+    {
+      "id": "snowflake-scarf",
+      "region": "icekingdom",
+      "slot": "neck",
+      "name": "눈꽃 목도리",
+      "description": "겨울 왕국의 아름다움만 담고 추위는 남겨 둔 눈꽃 목도리예요.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "aurora-cape",
+      "region": "icekingdom",
+      "slot": "back",
+      "name": "오로라 망토",
+      "description": "얼음 너머로 보았던 하늘이 연보라와 청록빛 주름에 남아 있어요.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "snowfall",
+      "region": "icekingdom",
+      "slot": "aura",
+      "name": "흩날리는 눈송이",
+      "description": "친구가 춥지 않을 만큼만 작은 눈송이들이 조용히 따라와요.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "moonflower-crown",
+      "region": "dreamforest",
+      "slot": "head",
+      "name": "달빛 화관",
+      "description": "숲의 떠도는 길들이 만나는 곳에서만 피는 꽃을 엮었어요.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "dewdrop-necklace",
+      "region": "dreamforest",
+      "slot": "neck",
+      "name": "이슬방울 목걸이",
+      "description": "아침 이슬 한 방울에 숲이 잊어버린 꿈이 비쳐요.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "butterfly-cape",
+      "region": "dreamforest",
+      "slot": "back",
+      "name": "나비 망토",
+      "description": "날기보다 꿈꾸기 위해 만든, 나비 날개 모양의 천 망토예요.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "firefly-orbit",
+      "region": "dreamforest",
+      "slot": "aura",
+      "name": "반딧불 무리",
+      "description": "숲에서 가장 작은 길잡이들이 함께 여행하기로 했어요.",
+      "rarity": "rare",
+      "source": "milestone"
+    },
+    {
+      "id": "coral-tiara",
+      "region": "sunkenpalace",
+      "slot": "head",
+      "name": "산호 진주 왕관",
+      "description": "산호 가지가 품은 진주에 침몰한 왕궁의 마지막 달빛 무도회가 남아 있어요.",
+      "rarity": "rare",
+      "source": "milestone"
+    },
+    {
+      "id": "pearl-pendant",
+      "region": "sunkenpalace",
+      "slot": "neck",
+      "name": "진주 조개 펜던트",
+      "description": "작은 조개가 심해에서 가져온 약속처럼 고요한 진주를 품고 있어요.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "tide-cape",
+      "region": "sunkenpalace",
+      "slot": "back",
+      "name": "물결 망토",
+      "description": "왕궁 옷장에서 건져 낸 부드러운 망토에 포말빛 바느질이 물결을 따라 흘러요.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "bubble-orbit",
+      "region": "sunkenpalace",
+      "slot": "aura",
+      "name": "심해 물방울",
+      "description": "진주처럼 빛나는 물방울이 고요한 바다 한 조각을 품고 친구 곁을 맴돌아요.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "gear-goggles",
+      "region": "clockworkcity",
+      "slot": "head",
+      "name": "태엽 고글",
+      "description": "작은 시계공이 도시에서 잃어버린 톱니를 찾을 때 쓰던 호박빛 고글이에요.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "clockwork-locket",
+      "region": "clockworkcity",
+      "slot": "neck",
+      "name": "회중시계 목걸이",
+      "description": "소중한 순간에 멈춘 바늘이 시간을 재는 대신 추억 하나를 간직해요.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "brass-cape",
+      "region": "clockworkcity",
+      "slot": "back",
+      "name": "황동 톱니 망토",
+      "description": "잊힌 공방에서 발견한 남색 천 망토에 금빛 톱니 무늬가 수놓여 있어요.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "gear-orbit",
+      "region": "clockworkcity",
+      "slot": "aura",
+      "name": "작은 태엽 무리",
+      "description": "낱개의 톱니들이 옛 도시가 새 심장을 찾은 듯 부드러운 박자로 맴돌아요.",
+      "rarity": "rare",
+      "source": "milestone"
+    }
+  ],
+  "stories": {
+    "trail": {
+      "settings": [
+        "이끼 언덕",
+        "노을 능선",
+        "고사리 골짜기"
+      ],
+      "chapters": [
+        {
+          "title": "길 밖의 발자국",
+          "scene": "쓰러진 나무 뒤로 구불구불한 흔적이 이어져요.",
+          "labels": [
+            "발자국 따라가기",
+            "안전한 우회로 표시하기"
+          ],
+          "endings": [
+            "나무 너머 또렷한 흔적을 찾았어요.",
+            "발자국 몇 개를 찾고 쓰러진 나무 앞에서 멈췄어요.",
+            "나무를 돌아갈 단단한 우회로를 표시했어요."
+          ]
+        },
+        {
+          "title": "오래된 징검다리",
+          "scene": "흔적을 따라가니 돌 사이가 넓은 징검다리가 나왔어요.",
+          "labels": [
+            "함께 건너 보기",
+            "천천히 건널 길 만들기"
+          ],
+          "endings": [
+            "함께 징검다리를 건넜어요.",
+            "첫 돌까지 살펴보고 준비를 위해 돌아왔어요.",
+            "물가를 따라 천천히 건널 길을 마련했어요."
+          ]
+        },
+        {
+          "title": "언덕 위의 신호",
+          "scene": "개울 너머 언덕에 오래된 신호탑이 서 있어요.",
+          "labels": [
+            "올라가 신호 되살리기",
+            "아래에 길 안내 표시 남기기"
+          ],
+          "endings": [
+            "오래된 신호가 골짜기에 다시 빛나요.",
+            "아래 표지판을 먼저 고치고 신호탑은 다음을 기약했어요.",
+            "남겨 둔 길 표시가 다음 산책자를 맞이해요."
+          ]
+        }
+      ]
+    },
+    "garden": {
+      "settings": [
+        "클로버 모퉁이",
+        "달꽃 화단",
+        "민들레 마당"
+      ],
+      "chapters": [
+        {
+          "title": "잊힌 씨앗 밭",
+          "scene": "산책길 옆에 작은 씨앗 밭이 남아 있어요.",
+          "labels": [
+            "새 씨앗 심기",
+            "남아 있는 새싹 돌보기"
+          ],
+          "endings": [
+            "작은 밭에 새 씨앗들이 자리 잡았어요.",
+            "다음에 쓸 작은 고랑 하나를 만들었어요.",
+            "남아 있던 새싹들이 다시 가지런해졌어요."
+          ]
+        },
+        {
+          "title": "정원의 방문객",
+          "scene": "자라는 새싹 주위로 작은 방문객들이 망설이며 모여들어요.",
+          "labels": [
+            "함께 가꾸자고 다가가기",
+            "조용한 쉼터 만들어 주기"
+          ],
+          "endings": [
+            "방문객들이 함께 새싹을 돌봐 주었어요.",
+            "방문객 하나가 다가오고 나머지는 지켜보았어요.",
+            "조용한 쉼터에 방문객들이 편히 자리 잡았어요."
+          ]
+        },
+        {
+          "title": "정원의 작은 모임",
+          "scene": "길가 정원에 작은 모임을 열 시간이 되었어요.",
+          "labels": [
+            "활기찬 모임 열기",
+            "차분히 소풍 나누기"
+          ],
+          "endings": [
+            "정원이 활기찬 작은 모임으로 가득해요.",
+            "정원 입구에서 소박한 인사를 나눴어요.",
+            "새싹 옆에서 차분한 소풍을 즐겼어요."
+          ]
+        }
+      ]
+    },
+    "shelter": {
+      "settings": [
+        "비 내리는 숲",
+        "눈 내린 골목",
+        "바람 부는 들판"
+      ],
+      "chapters": [
+        {
+          "title": "빗속의 종소리",
+          "scene": "비가 내리기 시작하자 작은 종소리가 빈 쉼터로 이끌어요.",
+          "labels": [
+            "쉼터 안 살펴보기",
+            "입구를 아늑하게 만들기"
+          ],
+          "endings": [
+            "쉼터 안에서 보송한 자리를 찾았어요.",
+            "안을 살펴보고 입구 가까이 머물렀어요.",
+            "입구가 아늑하게 기다릴 곳이 되었어요."
+          ]
+        },
+        {
+          "title": "안개 속 등불",
+          "scene": "돌아갈 길에 안개가 내려앉고 쉼터 밖에 꺼진 등불이 보여요.",
+          "labels": [
+            "등불 들고 앞길 살피기",
+            "기다리며 길 표시하기"
+          ],
+          "endings": [
+            "등불이 안개 속 길을 비춰 주었어요.",
+            "문 앞을 밝히고 안개가 옅어지길 기다렸어요.",
+            "남긴 표시 덕분에 돌아갈 길을 찾기 쉬워졌어요."
+          ]
+        },
+        {
+          "title": "다시 돌아올 곳",
+          "scene": "비가 그쳤어요. 작은 쉼터를 다시 찾아올 장소로 만들 수 있어요.",
+          "labels": [
+            "오래된 쉼터 복구하기",
+            "편안한 쉼자리 남기기"
+          ],
+          "endings": [
+            "쉼터가 다시 반갑게 들를 곳이 되었어요.",
+            "오래된 쉼터의 작은 구석을 손봤어요.",
+            "다시 올 때 쉴 편안한 자리가 마련됐어요."
+          ]
+        }
+      ]
+    },
+    "river": {
+      "settings": [
+        "조약돌 개울",
+        "버드나무 물가",
+        "은빛 시냇물"
+      ],
+      "chapters": [
+        {
+          "title": "떠내려온 종이배",
+          "scene": "개울 갈대에 작은 종이배가 걸려 있어요.",
+          "labels": [
+            "종이배가 온 곳 찾기",
+            "물가의 안전한 길 마련하기"
+          ],
+          "endings": [
+            "종이배가 출발한 조용한 물굽이를 찾았어요.",
+            "첫 물굽이까지 종이배의 길을 따라갔어요.",
+            "개울을 따라 안정적인 물가 길이 생겼어요."
+          ]
+        },
+        {
+          "title": "갈대 사이의 길",
+          "scene": "높은 갈대 사이로 물길이 여러 갈래로 나뉘어요.",
+          "labels": [
+            "좁은 물길 살펴보기",
+            "넓은 둑에 표시하기"
+          ],
+          "endings": [
+            "갈대 사이를 지나는 통로를 찾았어요.",
+            "물길 입구를 살펴보고 돌아왔어요.",
+            "넓은 둑을 따라 또렷한 표시를 남겼어요."
+          ]
+        },
+        {
+          "title": "작은 배의 도착지",
+          "scene": "갈대 너머 아늑한 배의 도착지가 보여요.",
+          "labels": [
+            "함께 작은 선착장 고치기",
+            "물가 쉼자리 만들기"
+          ],
+          "endings": [
+            "작은 선착장이 다시 종이배를 맞을 준비가 됐어요.",
+            "선착장의 작은 부분을 고쳤어요.",
+            "물가에 평온한 쉼자리를 남겼어요."
+          ]
+        }
+      ]
+    },
+    "workshop": {
+      "settings": [
+        "단풍 작업실",
+        "파란 지붕 창고",
+        "태엽 모퉁이"
+      ],
+      "chapters": [
+        {
+          "title": "태엽 장난감",
+          "scene": "작은 야외 작업실 앞에 태엽 장난감이 멈춰 있어요.",
+          "labels": [
+            "움직이는 부품 살펴보기",
+            "흩어진 조각 정리하기"
+          ],
+          "endings": [
+            "장난감을 멈춘 부품을 알아냈어요.",
+            "느슨한 조각 하나를 찾아 따로 두었어요.",
+            "흩어진 부품들을 가지런히 정리했어요."
+          ]
+        },
+        {
+          "title": "움직이지 않는 톱니",
+          "scene": "장난감이 움직이려면 작은 톱니를 맞춰야 해요.",
+          "labels": [
+            "장치 맞춰 보기",
+            "간단한 손잡이 만들기"
+          ],
+          "endings": [
+            "작은 톱니들이 매끄럽게 함께 돌아가요.",
+            "톱니 하나를 맞추고 나머지는 다음으로 남겼어요.",
+            "간단한 손잡이로 장난감을 움직이기 쉬워졌어요."
+          ]
+        },
+        {
+          "title": "첫 시연",
+          "scene": "작업실에서 지나가는 친구들에게 장난감을 보여줄 준비를 해요.",
+          "labels": [
+            "고친 장난감 시연하기",
+            "함께 만져 볼 전시 만들기"
+          ],
+          "endings": [
+            "고친 장난감이 지나가는 친구들을 즐겁게 했어요.",
+            "작은 움직임 하나를 보여 주었어요.",
+            "방문객들이 직접 만져 보는 전시를 즐겼어요."
+          ]
+        }
+      ]
+    },
+    "market": {
+      "settings": [
+        "도토리 광장",
+        "등불 광장",
+        "아침 마당"
+      ],
+      "chapters": [
+        {
+          "title": "빈 소풍 가판대",
+          "scene": "산책하는 친구들이 모이는 광장에 빈 가판대가 있어요.",
+          "labels": [
+            "깜짝 소풍 준비하기",
+            "편안한 자리 차리기"
+          ],
+          "endings": [
+            "소풍 계획으로 빈 가판대에 활기가 생겼어요.",
+            "소풍 식탁의 작은 구석을 준비했어요.",
+            "방문객을 반길 편안한 자리를 차렸어요."
+          ]
+        },
+        {
+          "title": "뒤섞인 바구니",
+          "scene": "방문객이 오기 전에 소풍 바구니를 정리해야 해요.",
+          "labels": [
+            "함께 맛보는 자리 꾸리기",
+            "조용한 자리씩 마련하기"
+          ],
+          "endings": [
+            "함께 맛볼 자리를 깔끔하게 꾸렸어요.",
+            "먼저 나눌 작은 쟁반을 마련했어요.",
+            "모두 식탁에서 조용한 자리를 찾을 수 있어요."
+          ]
+        },
+        {
+          "title": "활기가 도는 광장",
+          "scene": "작은 소풍을 즐기러 온 친구들로 광장이 채워져요.",
+          "labels": [
+            "모두 함께 맞이하기",
+            "느긋하게 한 끼 나누기"
+          ],
+          "endings": [
+            "광장 친구들이 즐겁게 인사를 나눴어요.",
+            "몇몇 방문객과 소박한 첫 소풍을 나눴어요.",
+            "서두르지 않고 느긋한 한 끼를 나눴어요."
+          ]
+        }
+      ]
+    }
+  }
+}

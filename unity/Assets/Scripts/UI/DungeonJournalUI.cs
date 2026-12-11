@@ -79,7 +79,7 @@ namespace NoteBuddy.UnityGame
                 try
                 {
                     explorer.Open(record.recipeJson, record.species, record.adventure.stage, record.element,
-                        ex.dungeonId, ex.roomCount, ex.id, ex.roomIndex);
+                        ex.dungeonId, ex.roomCount, ex.id, ex.roomIndex, record.adventure.wardrobe?.equippedIds);
                     restoreCamera = world.ViewCamera.enabled;
                     world.ViewCamera.enabled = false;
                     expeditionId = ex.id;

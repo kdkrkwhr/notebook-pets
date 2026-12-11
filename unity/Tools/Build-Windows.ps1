@@ -37,6 +37,8 @@ if ($editorProcess.ExitCode -ne 0) { throw "Unity exited with $($editorProcess.E
 foreach ($relative in @("NoteBuddy.exe", "UnityPlayer.dll", "NoteBuddy_Data/StreamingAssets/BuddyService.exe", "NoteBuddy_Data/globalgamemanagers")) {
     if (!(Test-Path -LiteralPath (Join-Path "$project/Builds/Windows" $relative) -PathType Leaf)) { throw "Build is missing $relative" }
 }
+& $venvPython -X utf8 "$PSScriptRoot/Verify-Bundle.py" --player "$project/Builds/Windows/NoteBuddy.exe"
+if ($LASTEXITCODE) { throw "The Windows player failed its bundled service or notebook isolation check." }
 & $InnoSetup "/Q" "$PSScriptRoot/Atelier.iss"
 if ($LASTEXITCODE) { throw "Could not compile the installer." }
 Get-Item -LiteralPath "$artifacts/NoteBuddy-Atelier-Setup.exe"

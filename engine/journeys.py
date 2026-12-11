@@ -52,7 +52,7 @@ def validate(st):
         if 'variant' in e:require(type(e['variant']) is int and 0<=e['variant']<3)
     c=m['current']
     if c is None: return
-    require(isinstance(c,dict) and {'choice_id','arc','chapter','prepared','basis','previous_choice','state','choice','coins','intimacy'}<=set(c)<= {'choice_id','arc','chapter','prepared','basis','previous_choice','state','choice','coins','intimacy','evidence','selection','variant','temperament'})
+    require(isinstance(c,dict) and {'choice_id','arc','chapter','prepared','basis','previous_choice','state','choice','coins','intimacy'}<=set(c)<= {'choice_id','arc','chapter','prepared','basis','previous_choice','state','choice','coins','intimacy','evidence','selection','variant','temperament','xp','trait_delta'})
     require(isinstance(c['choice_id'],str) and re.fullmatch('[a-f0-9]{32}',c['choice_id']) is not None)
     require(c['arc'] in ARCS and type(c['chapter']) is int and 0<=c['chapter']<=2)
     require(type(c['prepared']) is bool and isinstance(c['basis'],list) and len(c['basis'])<=32 and all(x in ACTIONS for x in c['basis']))
@@ -61,6 +61,12 @@ def validate(st):
     require(c['choice'] is None if c['state']=='pending' else type(c['choice']) is int and c['choice'] in (0,1))
     require(type(c['coins']) is int and c['coins'] in (0,2,4,6))
     require(type(c['intimacy']) is int and 0<=c['intimacy']<=3)
+    if 'xp' in c:
+        require(c['state']=='done' and type(c['xp']) is int and c['xp']>=0)
+    if 'trait_delta' in c:
+        delta=c['trait_delta']
+        require(c['state']=='done' and isinstance(delta,dict) and set(delta)==set(personality.AXES)
+                and all(type(v) is int and -1<=v<=1 for v in delta.values()))
     if 'variant' in c:require(type(c['variant']) is int and 0<=c['variant']<3)
     if 'selection' in c:require(c['selection'] in ('experience','personality','variety','first'))
     if 'temperament' in c:require(isinstance(c['temperament'],dict) and set(c['temperament'])<=set(personality.AXES) and all(type(x) is int and 25<=x<=75 for x in c['temperament'].values()))
@@ -78,8 +84,7 @@ def begin(st):
     m=memory(st)
     recent=m['recent']
     previous=m['current']
-    persona=personality.view(st)
-    traits=persona['values'] if persona else {}
+    traits=personality.expression(st)['values']
     selection=previous.get('selection','experience') if previous else 'first'
     if m['arc'] is None:
         scores={'trail':recent.count('train')*2+recent.count('battle')+recent.count('risk')+recent.count('collect'),
@@ -133,5 +138,7 @@ def resolve(st, token, index):
         m['last_arc']=m['arc']; m['arc']=None; m['chapter']=0
     else: m['chapter']+=1
     m['routes'][index]=min(100,m['routes'][index]+1)
+    before = personality.expression(st)['values']
     record(st,'risk' if index==0 else 'safe')
+    c['trait_delta'] = {k: v - before[k] for k, v in personality.expression(st)['values'].items()}
     return copy.deepcopy(c)

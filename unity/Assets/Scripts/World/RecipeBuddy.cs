@@ -36,6 +36,7 @@ namespace NoteBuddy.UnityGame
         private MeshRenderer[] partRenderers;
         public PetProceduralAnimator Animator { get; private set; }
         private PetVisualEnhancer enhancer;
+        internal PetEquipmentManager Equipment { get; private set; }
         private bool hover;
         private float stride, scale, idlePhase, effort;
         public float Speed { get; private set; }
@@ -156,6 +157,31 @@ namespace NoteBuddy.UnityGame
             stride = Mathf.Clamp(1.5f*shortest,.34f,1);
             Speed = hover || shortest >= 10 ? 1.6f : stride * baseScale / .84f * 2.35f;
             partRenderers = motion.GetComponentsInChildren<MeshRenderer>();
+            Equipment = gameObject.AddComponent<PetEquipmentManager>();
+            if (!joints.ContainsKey("body")) Equipment.BindMissingBody(motion, all);
+            foreach (var joint in joints.Values)
+            {
+                if (joint.Body) Equipment.BindBody(joint.Bone, joint.RestBounds, joint.Pivot);
+                if (joint.Leg || joint.Arm)
+                    Equipment.BindLimb(joint.Bone, joint.Foot - joint.Pivot, joint.RestBounds.size);
+            }
+            // Grown wings are animated separately and never double as hands or feet.
+            var visualBounds = new Bounds();
+            for (int i = 0; i < partRenderers.Length; i++)
+            {
+                var part = partRenderers[i];
+                var local = motion.worldToLocalMatrix * part.localToWorldMatrix;
+                var bounds = part.localBounds;
+                for (int j = 0; j < 8; j++)
+                {
+                    var corner = bounds.center + Vector3.Scale(bounds.extents,
+                        new Vector3((j & 1) == 0 ? -1 : 1, (j & 2) == 0 ? -1 : 1, (j & 4) == 0 ? -1 : 1));
+                    var point = local.MultiplyPoint3x4(corner);
+                    if (i == 0 && j == 0) visualBounds = new Bounds(point, Vector3.zero);
+                    else visualBounds.Encapsulate(point);
+                }
+            }
+            Equipment.BindAura(motion, visualBounds);
             Animator.Bind(visual, hover, species == "slime");
             GetComponent<PetBlinkController>().Bind(visual);
             enhancer.Bind(all.size.x * scale, all.size.z * scale, layer, showShadow);
@@ -181,6 +207,7 @@ namespace NoteBuddy.UnityGame
         {
             var bounds = partRenderers[0].bounds;
             for (int i = 1; i < partRenderers.Length; i++) bounds.Encapsulate(partRenderers[i].bounds);
+            Equipment.Encapsulate(ref bounds);
             return bounds;
         }
 
@@ -283,6 +310,7 @@ namespace NoteBuddy.UnityGame
 
         public void Pose(float dt, Vector3 planarVelocity)
         {
+            Equipment.Advance(dt);
             Animator.Step(dt, planarVelocity, Speed, stride * scale);
             enhancer.SetHeight(Animator.HeightAboveGround + presentationLift);
             effort = Mathf.MoveTowards(effort, Mathf.Clamp01(planarVelocity.magnitude / Speed), dt * 7);

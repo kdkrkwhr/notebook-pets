@@ -142,7 +142,7 @@ def snapshot(db):
         status = buddy_adventure.saved_status(core, context)
         result.update(phase='born', name=core['name'], species=core['species'], element=core['element'],
                       care=buddy_care.view(db, core, row['id'], context, status),
-                      adventure=buddy_adventure.view(core, context, status))
+                      adventure=buddy_adventure.view(core, context, status, recipe))
     return result
 
 

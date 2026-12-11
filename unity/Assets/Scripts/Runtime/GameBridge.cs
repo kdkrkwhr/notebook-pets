@@ -13,6 +13,7 @@ namespace NoteBuddy.UnityGame
         public string op, image, provider, cliPath, model, name, species, element, draftId, zone, notebookId, expectedPhase;
         public string requestId, action, message;
         public string choiceId, routeId, dungeonId, sourceStore;
+        public string itemId, day;
         public int stage;
         public float x, z;
     }

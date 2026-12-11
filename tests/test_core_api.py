@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'engine'))
 import engine
 from domain import KST, GameError
-from game_api import GameApplication, transition
+from game_api import GameApplication, transition, wardrobe_transition
 from ports import ExecutionContext, execution
 from repositories import FileRepository, MemoryRepository
 import test_p0
@@ -63,6 +63,36 @@ print('pure-import-ok')
         self.assertEqual(read.result['xp'],10);self.assertFalse(read.changed)
         self.assertEqual(birth.state,original);self.assertEqual(context.rules,rules)
         self.assertEqual(birth.events[0]['ts'],NOW)
+
+    def test_wardrobe_accepts_only_owned_items_and_host_fit_without_storage_or_image_consumption(self):
+        context = self.context()
+        original = transition(None, 'start', context, arguments=['옷장']).state
+        original.update(version=4, coins=10, collectibles={'gear-goggles': 1})
+        before = copy.deepcopy(original)
+        entries = [
+            dict(id='traveler-hat', name='모자', slot='head', source='gift'),
+            dict(id='gear-goggles', name='고글', slot='head', source='regional'),
+            dict(id='little-starlight', name='별빛', slot='aura', source='coins'),
+        ]
+        def act(state, action, item, slots=('aura',)):
+            return wardrobe_transition(state, action, item, context, entries=entries, available_slots=slots)
+        with patch.object(Path, 'open', side_effect=AssertionError('filesystem')), \
+             patch('time.time', side_effect=AssertionError('system clock')):
+            self.assertFalse(act(original, 'equip', 'gear-goggles').changed)
+            self.assertFalse(act(original, 'equip', 'little-starlight').changed)
+            bought = act(original, 'buy', 'little-starlight')
+            self.assertTrue(bought.result['ok'])
+            self.assertFalse(act(bought.state, 'buy', 'little-starlight').changed)
+            worn = act(bought.state, 'equip', 'little-starlight')
+            hat = act(worn.state, 'equip', 'traveler-hat', ('head', 'aura'))
+            goggles = act(hat.state, 'equip', 'gear-goggles', ('head', 'aura'))
+            removed = act(goggles.state, 'unequip', 'gear-goggles')
+        self.assertEqual(original, before)
+        self.assertEqual((removed.state['version'], removed.state['coins']), (5, 0))
+        self.assertEqual(goggles.state['unity_wardrobe']['equipped'], {'head':'gear-goggles', 'aura':'little-starlight'})
+        self.assertEqual(removed.state['unity_wardrobe']['equipped'], {'aura':'little-starlight'})
+        self.assertEqual(removed.state['collectibles'], original['collectibles'])
+        self.assertNotIn('equipment', removed.state)
 
     def test_same_time_seed_and_ids_reproduce_birth_walk_and_replay(self):
         def run():

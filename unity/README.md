@@ -90,6 +90,29 @@ Windows 시작 메뉴에서 **NoteBuddy - 성장·던전 실험실**을 실행�
 python -X utf8 unity/Tools/Smoke-Adventure.py --player "$env:LOCALAPPDATA/Programs/NoteBuddy Atelier/NoteBuddy.exe" --out .local/adventure-smoke
 ```
 
+## 아이템 도감과 오늘의 일과
+
+아지트의 **성장·탐험 수첩 → 아이템 도감**에서 지역을 고르거나 **보유 아이템**만 볼 수 있습니다. 항목을 고르면 버디에게 입힌 모습이 보입니다. **착용하기**로 저장하며, 같은 부위의 이전 장식은 보관함에 남습니다. 아지트·바탕화면·던전은 현재 옷차림을 공유합니다.
+
+| 지역 | 머리 · HeadSocket | 목 · NeckSocket | 등 · BackSocket | 주변 · AuraSocket |
+| --- | --- | --- | --- | --- |
+| 공용 | 작은 여행자 모자 | 빨간 목도리 | 초보 탐험가 망토 | 작은 별빛 |
+| 지옥문 | 잿불 뿔 장식 | 봉인석 펜던트 | 타오르는 망토 | 떠도는 잿불 |
+| 얼음왕국 | 서리 왕관 | 눈꽃 목도리 | 오로라 망토 | 흩날리는 눈송이 |
+| 몽환의 숲 | 달빛 화관 | 이슬방울 목걸이 | 나비 망토 | 반딧불 무리 |
+| 침몰한 왕궁 | 산호 진주 왕관 | 진주 조개 펜던트 | 물결 망토 | 심해 물방울 |
+| 잊혀진 태엽도시 | 태엽 고글 | 회중시계 목걸이 | 황동 톱니 망토 | 작은 태엽 무리 |
+
+여행자 모자는 새 버디와 기존 버디 모두에게 주는 선물입니다. 공용 목도리·망토·별빛은 각각 6·8·10코인으로 구입합니다. 지역 아이템은 던전 수호자 보상입니다. 실제 도안에서 확인한 머리와 몸통 위치에 장식을 맞춥니다. 손이나 몸통이 없는 버디도 아이템을 보관하고 주변 효과를 착용할 수 있습니다.
+
+[24종의 3D 착용 모습](Captures/equipment-24.jpg) · [아홉 종족 샘플 비교](Captures/equipment-species.jpg) · [서리 왕관 미리보기](Captures/catalog-crown.png) · [아지트에서 네 부위 착용](Captures/home-equipped.png)
+
+**산책하기**는 에너지 1회를 씁니다. 최대 5회까지 5분에 1회 충전됩니다. 산길·정원·쉼터·강가·공방·시장의 이야기는 각각 3장으로 이어집니다. 선택 전 게임을 닫았다면 **산책 이야기 이어가기**에서 같은 선택지를 이어갑니다. 결과에는 실제로 획득한 경험치와 친밀도, 변화한 성격 수치, 마지막 장의 코인이 표시됩니다. 네 성격 수치는 누적된 행동에 따라 서서히 변합니다.
+
+**오늘의 일과**에서는 한국 시간 기준으로 하루 한 번 출석 선물(기본 경험치 50·사료 3개)을 받습니다. 밥 주기·훈련·산책을 한 번씩 마치면 퀘스트 보상(기본 경험치 30·희귀 사료 1개·3코인)을 수령할 수 있습니다.
+
+[산책 중 만난 선택지](Captures/walk-choice.png) · [선택 결과와 성격 수치](Captures/walk-ending.png) · [오늘의 일과 보상 화면](Captures/daily-rewards.png)
+
 ## 빌드
 
 Unity 버전은 `ProjectSettings/ProjectVersion.txt`에 고정했습니다. Windows에 해당 에디터와 Windows Standalone(Mono), Inno Setup 6, Python 3.11 이상을 설치하고 활성화된 Unity 라이선스로 실행합니다. 아래 명령은 저장소 루트 기준입니다.
@@ -99,6 +122,16 @@ Unity 버전은 `ProjectSettings/ProjectVersion.txt`에 고정했습니다. Wind
 ```
 
 Unity를 다른 위치에 설치했으면 `-UnityEditor "D:\경로\Editor\Unity.exe"`를 전달합니다. 스크립트가 Python 도구를 게임에 번들하고 `unity/Builds/Windows/NoteBuddy.exe`와 `unity/Artifacts/NoteBuddy-Atelier-Setup.exe`를 만듭니다. 설치한 플레이어에는 Python 또는 Unity 에디터가 필요하지 않습니다.
+
+설치 파일 생성 전 플레이어와 번들 서비스의 x64 형식, 데이터 파일, 한글과 공백이 포함된 저장 경로, 장비 저장 후 재실행을 검사합니다. 게임은 설치 폴더의 `NoteBuddy_Data/StreamingAssets`에서 서비스를 실행하고 개인 공책은 `Application.persistentDataPath/notebook`에 기록합니다.
+
+설치 후 아래 명령으로 번들과 실제 도감·착용·산책·일과 UI를 확인할 수 있습니다. 두 번째 명령은 새 검증 폴더에 샘플 버디와 첫 이야기, 아이템 구매용 코인을 준비합니다.
+
+```powershell
+$player = "$env:LOCALAPPDATA/Programs/NoteBuddy Atelier/NoteBuddy.exe"
+python -X utf8 unity/Tools/Verify-Bundle.py --player $player
+python -X utf8 unity/Tools/Smoke-Collection.py --player $player --out ".local/옷장 테스트"
+```
 
 Unity 에디터에서 작업할 때는 `unity`를 프로젝트로 열고 `Assets/Scenes/Notebook.unity`를 실행합니다. 로컬 서비스의 별도 빌드·테스트 방법과 저장 규약은 [서비스 문서](service/README.md)에 있습니다.
 

@@ -1,7 +1,7 @@
 [Setup]
 AppId={{ABE51E26-31CF-4587-ADE3-6F776B47EDA4}
 AppName=NoteBuddy Atelier
-AppVersion=0.3.0
+AppVersion=0.4.0
 AppPublisher=NotebookPets
 DefaultDirName={localappdata}\Programs\NoteBuddy Atelier
 PrivilegesRequired=lowest

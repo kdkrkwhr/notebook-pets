@@ -30,7 +30,7 @@ namespace NoteBuddy.UnityGame
         public float EnemyHp { get; private set; }
 
         public void Open(string recipe, string species, int stage, string element, string dungeonId, int roomCount,
-                         string seed, int initialRoom)
+                         string seed, int initialRoom, string[] equippedIds = null)
         {
             ReleaseScene();
             this.element = element;
@@ -53,6 +53,7 @@ namespace NoteBuddy.UnityGame
                 view.allowHDR = false;
                 view.depth = 1f;
                 buddy = RecipeBuddy.Spawn(scene.transform, recipe, species, Layer, true, stage, element);
+                buddy.Equipment.Apply(equippedIds, Layer);
                 buddy.GetComponent<PetBlinkController>().enabled = false;
                 room = Mathf.Clamp(initialRoom, 0, this.roomCount - 1);
                 Ground(room == 0 ? dungeon.Entrance : dungeon.RoomCenter(room - 1));

@@ -36,15 +36,22 @@ def establish(st,raw):
         st['personality']={'version':1,'origin':copy.deepcopy(profile),'since':copy.deepcopy(st.get('journey',{}).get('counts',{}))}
     return view(st)
 
-def view(st):
-    saved=st.get('personality')
-    if not saved:return None
-    profile=saved['origin'];counts=st.get('journey',{}).get('counts',{})
-    actions={k:max(0,v-saved['since'].get(k,0)) for k,v in counts.items()}
+def expression(st):
+    """Project actual experience; a companion without an authored profile starts at neutral."""
+    saved = st.get('personality') or {}
+    traits = saved.get('origin', {}).get('traits', {})
+    counts = st.get('journey', {}).get('counts', {})
+    since = saved.get('since', {})
+    actions = {k: max(0, v - since.get(k, 0)) for k, v in counts.items()}
     values={};changes={}
     for axis,(positive,negative) in INFLUENCES.items():
         net=sum(actions.get(k,0) for k in positive)-sum(actions.get(k,0) for k in negative)
         delta=max(-15,min(15,int(net/8)))
-        values[axis]=50+10*profile['traits'][axis]+delta
+        values[axis]=50+10*traits.get(axis,0)+delta
         if delta:changes[axis]={'amount':delta,'actions':[k for k in (positive if delta>0 else negative) if actions.get(k,0)]}
-    return {'origin':copy.deepcopy(profile),'values':values,'changes':changes}
+    return {'values':values,'changes':changes}
+
+def view(st):
+    saved=st.get('personality')
+    if not saved:return None
+    return {'origin':copy.deepcopy(saved['origin']), **expression(st)}

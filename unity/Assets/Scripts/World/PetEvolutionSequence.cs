@@ -43,6 +43,7 @@ namespace NoteBuddy.UnityGame
 
         private void ReplaceBuddy(RecipeBuddy next, float facing)
         {
+            next.Equipment.Apply(equipmentIds, next.RenderLayer);
             pet.gameObject.SetActive(false);
             Destroy(pet.gameObject);
             pet = next;
@@ -64,6 +65,7 @@ namespace NoteBuddy.UnityGame
             try
             {
                 next = RecipeBuddy.Spawn(transform, recipe, species, 0, true, stage, element);
+                next.Equipment.Apply(equipmentIds, next.RenderLayer);
                 float facing = pet.Animator.FacingYaw;
                 if (view && sun && !desktop && Zone != null && isActiveAndEnabled)
                 {

@@ -12,7 +12,7 @@ namespace NoteBuddy.UnityGame
         private readonly List<Color32> colors = new List<Color32>();
         private readonly List<int> triangles = new List<int>();
 
-        private void Face(Vector3 a, Vector3 b, Vector3 c, Color32 color)
+        public void Face(Vector3 a, Vector3 b, Vector3 c, Color32 color)
         {
             Vector3 normal = Vector3.Cross(b - a, c - a);
             if (normal.sqrMagnitude < 1e-12f) return;

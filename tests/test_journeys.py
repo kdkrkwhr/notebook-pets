@@ -70,6 +70,21 @@ class JourneyTests(unittest.TestCase):
         self.assertEqual(self.choose(j,0),first)
         self.assertEqual(engine.load_state('123'),before)
         self.assertEqual(first['coins'],4)
+        self.assertEqual(first['xp'], 5)
+        self.assertEqual(before['xp'], 15)
+
+    def test_choice_xp_at_level_cap_and_preupdate_completed_receipt(self):
+        self.seed(level=100, stage=4)
+        event = self.walk()
+        result = self.choose(event)
+        self.assertEqual(result['xp'], 0)
+        old = engine.load_state('123')
+        old['journey']['current'].pop('xp')
+        old['journey']['current'].pop('trait_delta')
+        engine.save_state(old)
+        original = engine.load_state('123')
+        self.assertEqual(self.choose(event, 1), original['journey']['current'])
+        self.assertEqual(engine.load_state('123'), original)
 
     def test_two_windows_resolve_only_once(self):
         self.seed();j=self.walk()
