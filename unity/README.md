@@ -133,10 +133,34 @@ python -X utf8 unity/Tools/Smoke-Adventure.py --player "$env:LOCALAPPDATA/Progra
 Unity 버전은 `ProjectSettings/ProjectVersion.txt`에 고정했습니다. Windows에 해당 에디터와 Windows Standalone(Mono), Inno Setup 6, Python 3.11 이상을 설치하고 활성화된 Unity 라이선스로 실행합니다. 아래 명령은 저장소 루트 기준입니다.
 
 ```powershell
-.\unity\Tools\Build-Windows.ps1
+.\tools\release-windows.ps1
 ```
 
-Unity를 다른 위치에 설치했으면 `-UnityEditor "D:\경로\Editor\Unity.exe"`를 전달합니다. 스크립트가 Python 도구를 게임에 번들하고 `unity/Builds/Windows/NoteBuddy Atelier.exe`와 `unity/Artifacts/NoteBuddy-Atelier-Setup.exe`를 만듭니다. 설치한 플레이어에는 Python 또는 Unity 에디터가 필요하지 않습니다.
+Unity를 다른 위치에 설치했으면 `-UnityEditor "D:\경로\Editor\Unity.exe"`를 전달합니다. 스크립트가 Python 도구를 게임에 번들하고 `unity/Builds/Win64/NoteBuddy Atelier.exe`와 `dist/NoteBuddy-Atelier-Setup.exe`를 만듭니다. 설치한 플레이어에는 Python 또는 Unity 에디터가 필요하지 않습니다.
+
+플레이어만 빌드하려면 에디터의 **Build > Build Windows x64 Release**를 사용합니다. 같은 메서드를 에디터 CLI로 호출할 수도 있습니다.
+
+```powershell
+& $env:UNITY_EDITOR -batchmode -nographics -quit -projectPath (Resolve-Path unity) -buildTarget Win64 -executeMethod BuildPipelineWin64.Build -logFile (Join-Path $env:TEMP 'notebuddy-unity-build.log')
+```
+
+에디터와 CLI 모두 Python 서비스를 빌드해 `NoteBuddy Atelier_Data/StreamingAssets`에 넣습니다. 원클릭 스크립트는 고정된 버전의 Unity, ISCC와 Python을 찾아 패키징하며 `-UnityEditor`, `-InnoSetup`, `-Python`으로 경로를 지정할 수도 있습니다. 개발 PC에는 [Unity Personal](https://unity.com/products/unity-personal)의 이용 조건에 맞는 라이선스, Windows Build Support (Mono), [Python x64](https://www.python.org/downloads/windows/) 3.11 이상, [Inno Setup](https://jrsoftware.org/inno-setup)이 필요합니다. Inno Setup은 `winget install JRSoftware.InnoSetup`으로 설치할 수 있습니다.
+
+### GitHub Releases 게시
+
+이 브랜치의 루트 `VERSION`을 배포할 버전으로 기록하고 커밋·푸시합니다. 게시 PC에는 Git과 [GitHub CLI](https://cli.github.com/)가 필요합니다. `winget install GitHub.cli`로 설치하고 쓰기 권한이 있는 계정으로 `gh auth login`을 마친 뒤 다음 명령을 실행합니다.
+
+```powershell
+.\tools\release-windows.ps1 -Publish
+```
+
+이 명령은 같은 소스로 설치 파일을 빌드하고 `v{VERSION}` 태그에 EXE와 `NoteBuddy-Atelier-Setup.exe.sha256`을 첨부합니다. GitHub의 Latest로 게시되면 두 README의 고정 다운로드 주소가 새 파일을 가리킵니다. 같은 버전의 기존 정식 릴리스는 덮어쓰지 않습니다. 로컬 빌드는 스위치를 생략하세요.
+
+다운로드한 두 파일을 같은 폴더에 둔 뒤 PowerShell에서 지문을 대조할 수 있습니다.
+
+```powershell
+(Get-FileHash .\NoteBuddy-Atelier-Setup.exe -Algorithm SHA256).Hash -eq ((Get-Content .\NoteBuddy-Atelier-Setup.exe.sha256) -split '\s+')[0]
+```
 
 설치 파일 생성 전 플레이어와 번들 서비스의 x64 형식, 데이터 파일, 한글과 공백이 포함된 저장 경로, 장비 저장 후 재실행을 검사합니다. 게임은 설치 폴더의 `NoteBuddy Atelier_Data/StreamingAssets`에서 서비스를 실행하고 개인 공책은 `Application.persistentDataPath/notebook`에 기록합니다.
 
@@ -151,7 +175,7 @@ python -X utf8 unity/Tools/Smoke-Audio.py --player $player --out ".local/오디�
 
 ### 설치본 인수 검사
 
-1. `unity/Artifacts/NoteBuddy-Atelier-Setup.exe`로 설치하거나 기존 버전을 업데이트합니다. 시작 메뉴의 **NoteBuddy Atelier**와 **성장·던전 실험실**이 새 실행 파일을 가리키는지 확인합니다.
+1. `dist/NoteBuddy-Atelier-Setup.exe`로 설치하거나 기존 버전을 업데이트합니다. 시작 메뉴의 **NoteBuddy Atelier**와 **성장·던전 실험실**이 새 실행 파일을 가리키는지 확인합니다.
 2. 위 `Verify-Bundle.py` 검사는 설치된 서비스로 방 배치, 추억 조회, 재실행, 격리한 실험 DB의 손상 복구까지 확인합니다. 복구 후 원본 그림과 배치가 일치해야 합니다.
 3. 아래 두 명령을 차례로 실행합니다. `--out`에는 각각 새로운 폴더를 사용합니다. 첫 명령은 가구 구매·드래그·회전·충돌 거부와 액자 탭을, 다음 명령은 신규·기존 공책의 안내와 다시 보기를 실제 창에서 검사합니다. 캡처는 결과 폴더 아래에 생성됩니다.
 

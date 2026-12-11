@@ -9,7 +9,7 @@
 | 그림판, AI 설정, 탄생 확인 | [Unity UI](../unity/Assets/Scripts/UI) |
 | 3D 캐릭터, 마당과 방, 이동 | [Unity 월드](../unity/Assets/Scripts/World) |
 | 공용 게임 엔진의 탄생 처리 | [게임 API](../engine/game_api.py) |
-| Windows 플레이어와 설치 파일 | [빌드 스크립트](../unity/Tools/Build-Windows.ps1) |
+| Windows 플레이어와 설치 파일 | [빌드 스크립트](../tools/release-windows.ps1) |
 
 ## 공용 엔진과 다른 플랫폼 기록
 
@@ -39,7 +39,7 @@
 - `anna/archive/`, `docs/archive/`: 현재 절차에서 제외한 과거 계획과 검증 문서.
 - `state/`, `artwork/`, `.local/`: 로컬 저장·개인 그림·작업 백업. 정리 대상으로 취급하지 않는다.
 
-과거 문서에 적힌 버전과 검증 결과는 당시 플랫폼 기준이다. Windows Unity 버전은 [플레이어 설정](../unity/ProjectSettings/ProjectSettings.asset)과 [설치 파일 설정](../unity/Tools/Atelier.iss)에서 확인한다.
+과거 문서에 적힌 버전과 검증 결과는 당시 플랫폼 기준이다. Windows Unity 버전은 [루트 VERSION](../VERSION)에 기록하며 [설치 파일 설정](../tools/installer/notebuddy-atelier.iss)에서도 같은 값을 읽는다.
 
 저장소 루트에서 아래 명령을 실행하면 Unity 안내, 스크린샷, 다른 플랫폼의 과거 문서를 포함해 Markdown의 로컬 링크 대상을 검사한다.
 
