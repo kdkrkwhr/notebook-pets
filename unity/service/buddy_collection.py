@@ -46,13 +46,13 @@ def available_slots(recipe, species=None):
 def wardrobe(core, recipe, rules):
     entries = catalog(language())['items']
     prices = rules['wardrobe_prices']
-    owned, equipped = wardrobe_rules.inventory(core, entries, prices)
+    owned, equipped = wardrobe_rules.inventory(core, entries)
     slots = available_slots(recipe, core['species'])
     items = []
     for entry in entries:
         key, slot = entry['id'], entry['slot']
         compatible = slot in slots
-        items.append(dict(entry, price=prices.get(key, 0), owned=key in owned,
+        items.append(dict(entry, price=prices[entry['rarity']], owned=key in owned,
                           equipped=equipped.get(slot) == key, compatible=compatible,
                           fitReason='' if compatible else text('이 도안에는 장식을 고정할 몸통 관절이 없어요.')))
     return dict(items=items, equippedIds=[i['id'] for i in items if i['equipped']], hasHand='hand' in slots)

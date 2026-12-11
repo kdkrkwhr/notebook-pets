@@ -53,7 +53,9 @@ def run(game, provider):
     if any(a["id"] == "tutorial.skip" for a in state["controls"]):
         game.press("tutorial.skip")
     if state["language"] != "en":
-        game.press("language.toggle")
+        game.press("settings.open")
+        game.press("settings.language")
+        game.press("settings.close")
         game.observe(lambda s: s["language"] == "en", "English sketchbook")
     game.press("mode.upload")
     game.observe(lambda s: s["uploadMode"] and not s["working"], "ready upload page")

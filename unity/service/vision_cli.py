@@ -81,10 +81,15 @@ def converse(provider, prompt, executable='', model=''):
     return request(provider, prompt, executable, model)
 
 
-def request(provider, prompt, executable, model, png=None):
+def perform_work(provider, prompt, executable, model, mode):
+    return request(provider, prompt, executable, model, work_mode=mode)
+
+
+def request(provider, prompt, executable, model, png=None, *, work_mode=None):
     if provider not in ('claude', 'codex'):
         raise ValueError('사용할 CLI를 선택해 주세요.')
-    task = '그림 분석' if png is not None else '대화'
+    task = '작업' if work_mode else '그림 분석' if png is not None else '대화'
+    effort = 'high' if work_mode == 'thorough' else 'low'
     with tempfile.TemporaryDirectory(prefix='buddy-cli-') as directory:
         work = Path(directory)
         try:
@@ -101,13 +106,16 @@ def request(provider, prompt, executable, model, png=None):
                     '--permission-mode', 'dontAsk', '--permission-prompts', 'none',
                     '--disable-slash-commands', '--no-chrome', '--no-session-persistence',
                     '--input-format', 'stream-json', '--output-format', 'stream-json',
-                    '--verbose', '--effort', 'low', '--system-prompt']
+                    '--verbose', '--effort', effort, '--system-prompt']
             content = [{'type': 'text', 'text': prompt}]
             if png is not None:
                 args.append('You are the visual component of a fictional game. Use only the attached '
                             'drawing. Do not use tools. Return the requested JSON.')
                 content.insert(0, {'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/png',
                                'data': base64.b64encode(png).decode('ascii')}})
+            elif work_mode:
+                args.append('Write the requested deliverable using the text in this request only. '
+                            'You have no tools, files, or external access. Return the deliverable as plain text.')
             else:
                 args.append('Speak as the fictional pet in this notebook. Use the response language specified '
                             'in the prompt. Return only short dialogue.')
@@ -118,7 +126,7 @@ def request(provider, prompt, executable, model, png=None):
                     '--skip-git-repo-check', '--sandbox', 'read-only', '--json', '--output-last-message',
                     str(output), '-C', str(work), '-c', 'approval_policy="never"',
                     '-c', 'web_search="disabled"', '-c', 'project_doc_max_bytes=0',
-                    '-c', 'features.skip_host_skill_discovery=true', '-c', 'model_reasoning_effort="low"']
+                    '-c', 'features.skip_host_skill_discovery=true', '-c', f'model_reasoning_effort="{effort}"']
             for feature in ('shell_tool', 'unified_exec', 'shell_snapshot', 'apps', 'hooks', 'plugins',
                             'remote_plugin', 'multi_agent', 'view_image', 'browser_use',
                             'browser_use_external', 'browser_use_full_cdp_access', 'computer_use',

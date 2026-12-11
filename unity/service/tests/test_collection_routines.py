@@ -54,7 +54,7 @@ class CollectionRoutineTests(unittest.TestCase):
         born = self.born()
         self.act(born, 'equip', itemId='gear-goggles', accepted=False)
         self.act(born, 'buy', itemId='red-scarf', accepted=False)
-        self.core(lambda st: st.update(coins=24, collectibles={'gear-goggles':1}))
+        self.core(lambda st: st.update(coins=150, collectibles={'gear-goggles':1}))
         self.act(born, 'equip', itemId='traveler-hat')
         self.act(born, 'equip', itemId='gear-goggles')
         self.act(born, 'unequip', itemId='traveler-hat', accepted=False)
@@ -75,6 +75,60 @@ class CollectionRoutineTests(unittest.TestCase):
         self.act(born, 'unequip', itemId='gear-goggles')
         self.assertEqual(json.loads(self.core())['collectibles'], {'gear-goggles': 1})
         self.assertNotIn('equipment', json.loads(self.core()))
+
+    def test_all_prices_and_purchases_use_the_housing_wallet_and_skip_owned_guardian_rewards(self):
+        born = self.born()
+        items = born['adventure']['wardrobe']['items']
+        self.assertEqual(len(items), 24)
+        self.assertEqual({i['id'] for i in items if i['owned']}, {'traveler-hat'})
+        for item in items:
+            self.assertEqual(item['price'], {'standard': 50, 'rare': 150}[item['rarity']])
+        budget = sum(i['price'] for i in items if not i['owned'])
+        shelf = next(i for i in born['housing']['items'] if i['id'] == 'bookshelf')
+        self.core(lambda st: st.update(coins=budget + shelf['price']))
+        self.act(born, 'buy', itemId='traveler-hat', accepted=False)
+        furniture = dict(op='housing', action='buy', itemId=shelf['id'], revision=0, zone=shelf['zone'],
+                         draftId=born['draftId'], notebookId=born['notebookId'])
+        self.assertEqual(service.handle(self.real, furniture)['housing']['coins'], budget)
+        self.assertEqual(self.act(born, 'status')['adventure']['coins'], budget)
+        for item in items:
+            if item['owned']:
+                continue
+            with self.subTest(item=item['id']):
+                bought = self.act(born, 'buy', itemId=item['id'])['adventure']
+                budget -= item['price']
+                self.assertEqual(bought['coins'], budget)
+                self.assertIn(item['id'], self.act(born, 'equip', itemId=item['id'])['adventure']['wardrobe']['equippedIds'])
+        reopened = self.child(self.real, dict(op='load', language='en'))
+        self.assertEqual((reopened['housing']['coins'], reopened['adventure']['coins']), (0, 0))
+        self.assertTrue(all(i['owned'] for i in reopened['adventure']['wardrobe']['items']))
+        core = json.loads(self.core())
+        self.assertEqual(core['collectibles'], dict.fromkeys(collectibles.IDS, 1))
+        for region in collectibles.REWARDS:
+            self.assertIsNone(collectibles.award(core, region))
+
+    def test_legacy_equipment_and_purchase_receipts_survive_new_prices(self):
+        born = self.born()
+        saved = dict(purchased=['red-scarf'], equipped={'neck': 'red-scarf', 'head': 'gear-goggles'})
+        self.core(lambda st: st.update(coins=149, collectibles={'gear-goggles': 1}, unity_wardrobe=saved))
+        before = self.core()
+        failed = self.request(born, 'buy', itemId='blazing-cape')
+        self.assertFalse(service.handle(self.real, failed)['accepted'])
+        for item in ('red-scarf', 'gear-goggles'):
+            self.act(born, 'buy', itemId=item, accepted=False)
+        self.assertEqual(self.core(), before)
+        self.core(lambda st: st.update(coins=150))
+        self.assertFalse(service.handle(self.real, failed)['accepted'])
+        request = self.request(born, 'buy', itemId='blazing-cape', language='en')
+        with ThreadPoolExecutor(2) as pool:
+            first, replay = pool.map(lambda _: service.handle(self.real, request), range(2))
+        self.assertTrue(first['accepted'], first)
+        self.assertEqual(first, replay)
+        self.assertEqual(first['adventure']['coins'], 0)
+        self.assertNotRegex(first['line'], '[가-힣]')
+        self.assertEqual(json.loads(self.core())['unity_wardrobe'], saved)
+        self.assertEqual(self.child(self.real, request)['adventure']['coins'], 0)
+        self.assertEqual(collectibles.award(json.loads(self.core()), 'clockworkcity'), 'clockwork-locket')
 
     def test_one_daily_reward_per_korean_day_across_retries_and_rollover(self):
         born = self.born()
@@ -195,7 +249,7 @@ class CollectionRoutineTests(unittest.TestCase):
 
     def test_packaged_service_reopens_equipment_and_paid_story_receipts(self):
         born = self.born()
-        self.core(lambda st: st.update(coins=10))
+        self.core(lambda st: st.update(coins=50))
         purchase = self.request(born, 'buy', itemId='little-starlight')
         bought = self.child(self.real, purchase)
         self.assertTrue(bought['accepted'], bought)

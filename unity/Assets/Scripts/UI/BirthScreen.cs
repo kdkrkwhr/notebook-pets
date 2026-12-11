@@ -29,7 +29,7 @@ namespace NoteBuddy.UnityGame
         private string notebookId, backupName;
         private string settingsProvider, settingsPath, settingsModel, settingsStatus, uploadName, uploadPng;
         private Texture2D uploaded;
-        private Rect homeSettings, homeReset, homeLanguage;
+        private Rect homeSettings;
         private float scale, vw, vh;
         private Vector2 registrationOffset, scroll, errorScroll;
         private Rect homeInfo, homeDoor, homeHint, homeSaveError;
@@ -37,6 +37,11 @@ namespace NoteBuddy.UnityGame
         private bool textFocused;
         private bool HomeKeysAvailable => phase == "born" && !textFocused && InteractionFree && !IsBusy &&
             !settingsOpen && !resetOpen && !AdventureOpen && !villageShop && recoveryNotice == null && failure == null;
+
+        private bool PhotoControlsAvailable(bool fromSettings) =>
+            phase == "born" && InteractionFree && !IsBusy && !resetOpen && !AdventureOpen && !villageShop &&
+            !(desktop && desktop.Active) && recoveryNotice == null && failure == null &&
+            (fromSettings ? settingsOpen : !settingsOpen && !textFocused) && string.IsNullOrEmpty(Input.compositionString);
 
         public string CurrentPhase => phase;
         public bool IsBusy => working != null;
@@ -53,8 +58,8 @@ namespace NoteBuddy.UnityGame
                 Vector2 p = new Vector2(mouse.x, Screen.height - mouse.y) / Mathf.Max(current.scale, 0.01f);
                 return current.tutorialPanel.Contains(p) || current.housingButton.Contains(p) ||
                     current.homeInfo.Contains(p) || current.homeDoor.Contains(p) || current.homeHint.Contains(p) ||
-                    current.homeSaveError.Contains(p) || current.homeSettings.Contains(p) || current.homeReset.Contains(p) ||
-                    current.desktopButton.Contains(p) || current.adventureButton.Contains(p) || current.homeLanguage.Contains(p);
+                    current.homeSaveError.Contains(p) || current.homeSettings.Contains(p) ||
+                    current.desktopButton.Contains(p) || current.adventureButton.Contains(p);
             }
         }
 
@@ -81,6 +86,7 @@ namespace NoteBuddy.UnityGame
             Input.imeCompositionMode = IMECompositionMode.Off;
 #if UNITY_STANDALONE_WIN
             StartSmokeProbe();
+            StartHudChecks();
             VerifyVillagePlayer();
 #endif
             _ = Request(new GameRequest { op = "load" });
@@ -170,6 +176,7 @@ namespace NoteBuddy.UnityGame
                         world.HousingHint += value => housingMessage = value;
                         world.CareCancelled += CancelPresentation;
                         world.CanUseMovementKeys = () => HomeKeysAvailable;
+                        world.CanUsePhotoControls = PhotoControlsAvailable;
                         world.CanWander = () => HomeKeysAvailable && chatInput.Length == 0 && !bubble.Visible;
                     }
                     world.SetHousing(reply.housing);
@@ -202,6 +209,7 @@ namespace NoteBuddy.UnityGame
             {
                 if (request.op == "reset")
                 {
+                    if (failure == null) settingsOpen = false;
                     resetOpen = false;
                     if (world != null) world.enabled = true;
                 }
@@ -213,6 +221,7 @@ namespace NoteBuddy.UnityGame
         {
             CloseAdventure();
             retryAdventure = null;
+            ClearWorkView();
             if (world != null)
             {
                 world.gameObject.SetActive(false);
@@ -288,6 +297,14 @@ namespace NoteBuddy.UnityGame
         private void OnGUI()
         {
             if (ink == null) return;
+            if (world && world.PhotoActive)
+            {
+                controls.Clear();
+                return;
+            }
+            // Esc can restore the settings panel; only the next Esc should close it.
+            if (world && world.PhotoExitFrame == Time.frameCount && Event.current.type == EventType.KeyDown &&
+                (Event.current.keyCode == KeyCode.Escape || Event.current.keyCode == KeyCode.H)) Event.current.Use();
             narrow = Screen.width < Screen.height * 1.1f;
             scale = narrow ? Mathf.Clamp(Screen.width / 480f, 0.35f, 2.5f) :
                 Mathf.Clamp(Mathf.Min(Screen.width / 1024f, Screen.height / 680f), 0.35f, 3f);
@@ -308,12 +325,13 @@ namespace NoteBuddy.UnityGame
             else DrawStudio();
             GUI.enabled = previousEnabled;
             DrawTutorial();
-            if (settingsOpen) DrawAiSettings();
+            if (settingsOpen && !resetOpen) DrawSettingsModal();
             if (resetOpen) DrawResetDialog();
             if (failure != null) DrawFailure();
             if (!string.IsNullOrEmpty(recoveryNotice)) DrawRecoveryNotice();
+            FocusHudCheckField();
             string focused = GUI.GetNameOfFocusedControl();
-            textFocused = focused == "chat.input" || focused == "name" || focused == "settings.path" || focused == "settings.model";
+            textFocused = focused == "chat.input" || focused == "work.input" || focused == "name" || focused == "settings.path" || focused == "settings.model";
             var ime = textFocused ? IMECompositionMode.On : IMECompositionMode.Off;
             if (Input.imeCompositionMode != ime) Input.imeCompositionMode = ime;
             GUI.matrix = savedMatrix;
@@ -372,7 +390,6 @@ namespace NoteBuddy.UnityGame
                 if (Action("mode.draw", new Rect(left + width - 205, top + 5, 94, 35), GameLanguage.Text("직접 그리기", "Draw"), selected:!uploadMode)) uploadMode = false;
                 if (Action("mode.upload", new Rect(left + width - 106, top + 5, 106, 35), GameLanguage.Text("이미지 업로드", "Upload Image"), selected:uploadMode)) uploadMode = true;
             }
-            else if (Action("reset.open", new Rect(left + width - 115, top + 5, 115, 35), GameLanguage.Text("새 버디 만들기", "New Buddy"))) OpenReset();
             bool hasBackup = !draft && !string.IsNullOrEmpty(backupName);
             ink.Text(new Rect(left + 1, top + 47, width - (hasBackup ? 117 : 0), 23), draft ? GameLanguage.Text("그림에서 태어난 모습을 살펴보고 이름을 지어 주세요.", "Meet the buddy from your drawing and give them a name.") :
                 hasBackup ? GameLanguage.Text("이전 공책을 백업했어요. 새 그림을 준비해 주세요.", "Your last notebook is backed up. Start a new drawing.") :
@@ -404,8 +421,7 @@ namespace NoteBuddy.UnityGame
                 Fill(new Rect(pad + (GameLanguage.English ? 177 : 155), 23, 1, 17), Hex("607264"));
                 ink.Text(new Rect(pad + (GameLanguage.English ? 192 : 172), 17, 100, 30), GameLanguage.Text("그림 공방", "Art Studio"), 15, Hex("D4DFCE"));
             }
-            DrawLanguageToggle("language.toggle", new Rect(vw - pad - 193, 14, 81, 34));
-            if (Action("settings.open", new Rect(vw - pad - 104, 14, 104, 34), GameLanguage.Text("활성 AI 설정", "AI Settings"), phase != "loading")) OpenSettings();
+            if (Action("settings.open", new Rect(vw - pad - 104, 14, 104, 34), GameLanguage.Text("설정", "Settings"), phase != "loading")) OpenSettings();
             if (narrow) return;
             float start = vw - pad - 428;
             string[] steps = { GameLanguage.Text("그리기", "Draw"), GameLanguage.Text("탄생 기록", "Birth"), GameLanguage.Text("은신처", "Hideout") };
@@ -421,7 +437,7 @@ namespace NoteBuddy.UnityGame
 
         private void Register(string id, Rect r)
         {
-            if (settingsOpen && !id.StartsWith("settings.", StringComparison.Ordinal)) return;
+            if (settingsOpen && !resetOpen && !id.StartsWith("settings.", StringComparison.Ordinal)) return;
             if (resetOpen && id != "reset.confirm" && id != "reset.cancel") return;
             if (failure != null && !id.StartsWith("error.", StringComparison.Ordinal)) return;
             controls[id] = new Rect((r.x + registrationOffset.x) * scale, (r.y + registrationOffset.y) * scale,
@@ -445,7 +461,7 @@ namespace NoteBuddy.UnityGame
             bool before = GUI.enabled;
             GUI.enabled = enabled;
             GUI.SetNextControlName(id);
-            bool pressed = BookButton(r);
+            bool pressed = BookButton(r) || HudProbePressed(id, enabled);
             GUI.enabled = before;
             return pressed;
         }

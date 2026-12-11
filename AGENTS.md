@@ -26,3 +26,9 @@
 - The village uses the existing yard save coordinates. Preserve the original room, yard, housing mask and bridge. Before a Windows release, check the gate, village routes and the elevated portal with an isolated notebook. Combat actors and encounter effects replay authoritative Python outcomes.
 
 - For the village, dungeon and wild encounters, run the four batch play-mode checks and the Korean/English packaged-player smoke test listed in the [village and encounter guide](unity/VILLAGE-AND-ENCOUNTERS.md#checking-a-windows-build). Use an isolated notebook.
+
+- Wild encounters use the original species and element PNG from `assets/starters-v1`. Preserve the full set of 72 identities. Run the source-hash, geometry and battle playback checks in `WildEncounterChecks.Run` after changing their appearance.
+
+- 업무 평가·촌장 팁·상점은 공책의 `companion.core.coins`를 공유한다. 모델은 업무 텍스트만 작성하고 Python이 실행 시간·경험치·지급액을 결정한다. 새 업무·상점 변경은 동시 요청·재실행 및 한국어/영어 임시 공책의 `Smoke-VillageRelease.py`로 검증한다.
+
+- Publish current player captures with each HUD release. Both English READMEs use English UI captures. Run `python unity/Tools/Smoke-HudPhoto.py --player "<player.exe>" --out "<captures>"` on Windows for English and Korean with a disposable notebook on a private desktop. Compare creek, workshop and square at 1920×1080 with the batch D3D11 method `NoteBuddy.UnityGame.AtelierArtChecks.Run`, flag `-notebuddy-art-check`, and isolated directories in `NOTEBUDDY_UNITY_STORE` and `NOTEBUDDY_ART_OUTPUT`.

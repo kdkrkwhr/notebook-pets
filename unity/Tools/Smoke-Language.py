@@ -10,11 +10,17 @@ spec.loader.exec_module(onboarding)
 
 
 class LanguageSmoke(onboarding.OnboardingSmoke):
-    def language(self, code, control="language.toggle"):
+    def language(self, code, control="settings.language"):
         state = self.state()
         if state["language"] != code:
+            opened = not state["settingsOpen"]
+            if opened:
+                self.press("settings.open")
             self.press(control)
-        return self.observe(lambda s: s["language"] == code and not s["working"], code)
+            self.observe(lambda s: s["language"] == code and not s["working"], code)
+            if opened:
+                self.press("settings.close")
+        return self.state()
 
     def label(self, control, code):
         def matches(state):

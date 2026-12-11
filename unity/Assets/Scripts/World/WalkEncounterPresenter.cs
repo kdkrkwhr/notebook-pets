@@ -81,10 +81,13 @@ namespace NoteBuddy.UnityGame
             buddy.Pose(.001f,Vector3.zero);
             wild=WildMonsterCatalog.Create(transform,Layer,walk.species,walk.element);
             wild.transform.localPosition=EnemySpot;
+            // The source already depicts a three-quarter view facing the buddy. Keep a fixed
+            // stage orientation so the model casts a stationary shadow as the camera moves.
+            wild.transform.localRotation=Quaternion.Euler(0,-38,0);
             string matchup=walk.attackMultiplier>1 ? GameLanguage.Text("우리 공격 유리","Attack advantage") :
                 walk.attackMultiplier<1 ? GameLanguage.Text("우리 공격 불리","Attack disadvantage") :
                 GameLanguage.Text("우리 공격 보통","Neutral attack");
-            string enemyName=WildMonsterCatalog.NameOf(wild.Form)+" · "+walk.title+" · Lv. "+walk.level+"\n"+matchup;
+            string enemyName=walk.title+" · Lv. "+walk.level+"\n"+matchup;
             buddyLabel=EncounterStyle.Hud(buddy.transform,Layer,buddy.BodyHeight+.38f,record.name);
             wildLabel=EncounterStyle.Hud(wild.transform,Layer,wild.Height+.38f,enemyName);
             var buddyPlate=(RectTransform)buddyLabel.transform;
@@ -197,7 +200,7 @@ namespace NoteBuddy.UnityGame
             float bodyRoll=0, heroTravel=0, heroLift=0, flashEnemy=0, flashBuddy=0, enemySize=1;
             Vector3 heroVelocity=Vector3.zero;
             float idle=Mathf.Sin(clock*3.5f);
-            wild.Figure.localPosition=Vector3.up*(wild.Form==WildForm.WildWisp?.055f*idle:0);
+            wild.Figure.localPosition=Vector3.up*((wild.Species=="ghost" || wild.Species=="fairy") ? .055f*idle : 0);
             float smoke=Mathf.Clamp01((clock-.51f)/.56f);
             effects.BeginFrame(view);
             effects.Smoke(transform.TransformPoint(EnemySpot),smoke,wild.Height);

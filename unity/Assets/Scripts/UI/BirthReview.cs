@@ -169,7 +169,7 @@ namespace NoteBuddy.UnityGame
             float x = dialog.x + 24, w = width - 48;
             ink.Text(new Rect(x, dialog.y + 18, w, 36), GameLanguage.Text("공책을 초기화할까요?", "Start a fresh notebook?"), 23, Forest, true);
             ink.Text(new Rect(x, dialog.y + 65, w, 57),
-                GameLanguage.Text("현재 버디와 원본 그림, 3D 도안, 진행 상태를 이 PC에 백업한 뒤 빈 공책을 엽니다.", "Your buddy, original drawing, 3D design and progress will be backed up on this PC before a new notebook opens."), 16, Ink, wrap:true);
+                GameLanguage.Text("현재 버디는 백업에 보관되고 새 그림으로 시작합니다. 진행할까요?", "Your current buddy will be backed up and you’ll start a new drawing. Continue?"), 16, Ink, wrap:true);
             ink.Text(new Rect(x, dialog.y + 126, w, 75),
                 GameLanguage.Text("최근 백업 3개를 보관하며, 네 번째부터 가장 오래된 자동 백업을 지웁니다. AI 설정은 유지되어 같은 그림으로도 다시 생성할 수 있어요.", "The three most recent backups are kept. Each new backup replaces the oldest. Your AI settings are kept, so you can use the same drawing again."),
                 14, Dim, wrap:true);
@@ -190,20 +190,23 @@ namespace NoteBuddy.UnityGame
 
         private void DrawHome()
         {
-            float pad = narrow ? 12f : 22f;
-            float infoWidth = Mathf.Min(vw - 175, GameLanguage.English ? 320 : 283);
-            homeInfo = new Rect(pad, pad, infoWidth, 61);
-            Fill(homeInfo, new Color(0.12f, 0.20f, 0.16f, 0.94f), 11);
-            Mark(homeInfo.x + 14, homeInfo.y + 18, 1.6f, Amber);
-            ink.Text(new Rect(homeInfo.x + 49, homeInfo.y + 5, infoWidth - 59, 30), GameLanguage.Text($"{record.name}의 은신처", $"{record.name}'s Hideout"),
-                17, Paper, true);
-            bool inside = world != null && world.Zone == "room";
-            var state = record.care;
-            string place = inside ? GameLanguage.Text("책 속의 방", "Book Room") : GameLanguage.Text("책마당", "Bookyard");
-            if (world && world.InVillage) place=GameLanguage.Text("아틀리에 마을","Atelier Village");
-            string status = state == null ? place : GameLanguage.Text($"{place}   ·   포만 {state.fullness}   친밀 {state.bond}", $"{place} · Fullness {state.fullness} · Bond {state.bond}");
-            ink.Text(new Rect(homeInfo.x + 49, homeInfo.y + 33, infoWidth - 59, 20), status,
-                13, Hex("D4DFCE"));
+            float pad = narrow ? 9 : 16;
+            string door = world.Zone == "room" ? GameLanguage.Text("마당","Yard") : GameLanguage.Text("실내","Cabin");
+            float journalWidth = DockWidth(GameLanguage.Text("수첩","Journal"));
+            float desktopWidth = DockWidth(GameLanguage.Text("바탕화면","Desktop"));
+            float doorWidth = DockWidth(door);
+            float dockWidth = journalWidth + desktopWidth + doorWidth + 48;
+            float infoWidth = Mathf.Min(232, vw-dockWidth-3*pad);
+            homeInfo = new Rect(pad,pad,infoWidth,45);
+            hudTooltip = null;
+            Frame(homeInfo,HudEdge,HudCream,14);
+            ink.Text(new Rect(pad+11,pad+1,infoWidth-72,21),GameLanguage.Text($"{record.name}의 은신처", $"{record.name}’s hideout"),14,Forest,true);
+            float coinX = homeInfo.xMax-61;
+            Icon(new Rect(coinX,pad+7,19,19),HudIcon.Coin);
+            ink.Text(new Rect(coinX+21,pad+5,39,23),Mathf.RoundToInt(shownCoins).ToString(),13,Forest,true);
+            HoverHint(new Rect(coinX,pad+4,61,24),CoinCaption());
+            Gauge(pad+10,pad+23,HudIcon.Meal,record.care?.fullness ?? 0,Hex("CC9553"),GameLanguage.Text("포만","Fullness"));
+            Gauge(pad+80,pad+23,HudIcon.Heart,record.care?.bond ?? 0,Hex("C78375"),GameLanguage.Text("친밀","Bond"));
             homeSaveError = Rect.zero;
             string saveError = GameBridge.PositionError;
             if (!string.IsNullOrWhiteSpace(saveError))
@@ -216,19 +219,18 @@ namespace NoteBuddy.UnityGame
                 ink.Text(new Rect(pad + 12, homeSaveError.y + 29, warningWidth - 24, textHeight + 6), saveError,
                     13, Dim, wrap:true);
             }
-            homeDoor = new Rect(vw - pad - 139, pad, 139, 43);
-            homeSettings = new Rect(homeDoor.x, homeDoor.yMax + 6, homeDoor.width, 33);
-            if (Action("settings.open", homeSettings, GameLanguage.Text("활성 AI 설정", "AI Settings"), InteractionFree)) OpenSettings();
-            homeReset = new Rect(homeSettings.x, homeSettings.yMax + 6, homeSettings.width, 33);
-            if (Action("reset.open", homeReset, GameLanguage.Text("새 버디 만들기", "New Buddy"), InteractionFree)) OpenReset();
-            if (Action("door", homeDoor, inside ? GameLanguage.Text("마당으로 나가기", "Go to the Yard") : GameLanguage.Text("현관으로 가기", "Go to the Door"), InteractionFree, primary:true) && world != null)
-                world.UseDoor();
-            DrawDesktopButton();
+            float dockX = vw-pad-dockWidth;
+            adventureButton = new Rect(dockX,pad,journalWidth,36);
+            desktopButton = new Rect(adventureButton.xMax+4,pad,desktopWidth,36);
+            homeDoor = new Rect(desktopButton.xMax+4,pad,doorWidth,36);
+            homeSettings = new Rect(homeDoor.xMax+4,pad,36,36);
             DrawAdventureButton();
-            homeLanguage = new Rect(adventureButton.x, adventureButton.yMax + 6, adventureButton.width, 31);
-            DrawLanguageToggle("language.toggle", homeLanguage);
+            DrawDesktopButton();
+            if (HudButton("door",homeDoor,HudIcon.Door,narrow ? "" : door,door,InteractionFree)) world.UseDoor();
+            if (HudButton("settings.open",homeSettings,HudIcon.Settings,"",GameLanguage.Text("설정","Settings"),InteractionFree)) OpenSettings();
             DrawHousingButton();
             DrawCareDesk(pad);
+            DrawHudTooltip();
         }
     }
 }

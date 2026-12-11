@@ -44,10 +44,10 @@ namespace NoteBuddy.UnityGame
         }
 
         internal static float GroundLine => Mathf.Clamp(Screen.height * .018f, 9f, 22f);
-        private static Vector2 ClampFoot(Vector2 point)
+        private Vector2 ClampFoot(Vector2 point)
         {
-            float side = Mathf.Min(Screen.width * .18f, 94f);
-            float top = Mathf.Min(Screen.height * .40f, 163f);
+            float side = Mathf.Min(Screen.width * .26f, 94f * world.DesktopScale);
+            float top = Mathf.Min(Screen.height * .48f, 163f * world.DesktopScale);
             return new Vector2(Mathf.Clamp(point.x, side, Screen.width - side),
                 Mathf.Clamp(point.y, GroundLine, Screen.height - top));
         }

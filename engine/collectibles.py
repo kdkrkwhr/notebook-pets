@@ -1,4 +1,4 @@
-"""Bounded cosmetic ownership. Only a committed final guardian win grants items."""
+"""Regional cosmetic ownership shared by guardian rewards and the Unity wardrobe."""
 import copy
 
 # Three standard rewards, then the rare regional reward. No random rerolls.

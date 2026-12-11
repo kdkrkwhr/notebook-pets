@@ -1,0 +1,145 @@
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN
+using System;
+using System.Collections;
+using System.Diagnostics;
+using System.IO;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using Debug = UnityEngine.Debug;
+#if UNITY_EDITOR
+using UnityEditor;
+using UnityEditor.SceneManagement;
+#endif
+
+namespace NoteBuddy.UnityGame
+{
+    // Renders the actual gameplay camera offscreen; never injects keyboard or mouse input.
+    public static class AtelierArtChecks
+    {
+        private const string Recipe = "{\"gait\":\"biped\",\"parts\":[{\"name\":\"Body\",\"joint\":\"body\",\"shape\":\"oval\",\"color\":\"#95b7a6\",\"p\":[0,0.5,0],\"s\":[0.7,1,0.7]}],\"designSource\":\"modular-v1\",\"modular\":{\"baseBody\":\"ChibiBiped\",\"headPart\":\"BabyHorns\",\"backPart\":\"DragonWings\",\"tailPart\":\"DragonTail\",\"primaryColor\":\"#9EC5AB\",\"accentColor\":\"#F4CF91\",\"marking\":\"BellyPatch\",\"sourceSpecies\":\"dragon\",\"sourceElement\":\"wind\"}}";
+        private const int Width = 1920, Height = 1080;
+        internal static bool Requested => Application.isBatchMode && Array.IndexOf(Environment.GetCommandLineArgs(), "-notebuddy-art-check") >= 0 &&
+            !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NOTEBUDDY_UNITY_STORE")) &&
+            !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NOTEBUDDY_ART_OUTPUT"));
+
+#if UNITY_EDITOR
+        public static void Run()
+        {
+            if (!Requested) throw new InvalidOperationException("Use an isolated art-check profile and output directory in batch mode.");
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            SessionState.SetBool("NoteBuddy.ArtChecks", true);
+            EditorApplication.EnterPlaymode();
+        }
+
+        [InitializeOnLoadMethod]
+        private static void Listen() => EditorApplication.update += Advance;
+        private static IEnumerator checks;
+        private static int lastFrame = -1;
+        private static void Advance()
+        {
+            if (!Application.isPlaying || Time.frameCount < 2 || Time.frameCount == lastFrame) return;
+            lastFrame = Time.frameCount;
+            if (SessionState.GetBool("NoteBuddy.ArtChecks", false))
+            {
+                SessionState.EraseBool("NoteBuddy.ArtChecks");
+                var world = new GameObject("Camera checks").AddComponent<HideoutWorld>();
+                checks = CaptureScenes(world);
+            }
+            if (checks == null) return;
+            try
+            {
+                if (checks.MoveNext()) return;
+                checks = null;
+                EditorApplication.Exit(0);
+            }
+            catch (Exception ex) { checks = null; Debug.LogException(ex); EditorApplication.Exit(1); }
+        }
+#endif
+
+        internal static IEnumerator CaptureScenes(HideoutWorld world)
+        {
+            GameLanguage.SetEnglish(true);
+            string dir = Environment.GetEnvironmentVariable("NOTEBUDDY_ART_OUTPUT");
+            Directory.CreateDirectory(dir);
+            string report = Path.Combine(dir, "timing.csv");
+            File.WriteAllText(report, "scene,width,height,median_ms,p95_ms,visible_renderers\n");
+            Debug.Log("Art checks on " + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceType);
+            var zones = new[] { "yard", "room", "yard" };
+            var labels = new[] { "creek", "workshop", "square" };
+            var positions = new[]{ new HideoutPaths(true).Spawn, new HideoutPaths(false).Spawn, new Vector2(16.1f, -.5f) };
+            world.CanWander = () => false;
+            for (int i = 0; i < zones.Length; i++)
+            {
+                world.Open(Recipe, null, zones[i], positions[i].x, positions[i].y, null, "dragon", 1, "wind");
+                Camera camera = world.ViewCamera;
+                camera.aspect = (float)Width / Height;
+                for (int j = 0; j < 45; j++) yield return null;
+                var village = world.GetComponentInChildren<AtelierVillageBuilder>();
+                if (village) village.SetNight(12);
+                if ((world.CurrentPosition - positions[i]).sqrMagnitude > .001f) throw new InvalidOperationException("Unexpected art-check spawn " + labels[i]);
+                Capture(camera, dir, labels[i], report);
+#if !ATELIER_BASELINE
+                if (!world.TryEnterPhotoMode() || !world.PhotoActive) throw new InvalidOperationException("Cannot enter photo mode in " + labels[i]);
+                for (int j = 0; j < 30; j++) yield return null;
+                Capture(camera, dir, labels[i] + "-photo", report);
+                world.ExitPhotoMode();
+                if (world.PhotoActive) throw new InvalidOperationException("Photo mode did not release the world camera.");
+#endif
+            }
+            Debug.Log("Atelier art camera checks passed.");
+        }
+
+        private static void Capture(Camera camera, string dir, string label, string report)
+        {
+            var target = RenderTexture.GetTemporary(Width, Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var prior = RenderTexture.active;
+            var pixel = new Texture2D(1,1,TextureFormat.RGB24,false);
+            var frame = new Texture2D(Width, Height,TextureFormat.RGB24,false);
+            var request = new RenderPipeline.StandardRequest {destination = target};
+            var times = new double[24];
+            try
+            {
+                // A synchronous one-pixel read finishes GPU work. Exclude first use and PNG encoding.
+                var timer = new Stopwatch();
+                for (int k = -5; k < times.Length; k++)
+                {
+                    timer.Restart();
+                    RenderPipeline.SubmitRenderRequest(camera,request);
+                    RenderTexture.active = target;
+                    pixel.ReadPixels(new Rect(0,0,1,1),0,0,false);
+                    timer.Stop();
+                    if (k >= 0) times[k] = timer.Elapsed.TotalMilliseconds;
+                }
+                frame.ReadPixels(new Rect(0,0,Width,Height),0,0,false);
+                frame.Apply(false);
+                var colors = frame.GetPixels32();
+                long sum=0, squares=0;
+                int missing=0, samples=0;
+                for (int i=0;i<colors.Length;i+=19)
+                {
+                    var c = colors[i];
+                    if (c.r>246 && c.g<14 && c.b>246) missing++;
+                    int lum=(c.r*54+c.g*183+c.b*19)/256;
+                    sum+=lum; squares+=lum*lum; samples++;
+                }
+                File.WriteAllBytes(Path.Combine(dir,label+".png"),frame.EncodeToPNG());
+                double variance = squares/(double)samples-Math.Pow(sum/(double)samples,2);
+                if (missing>8 || variance<50)
+                    throw new InvalidOperationException($"Blank or broken shader in {label} ({missing} pink pixels, variance {variance:F2}).");
+                Array.Sort(times);
+                int renderers=0;
+                foreach (var r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None)) if(r.enabled && r.isVisible) renderers++;
+                File.AppendAllText(report,FormattableString.Invariant($"{label},{Width},{Height},{times[times.Length/2]:F2},{times[(int)(times.Length*.95)]:F2},{renderers}\n"));
+            }
+            finally
+            {
+                RenderTexture.active = prior;
+                RenderTexture.ReleaseTemporary(target);
+                UnityEngine.Object.Destroy(frame);
+                UnityEngine.Object.Destroy(pixel);
+            }
+        }
+    }
+}
+#endif

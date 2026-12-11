@@ -10,7 +10,7 @@ namespace NoteBuddy.UnityGame
         private string tutorialKey;
         private Rect tutorialPanel;
         private string recoveryNotice;
-        private bool TutorialVisible => tutorialStep >= 1 && tutorialStep <= 3 && !AdventureOpen &&
+        private bool TutorialVisible => tutorialStep >= 1 && tutorialStep <= 3 && !AdventureOpen && !villageShop &&
             !(desktop && desktop.Active) && !(world && world.HousingEditing);
         private float StudioGuideHeight => TutorialVisible && !settingsOpen ? 79 : 0;
 
@@ -59,7 +59,7 @@ namespace NoteBuddy.UnityGame
             if (!TutorialVisible || settingsOpen || resetOpen || failure != null || IsBusy || recoveryNotice != null) return;
             bool home = phase == "born";
             float width = home ? Mathf.Min(vw - 185, 404) : Mathf.Min(vw-24, 900);
-            tutorialPanel = home ? new Rect(homeInfo.x, housingButton.yMax + 7, width, narrow ? 158 : 116) :
+            tutorialPanel = home ? new Rect(homeInfo.x, Mathf.Max(housingButton.yMax, homeInfo.yMax) + 7, width, narrow ? 158 : 116) :
                 new Rect((vw-width)/2, 72, width, 66);
             Rect r = tutorialPanel;
             Frame(r, Green, Paper, 8);

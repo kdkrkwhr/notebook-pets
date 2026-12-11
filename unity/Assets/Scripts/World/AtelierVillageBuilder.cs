@@ -17,9 +17,9 @@ namespace NoteBuddy.UnityGame
         private Mesh fleck;
         private Font font;
         private float clock;
-        private static readonly Color Wood = C(120,77,52), Rail = C(181,128,75), Leaf = C(99,148,99),
-            Brass = C(211,163,77), Cream = C(251,228,184), Stone = C(149,144,135), Aqua = C(102,196,192),
-            Teal = C(42,114,112), Rose = C(180,81,86), Moss = C(157,183,113);
+        private static readonly Color Wood = C(120,84,63), Rail = C(181,133,89), Leaf = C(81,137,101),
+            Brass = C(204,163,87), Cream = C(246,227,190), Stone = C(145,147,137), Aqua = C(107,177,174),
+            Teal = C(62,127,123), Rose = C(177,101,104), Moss = C(158,181,115);
         private static Color C(byte r,byte g,byte b) => new Color32(r,g,b,255);
         private static Vector3 V(float x,float y,float z) => new Vector3(x,y,z);
         private static Vector3 G(float x,float z) => VillageLayout.Ground(new Vector2(x,z));
@@ -32,7 +32,7 @@ namespace NoteBuddy.UnityGame
             return village;
         }
 
-        private MeshRenderer PlaceMesh(string label,DungeonMesh model,Vector3 at,bool floor=false)
+        private MeshRenderer PlaceMesh(string label,DungeonMesh model,Vector3 at,bool floor=false,Material finish=null)
         {
             var obj = new GameObject(label);
             obj.transform.SetParent(transform,false);
@@ -41,14 +41,14 @@ namespace NoteBuddy.UnityGame
             owned.Add(mesh);
             obj.AddComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = obj.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = paint;
+            renderer.sharedMaterial = finish ? finish : paint;
             if (floor) { ground = obj.AddComponent<MeshCollider>(); ground.sharedMesh = mesh; }
             return renderer;
         }
 
         private void Construct(Scenery yard,HideoutPaths paths)
         {
-            paint=Scenery.Paint(); owned.Add(paint);
+            paint=StorybookScenery.Surface(StorybookScenery.Finish.Timber,owned);
             glow=new Material(Resources.Load<Shader>("Hideout/PetLit"));
             glow.SetColor("_BaseColor",new Color(.59f,1f,.97f)); owned.Add(glow);
             var spark=new DungeonMesh(); spark.Gem(Vector3.zero,.72f,1,.72f,Color.white);
@@ -60,40 +60,36 @@ namespace NoteBuddy.UnityGame
             Strip(terrain,7.57f,9.70f,-.08f,2.98f,C(185,171,132));
             foreach(var span in new[]{new Vector2(9.70f,22),new Vector2(22,26.5f),new Vector2(26.5f,30.6f)})
                 Strip(terrain,span.x,span.y,-6.60f,7.60f,Moss);
-            PlaceMesh("Village ground",terrain,Vector3.zero,true); yard.AddFloor(ground);
+            PlaceMesh("Village ground",terrain,Vector3.zero,true,StorybookScenery.Surface(StorybookScenery.Finish.Meadow,owned));
+            yard.AddFloor(ground);
 
             var market=new DungeonMesh();
+            var paving=new DungeonMesh();
             var random=new System.Random(417);
-            // A joint between pavers keeps the old bridge visible and leads the eye to the fountain.
+            var center=VillageLayout.Ground(VillageLayout.Fountain);
+            // Cut corners, varied mortar gaps and a shallow bevel catch the light along the approach.
             for(float x=7.65f;x<29.4f;x+=.65f)
                 for(int row=-1;row<=1;row++)
                 {
-                    float px=x+.16f*(row&1), z=1.36f+row*.49f;
-                    var tile=G(px,z)+Vector3.up*.019f;
-                    market.Form(tile,V(.624f,.048f,.47f),Color.Lerp(C(192,170,133),Cream,(float)random.NextDouble()*.57f),
-                        4,1,1,Quaternion.Euler(0,0,px>22&&px<26.5f?17.86f:0));
+                    float px=x+.19f*(row&1), z=1.36f+row*.49f;
+                    if((G(px,z)-center).sqrMagnitude < 13.6f) continue;
+                    PaveStreet(paving,px,z,random);
                 }
-            var center=VillageLayout.Ground(VillageLayout.Fountain);
-            PavePlaza(market,center,random);
+            PavePlaza(paving,center,random);
+            PlaceMesh("Chiselled sandstone paving",paving,Vector3.zero,false,StorybookScenery.Surface(StorybookScenery.Finish.Paving,owned));
             Gate(market,G(8.1f,1.43f));
             Fountain(market,center);
             Market(market,VillageLayout.Ground(VillageLayout.Stalls[0]),false);
             Market(market,VillageLayout.Ground(VillageLayout.Stalls[1]),true);
+            MarketBunting(market);
             Board(market,VillageLayout.Ground(VillageLayout.Sites[(int)VillageRole.Board]));
             foreach(var p in VillageLayout.Benches) Bench(market,VillageLayout.Ground(p));
             foreach(var p in VillageLayout.Lamps) Lamp(market,VillageLayout.Ground(p));
             foreach(var p in VillageLayout.Trees) Tree(market,VillageLayout.Ground(p),random);
             foreach(float x in new[]{11.4f,20.8f}) FlowerBed(market,G(x,-5.7f),random);
-            for(int i=0;i<75;i++)
-            {
-                float x=10.2f+(float)random.NextDouble()*19.8f;
-                float z=(i%2==0?6.45f:-6.12f)+(float)random.NextDouble()*.30f;
-                var tuft=G(x,z);
-                market.Limb(tuft,tuft+V(.064f,.13f,0),.047f,.04f,Leaf);
-                if(i%3==0) market.Gem(tuft+V(.03f,.14f,0),.095f,.07f,.09f,i%2==0?Cream:Rose);
-            }
             Portal(market,VillageLayout.Ground(VillageLayout.Sites[(int)VillageRole.Portal]));
             PlaceMesh("Plaza, market and adventurers' hill",market,Vector3.zero);
+            StorybookScenery.PlantVillage(transform,owned,paint);
             for(int i=0;i<VillageLayout.Sites.Length;i++)
                 Targets.Add(VillageNpcInteractable.Create(transform,(VillageRole)i,VillageLayout.Sites[i],font));
             residents.Add(VillageNpcInteractable.Resident(transform,new Vector2(12,.65f),0,paths));
@@ -115,6 +111,36 @@ namespace NoteBuddy.UnityGame
             }
         }
 
+        private static Color Sandstone(System.Random rng)
+        {
+            var baseColor=rng.Next(4)==0?C(168,159,149):C(181,165,138);
+            return Color.Lerp(baseColor,C(227,213,184),.17f+.70f*(float)rng.NextDouble());
+        }
+
+        private static void StoneTop(DungeonMesh m,Vector3[] outline,Color tone)
+        {
+            var center=Vector3.zero;
+            foreach(var point in outline) center+=point;
+            center/=outline.Length;
+            for(int i=0;i<outline.Length;i++)
+            {
+                var a=outline[i]; var b=outline[(i+1)%outline.Length];
+                var topA=Vector3.Lerp(a,center,.085f)+Vector3.up*.022f;
+                var topB=Vector3.Lerp(b,center,.085f)+Vector3.up*.022f;
+                m.Face(a,b,topB,tone*.86f); m.Face(a,topB,topA,tone*.86f);
+                m.Face(center+Vector3.up*.022f,topA,topB,tone);
+            }
+        }
+
+        private static void PaveStreet(DungeonMesh m,float x,float z,System.Random rng)
+        {
+            float notch=.042f+.067f*(float)rng.NextDouble();
+            Vector3 Edge(float dx,float dz) => G(x+dx,z+dz)+Vector3.up*.019f;
+            var outline=new[]{Edge(-.31f,-.22f+notch),Edge(-.31f+notch,-.225f),Edge(.265f,-.22f),
+                Edge(.312f,-.14f),Edge(.307f,.225f-notch),Edge(.306f-notch,.225f),Edge(-.27f,.22f),Edge(-.311f,.16f)};
+            StoneTop(m,outline,Sandstone(rng));
+        }
+
         private static void PavePlaza(DungeonMesh m,Vector3 p,System.Random rng)
         {
             for(int band=0;band<5;band++)
@@ -125,11 +151,29 @@ namespace NoteBuddy.UnityGame
                 {
                     float start=(i+.4f*(band%2)+.016f)*2*Mathf.PI/count;
                     float end=start+.965f*2*Mathf.PI/count;
-                    Vector3 Ring(float a,float r) => p+V(Mathf.Cos(a)*r,.053f,Mathf.Sin(a)*r);
-                    var tone=Color.Lerp(C(165,155,146),Cream,.20f+.39f*(float)rng.NextDouble());
+                    Vector3 Ring(float a,float r) => p+V(Mathf.Cos(a)*r,.031f,Mathf.Sin(a)*r);
+                    var tone=Sandstone(rng);
+                    if(band==4 && i%2==0) tone=Color.Lerp(tone,C(130,157,146),.50f);
                     var a=Ring(start,inside);var b=Ring(end,inside);var c=Ring(end,outside);var d=Ring(start,outside);
-                    m.Face(a,b,c,tone); m.Face(a,c,d,tone);
+                    StoneTop(m,new[]{a,b,c,d},tone);
                 }
+            }
+        }
+
+        private static void MarketBunting(DungeonMesh m)
+        {
+            var left=VillageLayout.Ground(VillageLayout.Stalls[0])+V(1.35f,2.73f,-.70f);
+            var right=VillageLayout.Ground(VillageLayout.Stalls[1])+V(-1.35f,2.73f,-.70f);
+            m.Limb(left-Vector3.up*.51f,left,.058f,.73f,Wood);
+            m.Limb(right-Vector3.up*.51f,right,.058f,.73f,Wood);
+            Vector3 Cord(float t) => Vector3.Lerp(left,right,t)-Vector3.up*(.74f*t*(1-t));
+            var palette=new[]{Rose,Cream,Teal,Brass};
+            for(int i=0;i<8;i++)
+            {
+                float f=i/8f;
+                m.Limb(Cord(f),Cord(f+.125f),.018f,.98f,Wood,4);
+                var a=Cord(f+.02f); var b=Cord(f+.103f); var tip=(a+b)*.5f+V(.017f,-.23f,-.024f);
+                m.Face(a,b,tip,palette[i%4]); m.Face(b,a,tip,palette[i%4]);
             }
         }
 
@@ -230,12 +274,59 @@ namespace NoteBuddy.UnityGame
 
         private static void Tree(DungeonMesh m,Vector3 p,System.Random r)
         {
-            m.Limb(p,p+V(0,1.55f,0),.31f,.70f,Wood,8);
+            float twist=(float)r.NextDouble()*6.28f;
+            var fork=p+V(.11f*Mathf.Cos(twist),1.13f,.10f*Mathf.Sin(twist));
+            m.Limb(p,fork,.36f,.71f,Wood,8);
+            for(int root=0;root<4;root++)
+            {
+                float a=twist+root*1.57f;
+                m.Limb(p+V(.33f*Mathf.Cos(a),.035f,.33f*Mathf.Sin(a)),p+V(0,.25f,0),.071f,2.15f,Wood,6);
+            }
             for(int i=0;i<5;i++)
             {
-                float angle=i*2.40f;
-                var q=p+V(Mathf.Cos(angle)*.36f,1.72f+(i%3)*.24f,Mathf.Sin(angle)*.37f);
-                m.Gem(q,1.23f,.99f,1.23f,Color.Lerp(Leaf,Moss,(float)r.NextDouble()*.62f));
+                float angle=twist+i*2.40f;
+                var q=p+V(Mathf.Cos(angle)*.51f,1.64f+(i%3)*.24f,Mathf.Sin(angle)*.49f);
+                m.Limb(fork,q,.16f,.44f,Wood,6);
+                Crown(m,q,.66f+.09f*(float)r.NextDouble(),.88f,angle,
+                    Color.Lerp(Leaf,Moss,(float)r.NextDouble()*.58f));
+            }
+            Crown(m,p+V(.08f,2.36f,-.05f),.81f,.93f,twist+.7f,Color.Lerp(Leaf,Moss,.67f));
+        }
+
+        private static void Crown(DungeonMesh m,Vector3 p,float radius,float h,float phase,Color hue)
+        {
+            // Scalloped outlines and broad connected planes of color keep the sunlit and shaded masses readable.
+            const int sides=14;
+            Vector3 Point(int index,int ring)
+            {
+                float a=phase+index*2*Mathf.PI/sides;
+                float lobe=1+.073f*Mathf.Sin(5*a+phase)+.052f*Mathf.Cos(3*a);
+                float r=radius*lobe*(ring==0?.73f:ring==1?1f:.69f);
+                float y=h*(ring==0?-.37f:ring==1?-.05f:.29f)+.05f*Mathf.Sin(a*3+phase);
+                return p+V(r*Mathf.Cos(a),y,r*Mathf.Sin(a)*.93f);
+            }
+            var baseTone=Color.Lerp(C(61,107,88),hue,.52f);
+            var light=Color.Lerp(hue,C(187,194,124),.39f);
+            var top=p+V(-.08f,h*.49f,.04f);
+            var bottom=p-Vector3.up*h*.49f;
+            for(int i=0;i<sides;i++)
+            {
+                var a=Point(i,0); var b=Point(i+1,0); var c=Point(i,1); var d=Point(i+1,1);
+                var e=Point(i,2); var f=Point(i+1,2);
+                m.Face(bottom,a,b,baseTone); m.Face(a,c,d,baseTone); m.Face(a,d,b,baseTone);
+                m.Face(c,e,f,hue); m.Face(c,f,d,hue); m.Face(top,f,e,light);
+                if(i%3!=0) continue;
+                var spot=(c+e+f)/3;
+                var outwards=new Vector3(spot.x-p.x,0,spot.z-p.z).normalized;
+                var tangent=Vector3.Cross(Vector3.up,outwards);
+                var mark=Color.Lerp(hue,light,.65f);
+                for(int j=0;j<2;j++)
+                {
+                    var root=spot+outwards*.054f+tangent*(j*.09f);
+                    var tip=root+tangent*(.058f*j-.042f)+Vector3.up*.078f;
+                    m.Face(root,root+tangent*.036f+Vector3.up*.037f,tip,mark);
+                    m.Face(root,tip,root-tangent*.025f+Vector3.up*.028f,mark);
+                }
             }
         }
 

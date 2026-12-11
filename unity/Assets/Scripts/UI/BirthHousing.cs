@@ -43,6 +43,7 @@ namespace NoteBuddy.UnityGame
             selectedFurniture = null;
             villageShop=fromCarpenter;
             shop=fromCarpenter;
+            boughtFurniture = false;
             housingScroll = Vector2.zero;
             housingMessage = GameLanguage.Text("가구를 고른 뒤 원하는 칸에 놓으세요.", "Select a piece of furniture, then choose a square.");
             if(fromCarpenter)
@@ -72,9 +73,10 @@ namespace NoteBuddy.UnityGame
                 if (!this || record != owner || !world) return;
                 if (!reply.ok || reply.housing == null) throw new InvalidOperationException(reply.error);
                 owner.housing = reply.housing;
-                if (owner.adventure != null) owner.adventure.coins = reply.housing.coins;
+                SyncWallet(reply.housing.coins);
                 world.SetHousing(reply.housing);
                 if (!string.IsNullOrEmpty(reply.line)) housingMessage = reply.line;
+                if (reply.accepted && action == "buy" && villageShop) boughtFurniture = true;
                 if (reply.accepted && action == "buy" && !villageShop)
                 {
                     shop = false;
@@ -94,11 +96,33 @@ namespace NoteBuddy.UnityGame
             finally { housingBusy = false; }
         }
 
+        private void CloseFurnitureShop()
+        {
+            villageShop = false;
+            housingPanel = Rect.zero;
+            world.SetActivityPaused(false);
+            if (boughtFurniture) world.VillageFarewell(VillageRole.Carpenter, true);
+            boughtFurniture = false;
+        }
+
+        private void PlaceFromVillage(HousingItem item)
+        {
+            bool purchased = boughtFurniture;
+            var owner = record;
+            CloseFurnitureShop();
+            world.VillageFarewell(VillageRole.Carpenter, purchased, () => {
+                if (!this || owner != record || !HomeKeysAvailable || !world || !world.GoHomeForPlacement(item.zone)) return;
+                OpenHousing();
+                selectedFurniture = item.id;
+                world.SelectHousingItem(item.id);
+            });
+        }
+
         private void DrawHousingButton()
         {
-            housingButton = new Rect(homeInfo.x, Mathf.Max(homeInfo.yMax, homeSaveError.yMax) + 7, 131, 34);
+            housingButton = new Rect(homeInfo.x, Mathf.Max(homeInfo.yMax, homeSaveError.yMax) + 5, 109, 29);
             if (world.InVillage) { housingButton = default; return; }
-            if (Action("housing.open", housingButton, GameLanguage.Text("방 꾸미기", "Decorate"), InteractionFree && !world.InteractionBusy))
+            if (HudButton("housing.open",housingButton,HudIcon.Brush,GameLanguage.Text("방 꾸미기","Decorate"),GameLanguage.Text("방 꾸미기","Decorate"),InteractionFree && !world.InteractionBusy))
                 OpenHousing();
         }
 
@@ -107,7 +131,7 @@ namespace NoteBuddy.UnityGame
             housingButton = new Rect(14, 14, 131, 36);
             if (Action("housing.close", housingButton, villageShop?GameLanguage.Text("상점 닫기","Leave shop"):GameLanguage.Text("꾸미기 마치기", "Finish"), !housingBusy, primary:true))
             {
-                if(villageShop) {villageShop=false; world.SetActivityPaused(false);}
+                if (villageShop) CloseFurnitureShop();
                 else world.EndHousingEdit();
                 housingPanel = Rect.zero;
                 return;
@@ -144,7 +168,12 @@ namespace NoteBuddy.UnityGame
             registrationOffset = Vector2.zero;
             float bottom = list.yMax + 8;
             var selected = Array.Find(items, i => i.id == selectedFurniture);
-            if (shop)
+            if (villageShop && selected != null && selected.count > 0)
+            {
+                if (Action("housing.placeHome", new Rect(x,bottom,inner,32), GameLanguage.Text("집에서 배치하기", "Place at home"), !housingBusy, primary:true))
+                    PlaceFromVillage(selected);
+            }
+            else if (shop)
             {
                 if (Action("housing.buy", new Rect(x,bottom,inner,32), GameLanguage.Text("구매하기", "Buy"),
                     !housingBusy && selected != null && selected.count==0 && state.coins >= selected.price, primary:true))

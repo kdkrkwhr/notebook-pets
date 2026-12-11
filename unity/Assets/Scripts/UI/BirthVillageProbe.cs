@@ -21,8 +21,8 @@ namespace NoteBuddy.UnityGame
                 await ProbeUntil(()=>phase=="born" && !IsBusy);
                 if(!GameBridge.Laboratory || record.housing.items.Length!=48 || record.adventure.wardrobe.items.Length!=24 ||
                     record.adventure.dungeons.Length!=5) throw new InvalidOperationException("Incomplete village services.");
-                var cases=new[]{VillageRole.Carpenter,VillageRole.Tailor,VillageRole.Captain,VillageRole.Board,VillageRole.Portal};
-                var panels=new[]{"","catalog","growth","routine","dungeons"};
+                var cases=new[]{VillageRole.Carpenter,VillageRole.Tailor,VillageRole.Captain,VillageRole.Mayor,VillageRole.Board,VillageRole.Portal};
+                var panels=new[]{"","catalog","growth","work","routine","dungeons"};
                 for(int i=0;i<cases.Length;i++)
                 {
                     step = "opening " + cases[i];
@@ -34,12 +34,66 @@ namespace NoteBuddy.UnityGame
                     if(i==0)
                     {
                         await ProbeUntil(()=>villageShop && !housingBusy);
-                        villageShop=false; world.SetActivityPaused(false);
+                        var piece = Array.Find(record.housing.items, item => item.id == "yard-daisies" && item.count == 0 && item.price <= record.housing.coins);
+                        if (piece == null) throw new InvalidOperationException("Missing affordable furniture.");
+                        int balance = record.adventure.coins;
+                        await ChangeHousing("buy", piece.id);
+                        if (!boughtFurniture || record.housing.coins != balance-piece.price || record.adventure.coins != record.housing.coins)
+                            throw new InvalidOperationException("Furniture settlement failed.");
+                        step = "taking the purchase home and placing it";
+                        PlaceFromVillage(piece);
+                        await ProbeUntil(()=>world.HousingEditing && !housingBusy);
+                        if (world.InVillage || world.Zone != piece.zone || selectedFurniture != piece.id)
+                            throw new InvalidOperationException("Wrong housing zone or selected piece.");
+                        await ChangeHousing("place", piece.id, new HousingPlacement { x = 15, z = 13, rotation = 270 });
+                        if (!Array.Exists(record.housing.placements, entry => entry.itemId == piece.id && entry.x == 15 && entry.z == 13))
+                            throw new InvalidOperationException("Furniture placement failed.");
+                        world.EndHousingEdit();
                     }
                     else
                     {
                         await ProbeUntil(()=>adventurePanel==panel && !AdventureBusy);
                         if(retryAdventure!=null) throw new InvalidOperationException(adventureNotice);
+                        if (cases[i] == VillageRole.Tailor)
+                        {
+                            const string accessory = "ember-horns";
+                            int balance = record.adventure.coins;
+                            RunAdventure("buy", itemId:accessory);
+                            await ProbeUntil(()=>!AdventureBusy);
+                            if (!boughtAccessory || record.housing.coins != balance-50 || record.housing.coins != record.adventure.coins)
+                                throw new InvalidOperationException("Accessory settlement failed.");
+                            RunAdventure("equip", itemId:accessory);
+                            await ProbeUntil(()=>!AdventureBusy);
+                            if (Array.IndexOf(record.adventure.wardrobe.equippedIds,accessory) < 0)
+                                throw new InvalidOperationException("Could not wear shop purchase.");
+                        }
+                        if (cases[i] == VillageRole.Mayor)
+                        {
+                            await ProbeUntil(()=>pendingWork == null);
+                            if (record.work.state != "ready") throw new InvalidOperationException("Saved work result did not resume.");
+                            int balance = record.adventure.coins;
+                            int elapsed = record.work.elapsedSeconds;
+                            int expected = elapsed < 15 ? 30 : elapsed < 45 ? 35 : 40;
+                            step = "grading the saved task";
+                            StartWorkRequest("rate", record.work.workId, "positive");
+                            await ProbeUntil(()=>pendingWork == null && !AdventureOpen);
+                            if (record.work.state != "rated" || record.work.tipCount != 1 || record.work.rewardCoins != expected ||
+                                record.housing.coins != balance+expected || record.adventure.coins != record.work.coins ||
+                                record.work.xp != record.care.xp) throw new InvalidOperationException("Work rating settlement failed.");
+                            step = "returning to Oliver after a positive rating";
+                            await ProbeUntil(()=>!world.VillageConversationBusy);
+                            world.TalkToNearest();
+                            await ProbeUntil(()=>adventurePanel=="work" && pendingWork==null);
+                            if (record.work.tipCount != 0 || record.adventure.coins != balance+expected+3 ||
+                                record.work.coins != record.housing.coins) throw new InvalidOperationException("Mayor tip settlement failed.");
+                            step = "returning after the tip has already been paid";
+                            int afterTip = record.work.coins;
+                            CloseAdventure();
+                            await ProbeUntil(()=>!world.VillageConversationBusy);
+                            world.TalkToNearest();
+                            await ProbeUntil(()=>adventurePanel=="work" && pendingWork==null);
+                            if (record.work.coins != afterTip) throw new InvalidOperationException("Repeated mayor tip.");
+                        }
                         CloseAdventure();
                     }
                 }
@@ -63,6 +117,18 @@ namespace NoteBuddy.UnityGame
                 await ProbeUntil(() => !AdventureBusy && presentedRun != null);
                 if (presentedRun.roomIndex != expedition.roomIndex || string.IsNullOrEmpty(presentedRun.id))
                     throw new InvalidOperationException("Missing room result.");
+                CloseAdventure();
+
+                step = "opening a canonical wild encounter in the packaged player";
+                var encounter = new WalkEvent { kind = "wild", species = "dragon", element = "dark",
+                    title = GameLanguage.Text("용족", "Dragon"), level = 4, choiceId = "package-reference",
+                    attackMultiplier = 1, enemyMultiplier = 1 };
+                OpenWildEncounter(encounter, "growth");
+                if (!walkEncounter) throw new InvalidOperationException("The encounter did not open.");
+                var figure = walkEncounter.GetComponentInChildren<WildMonsterCatalog>();
+                if (!figure || figure.name != "dragon_dark_stage1" || figure.SourceHash.Length != 64 ||
+                    figure.Figure.GetComponent<MeshFilter>().sharedMesh.bounds.size.z < .35f)
+                    throw new InvalidOperationException("The packaged encounter lost its reference model.");
                 CloseAdventure();
 
                 step = "checking the serving animation";

@@ -1,0 +1,171 @@
+using System;
+using System.Threading.Tasks;
+using UnityEngine;
+
+namespace NoteBuddy.UnityGame
+{
+    [Serializable]
+    public sealed class BuddyWorkState
+    {
+        public string workId, mode, message, result, state, rating, tipWorkId;
+        public int elapsedSeconds, rewardCoins, rewardXp, tipCoins, tipCount, coins, level, xp, xpNext;
+    }
+
+    public sealed partial class BirthScreen
+    {
+        private GameRequest pendingWork, retryWork;
+        private string workText = "", workMode = "quick", workNotice = "";
+        private bool composeWork;
+        private float shownCoins, startingCoins, coinAnimationTime;
+        private int coinTarget = -1;
+        private Vector2 workScroll;
+        private VillageRole? journalHost;
+        private bool boughtAccessory, boughtFurniture;
+
+        private void SyncWallet(int coins)
+        {
+            if (record?.housing != null) record.housing.coins = coins;
+            if (record?.adventure != null) record.adventure.coins = coins;
+            if (record?.work != null) record.work.coins = coins;
+            if (coinTarget < 0) shownCoins = coins;
+            if (coinTarget != coins)
+            {
+                startingCoins = shownCoins;
+                coinAnimationTime = 0;
+                coinTarget = coins;
+            }
+            RefreshVillageContext();
+        }
+
+        private void AnimateWallet()
+        {
+            if (coinTarget < 0 || shownCoins == coinTarget) return;
+            coinAnimationTime = Mathf.Min(1, coinAnimationTime + Time.unscaledDeltaTime / .75f);
+            shownCoins = Mathf.SmoothStep(startingCoins, coinTarget, coinAnimationTime);
+        }
+
+        private void RefreshVillageContext()
+        {
+            if (!world || record?.adventure == null) return;
+            var gear = record.adventure.wardrobe;
+            var items = gear?.items ?? Array.Empty<CatalogItem>();
+            int coins = record.adventure.coins;
+            var pick = Array.Find(items, item => !item.owned && item.compatible && item.price <= coins)
+                ?? Array.Find(items, item => !item.owned && item.price <= coins);
+            string recommendation = pick?.name ?? (Array.Exists(items, item => !item.owned) ? "" : null);
+            world.UpdateVillageContext(record.care?.level ?? 1, (gear?.equippedIds?.Length ?? 0) > 0,
+                pick != null, !string.IsNullOrEmpty(record.work?.tipWorkId), recommendation);
+        }
+
+        private void OpenBuddyWork(bool mayor = false)
+        {
+            ShowAdventurePanel("work");
+            composeWork = false;
+            workScroll = Vector2.zero;
+            if (pendingWork != null) return;
+            string tip = record.work?.tipWorkId;
+            StartWorkRequest(mayor && !string.IsNullOrEmpty(tip) ? "tip" : "status", tip);
+        }
+
+        private void StartWorkRequest(string action, string workId = null, string rating = null)
+        {
+            if (pendingWork != null || record == null) return;
+            var request = Interaction("work");
+            request.action = action;
+            request.workId = workId;
+            request.rating = rating;
+            if (action == "run")
+            {
+                request.mode = workMode;
+                request.message = workText.Trim();
+                if (request.message.Length == 0) return;
+            }
+            if (action != "run" && retryWork?.action == action && retryWork.workId == workId && retryWork.rating == rating)
+                request = retryWork;
+            pendingWork = request;
+            workNotice = "";
+            _ = ExecuteBuddyWork(request);
+        }
+
+        private async Task ExecuteBuddyWork(GameRequest request)
+        {
+            try
+            {
+                await Task.Yield();
+                GameReply reply = await GameBridge.CallAsync(request);
+                if (!this || pendingWork != request || record?.draftId != request.draftId || notebookId != request.notebookId) return;
+                if (reply.work != null) record.work = reply.work;
+                if (!reply.ok || reply.work == null)
+                    throw new InvalidOperationException(reply.error ?? GameLanguage.Text("업무 기록을 읽지 못했어요.", "Could not read the work record."));
+                retryWork = null;
+                var work = record.work;
+                // A text job can finish while another screen is open. Only settlement and
+                // foreground status reads may replace the other panels' economic snapshots.
+                if (request.action != "run")
+                {
+                    if (reply.housing != null) record.housing = reply.housing;
+                    if (reply.care != null) record.care = reply.care;
+                    if (reply.adventure != null) SyncAdventureView(reply.adventure);
+                    else SyncWallet(work.coins);
+                }
+                else if (coinTarget >= 0) work.coins = coinTarget;
+                RefreshVillageContext();
+                workNotice = reply.line ?? "";
+                if (request.action == "run")
+                {
+                    composeWork = false;
+                    workScroll = Vector2.zero;
+                }
+                if (reply.awardedNow)
+                {
+                    bool graded = request.action == "rate";
+                    workNotice = graded
+                        ? GameLanguage.Text($"경험치 +{reply.awardedXp} · {reply.awardedCoins} 코인을 받았어요!", $"+{reply.awardedXp} XP · Earned {reply.awardedCoins} coins!")
+                        : GameLanguage.Text($"올리버가 격려금 {reply.awardedCoins}코인을 건넸어요.", $"Oliver gave you a {reply.awardedCoins}-coin tip.");
+                    if (graded && adventurePanel == "work") CloseAdventure();
+                    if (world)
+                    {
+                        world.ShowCoinReward();
+                        if (!graded) world.VillageFarewell(VillageRole.Mayor, true);
+                    }
+                    if (graded && bubble) bubble.Say(workNotice);
+                }
+            }
+            catch (Exception ex)
+            {
+                if (this && pendingWork == request)
+                {
+                    workNotice = ex.Message;
+                    retryWork = request.action == "run" ? null : request;
+                    // A lost transport reply may still have committed a result. Reconcile with
+                    // a local read so an explicit new dispatch never hides a ready result.
+                    if (request.action == "run")
+                    {
+                        var status = new GameRequest { op = "work", action = "status",
+                            notebookId = request.notebookId, draftId = request.draftId };
+                        var saved = await GameBridge.CallAsync(status);
+                        if (!this || pendingWork != request || record?.draftId != request.draftId || notebookId != request.notebookId) return;
+                        if (saved.ok && saved.work != null)
+                        {
+                            record.work = saved.work;
+                            if (coinTarget >= 0) record.work.coins = coinTarget;
+                            composeWork = saved.work.state != "ready";
+                            RefreshVillageContext();
+                        }
+                    }
+                }
+            }
+            finally { if (pendingWork == request) pendingWork = null; }
+        }
+
+        private void ClearWorkView()
+        {
+            pendingWork = retryWork = null;
+            workText = workNotice = "";
+            workScroll = Vector2.zero;
+            coinTarget = -1;
+            composeWork = boughtAccessory = boughtFurniture = false;
+            journalHost = null;
+        }
+    }
+}

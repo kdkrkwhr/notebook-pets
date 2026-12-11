@@ -67,12 +67,12 @@ print('pure-import-ok')
     def test_wardrobe_accepts_only_owned_items_and_host_fit_without_storage_or_image_consumption(self):
         context = self.context()
         original = transition(None, 'start', context, arguments=['옷장']).state
-        original.update(version=4, coins=10, collectibles={'gear-goggles': 1})
+        original.update(version=4, coins=50, collectibles={'gear-goggles': 1})
         before = copy.deepcopy(original)
         entries = [
             dict(id='traveler-hat', name='모자', slot='head', source='gift'),
             dict(id='gear-goggles', name='고글', slot='head', source='regional'),
-            dict(id='little-starlight', name='별빛', slot='aura', source='coins'),
+            dict(id='little-starlight', name='별빛', slot='aura', source='coins', rarity='standard'),
         ]
         def act(state, action, item, slots=('aura',)):
             return wardrobe_transition(state, action, item, context, entries=entries, available_slots=slots)
@@ -93,6 +93,21 @@ print('pure-import-ok')
         self.assertEqual(removed.state['unity_wardrobe']['equipped'], {'aura':'little-starlight'})
         self.assertEqual(removed.state['collectibles'], original['collectibles'])
         self.assertNotIn('equipment', removed.state)
+
+    def test_collecting_a_hand_accessory_still_requires_a_hand_to_equip(self):
+        context = self.context()
+        state = transition(None, 'start', context, arguments=['옷장']).state
+        state['coins'] = 50
+        entry = dict(id='test-hand', name='손 장식', slot='hand', source='coins', rarity='standard')
+        def act(current, action, slots):
+            return wardrobe_transition(current, action, entry['id'], context, entries=[entry], available_slots=slots)
+        bought = act(state, 'buy', {'aura'})
+        self.assertTrue(bought.result['ok'])
+        rejected = act(bought.state, 'equip', {'aura'})
+        self.assertEqual(rejected.result['code'], 'wardrobe_fit')
+        self.assertEqual(rejected.state, bought.state)
+        worn = act(bought.state, 'equip', {'aura', 'hand'})
+        self.assertEqual(worn.state['unity_wardrobe']['equipped'], {'hand': 'test-hand'})
 
     def test_same_time_seed_and_ids_reproduce_birth_walk_and_replay(self):
         def run():

@@ -1,0 +1,174 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+namespace NoteBuddy.UnityGame
+{
+    public sealed partial class HideoutWorld
+    {
+        private readonly List<Canvas> photoCanvases = new List<Canvas>();
+        private PetSpeechBubbleUI photoBubble;
+        private Vector3 previousCameraPosition;
+        private Quaternion previousCameraRotation;
+        private float previousCameraSize, photoYaw, photoPitch;
+        private Vector2 previousPhotoPointer;
+        private bool photoDragging, photoMarkerVisible, photoEffectsVisible;
+        private bool photoOpenedFromSettings;
+
+        internal bool PhotoActive { get; private set; }
+        internal int PhotoExitFrame { get; private set; } = -1;
+        internal Func<bool, bool> CanUsePhotoControls { private get; set; }
+        internal Vector3 PhotoFocusPoint => pet ? pet.VisibleBounds().center : transform.position;
+        internal bool CanEnterPhotoModeFromSettings => !PhotoActive && PhotoAvailable(true);
+        internal string LastPhotoMessage { get; private set; }
+
+        private bool PhotoAvailable(bool fromSettings) =>
+            isActiveAndEnabled && view && view.isActiveAndEnabled && pet &&
+            (Zone == "yard" || Zone == "room") && !desktop && !ActivityBlocked &&
+            !HousingEditing && !InteractionBusy && !VillageConversationBusy && !entering &&
+            !(manualController && manualController.enabled) &&
+            (CanUsePhotoControls?.Invoke(fromSettings) ?? CanUseMovementKeys?.Invoke() ?? true);
+
+        internal bool TryEnterPhotoMode() => BeginPhoto(false);
+        internal bool TryEnterPhotoModeFromSettings() => BeginPhoto(true);
+
+        internal bool HandlePhotoKey(KeyCode key)
+        {
+            if (!PhotoActive) return key == KeyCode.H && TryEnterPhotoMode();
+            if (key != KeyCode.H && key != KeyCode.Escape) return false;
+            ExitPhotoMode();
+            return true;
+        }
+
+        private bool BeginPhoto(bool fromSettings)
+        {
+            if (PhotoActive || !PhotoAvailable(fromSettings)) return false;
+            PhotoActive = true;
+            photoOpenedFromSettings = fromSettings;
+            previousCameraPosition = view.transform.position;
+            previousCameraRotation = view.transform.rotation;
+            previousCameraSize = view.orthographicSize;
+            Vector3 offset = -view.transform.forward;
+            photoYaw = Mathf.Atan2(offset.x, -offset.z);
+            photoPitch = Mathf.Asin(Mathf.Clamp(offset.y, -1f, 1f));
+            touch.Clear();
+
+            // Keep inactive prompts and paused bubble pages in their original states.
+            photoBubble = GetComponent<PetSpeechBubbleUI>();
+            if (photoBubble) photoBubble.SetPhotoHidden(true);
+            foreach (var canvas in GetComponentsInChildren<Canvas>(true))
+            {
+                if (!canvas.enabled) continue;
+                photoCanvases.Add(canvas);
+                canvas.enabled = false;
+            }
+            photoMarkerVisible = marker && marker.activeSelf;
+            photoEffectsVisible = effects && effects.gameObject.activeSelf;
+            if (photoMarkerVisible) marker.SetActive(false);
+            if (photoEffectsVisible) effects.gameObject.SetActive(false);
+            view.orthographicSize = Mathf.Min(previousCameraSize, Mathf.Max(2.4f, pet.BodyHeight * 1.65f));
+            FramePhoto();
+            return true;
+        }
+
+        private bool UpdatePhotoCapture()
+        {
+            bool focused = Application.isFocused;
+            if (focused && Input.GetKeyDown(KeyCode.H) && HandlePhotoKey(KeyCode.H)) return true;
+            if (!PhotoActive) return false;
+            if (focused && Input.GetKeyDown(KeyCode.Escape)) return HandlePhotoKey(KeyCode.Escape);
+            if (!PhotoAvailable(photoOpenedFromSettings))
+            {
+                ExitPhotoMode();
+                return true;
+            }
+            if (!focused || !Input.GetMouseButton(0)) photoDragging = false;
+            if (focused)
+            {
+                Vector2 pointer = Input.mousePosition;
+                if (Input.GetMouseButtonDown(0)) { photoDragging = true; previousPhotoPointer = pointer; }
+                AdjustPhotoCamera(photoDragging ? pointer - previousPhotoPointer : Vector2.zero, Input.mouseScrollDelta.y);
+                previousPhotoPointer = pointer;
+                if (Input.GetKeyDown(KeyCode.F9)) StartCoroutine(SavePhotoFrame());
+            }
+            pet.Pose(Mathf.Min(Time.unscaledDeltaTime, .12f), Vector3.zero);
+            FramePhoto();
+            return true;
+        }
+
+        internal void AdjustPhotoCamera(Vector2 drag, float scroll)
+        {
+            if (!PhotoActive) return;
+            photoYaw -= drag.x * .006f;
+            photoPitch = Mathf.Clamp(photoPitch - drag.y * .004f, .16f, 1.3f);
+            view.orthographicSize = Mathf.Clamp(view.orthographicSize * Mathf.Exp(-scroll * .15f), .85f, 12f);
+        }
+
+        private void FramePhoto()
+        {
+            var aim = PhotoFocusPoint;
+            float slope = Mathf.Cos(photoPitch);
+            var offset = new Vector3(Mathf.Sin(photoYaw) * slope, Mathf.Sin(photoPitch), -Mathf.Cos(photoYaw) * slope);
+            view.transform.SetPositionAndRotation(aim + offset * HomeCameraDistance, Quaternion.LookRotation(-offset));
+            visuals?.SetPhotoFocus(true, aim);
+        }
+
+        internal void ExitPhotoMode()
+        {
+            if (!PhotoActive) return;
+            PhotoActive = photoDragging = false;
+            PhotoExitFrame = Time.frameCount;
+            visuals?.SetPhotoFocus(false, default);
+            if (view)
+            {
+                view.transform.SetPositionAndRotation(previousCameraPosition, previousCameraRotation);
+                view.orthographicSize = previousCameraSize;
+            }
+            foreach (var canvas in photoCanvases)
+                if (canvas) canvas.enabled = true;
+            photoCanvases.Clear();
+            if (photoMarkerVisible && marker) marker.SetActive(true);
+            if (photoEffectsVisible && effects) effects.gameObject.SetActive(true);
+            if (photoBubble) photoBubble.SetPhotoHidden(false);
+            photoBubble = null;
+        }
+
+        internal IEnumerator SavePhotoFrame(string file = null)
+        {
+            yield return new WaitForEndOfFrame();
+            if (!PhotoActive || !view) yield break;
+            Texture2D frame = null;
+            var previousTarget = RenderTexture.active;
+            try
+            {
+                RenderTexture.active = null;
+                frame = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+                frame.ReadPixels(new Rect(0, 0, frame.width, frame.height), 0, 0, false);
+                frame.Apply(false, false);
+                if (file == null)
+                {
+                    string pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+                    string folder = Path.Combine(string.IsNullOrEmpty(pictures) ? Application.persistentDataPath : pictures, "NoteBuddy Atelier");
+                    Directory.CreateDirectory(folder);
+                    file = Path.Combine(folder, DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fffffff",
+                        System.Globalization.CultureInfo.InvariantCulture) + ".png");
+                }
+                File.WriteAllBytes(file, frame.EncodeToPNG());
+                LastPhotoMessage = GameLanguage.Text("사진 저장 완료", "Photo saved") + " · " + file;
+                Debug.Log(LastPhotoMessage);
+            }
+            catch (Exception ex)
+            {
+                LastPhotoMessage = GameLanguage.Text("사진 저장 실패", "Could not save photo") + " · " + ex.Message;
+                Debug.LogWarning(LastPhotoMessage);
+            }
+            finally
+            {
+                RenderTexture.active = previousTarget;
+                if (frame) Destroy(frame);
+            }
+        }
+    }
+}
