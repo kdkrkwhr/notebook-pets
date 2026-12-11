@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 1003}
   - component: {fileID: 1004}
   - component: {fileID: 1005}
+  - component: {fileID: 1006}
   m_Layer: 0
   m_Name: RecipeBuddy
   m_TagString: Untagged
@@ -68,7 +69,7 @@ MonoBehaviour:
   hopHeight: 0.11
   landingSquash: 0.11
   apexStretch: 0.09
-  forwardLean: 12
+  forwardLean: 4
   movementResponse: 12
   turnResponse: 9
   maxTurnRoll: 14
@@ -113,3 +114,23 @@ MonoBehaviour:
   fadeHeight: 0.45
   airborneSize: 0.7
   airborneOpacity: 0.4
+--- !u!114 &1006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0ab6b6af14d46e48a2e58df0168b810, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  idleHz: 0.65
+  movingHz: 1.7
+  idleYaw: 10
+  movingYaw: 24
+  idlePitch: 4
+  movingPitch: 9
+  phaseOffset: 0.6
+  followDelay: 0.075

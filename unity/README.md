@@ -30,11 +30,14 @@ Windows에서 **밖으로 부르기**를 누르면 같은 버디가 작업 표�
 
 | 컴포넌트 | 프리팹 기본값 |
 | --- | --- |
-| [PetProceduralAnimator](Assets/Scripts/World/PetProceduralAnimator.cs) | 호흡 초당 0.48회, Y축 ±4.5%. 걸음 높이 0.11, 접지 압축 11%, 정점 신장 9%, 전방 기울기 12°. 부유형의 기본 높이 0.13, 대기 진폭 0.035. 기쁨은 1.1초 동안 높이 0.42로 두 번, 놀람은 0.75초 동안 웅크렸다 흔들립니다. |
+| [PetProceduralAnimator](Assets/Scripts/World/PetProceduralAnimator.cs) | 호흡 초당 0.48회, Y축 ±4.5%. 걸음 높이 0.11, 접지 압축 11%, 정점 신장 9%, 전방 기울기 4°. 부유형의 기본 높이 0.13, 대기 진폭 0.035. 기쁨은 1.1초 동안 높이 0.42로 두 번, 놀람은 0.75초 동안 웅크렸다 흔들립니다. |
+| [PetSegmentWaveAnimator](Assets/Scripts/World/PetSegmentWaveAnimator.cs) | 대기 0.65 Hz, 이동 1.7 Hz. 꼬리 끝의 좌우 진폭은 10°/24°, 상하 진폭은 4°/9°입니다. 마디당 위상차 0.6 rad, 추종 지연 0.075초를 프리팹 Inspector에서 조절합니다. |
 | [PetBlinkController](Assets/Scripts/World/PetBlinkController.cs) | 2.5~5초 간격에 0.12초 동안 눈을 감았다 뜹니다. 감았을 때 높이는 원래 눈 높이의 10%입니다. |
 | [PetVisualEnhancer](Assets/Scripts/World/PetVisualEnhancer.cs) | 광택 0.20, 그림자는 지면 위 0.01에 표시합니다. 높이 0.45에서 그림자 폭과 농도가 착지 때의 70%, 40%에 이릅니다. |
 
 현재 Windows판은 Built-in 렌더러를 사용합니다. URP가 설정된 프로젝트에서 아래 Windows 빌드 스크립트를 실행하면 런타임 버디에 필요한 URP Lit 재질도 플레이어에 포함합니다.
+
+마디가 있는 도안은 머리에서 목·몸통·꼬리 끝 순으로 연결합니다. 이름에 있는 마디 번호를 우선하고, 번호가 없으면 인접한 볼륨을 따릅니다. 눈·주둥이와 머리 장식은 머리에 붙어 있습니다. 눈이나 주둥이의 위치로 정면을 보정하며, 대기 중에는 카메라를 향합니다. 쓰다듬거나 말풍선이 뜨면 1.5초 동안 파동 속도와 진폭이 두 배가 됩니다. 기존 공책은 다음 실행부터 이 모션을 사용합니다.
 
 | 그림 공방 | 탄생 미리보기 |
 | --- | --- |

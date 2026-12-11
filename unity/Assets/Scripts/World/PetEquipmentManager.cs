@@ -111,8 +111,7 @@ namespace NoteBuddy.UnityGame
                 surface.AddRange(points);
                 var s = bounds.size;
                 float volume = s.x * s.y * s.z;
-                bool isHead = part.name.Equals("head", StringComparison.OrdinalIgnoreCase) ||
-                    part.name.EndsWith(" head", StringComparison.OrdinalIgnoreCase) || part.name.EndsWith("머리", StringComparison.Ordinal);
+                bool isHead = PetSegmentRig.IsHead(part.name);
                 if (namedHead && !isHead || namedHead == isHead && volume <= best) continue;
                 namedHead = isHead;
                 best = volume;

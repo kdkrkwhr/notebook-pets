@@ -17,7 +17,7 @@ namespace NoteBuddy.UnityGame
         [SerializeField, Range(0f, .5f)] private float hopHeight = .11f;
         [SerializeField, Range(0f, .5f)] private float landingSquash = .11f;
         [SerializeField, Range(0f, .5f)] private float apexStretch = .09f;
-        [SerializeField, Range(0f, 30f)] private float forwardLean = 12f;
+        [SerializeField, Range(0f, 15f)] private float forwardLean = 4f;
         [Tooltip("Higher values blend into and out of walking more quickly.")]
         [SerializeField, Min(.1f)] private float movementResponse = 12f;
 

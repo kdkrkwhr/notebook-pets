@@ -53,7 +53,7 @@ namespace NoteBuddy.UnityGame
             ScheduleBlink();
         }
 
-        private static bool IsEyeName(string partName)
+        internal static bool IsEyeName(string partName)
         {
             if (partName.IndexOf("brow", StringComparison.OrdinalIgnoreCase) >= 0 || partName.Contains("눈썹"))
                 return false;
