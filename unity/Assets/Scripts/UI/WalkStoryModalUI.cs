@@ -271,7 +271,7 @@ namespace NoteBuddy.UnityGame
             var card = new Rect(x,vh-151,w,138);
             Frame(card,DarkLine,Paper,10);
             float left=x+14, inside=w-28;
-            string name=WildMonsterCatalog.NameOf(WildMonsterCatalog.FormFor(shownWild.species));
+            string name=shownWild.title;
             string title=choosing ? name+" · "+shownWild.description : WildSummary(result);
             ink.Text(new Rect(left,card.y+7,inside,34),title,19,Forest,true,wrap:true);
             string detail;

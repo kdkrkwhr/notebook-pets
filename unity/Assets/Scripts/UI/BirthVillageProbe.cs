@@ -65,6 +65,18 @@ namespace NoteBuddy.UnityGame
                     throw new InvalidOperationException("Missing room result.");
                 CloseAdventure();
 
+                step = "opening a canonical wild encounter in the packaged player";
+                var encounter = new WalkEvent { kind = "wild", species = "dragon", element = "dark",
+                    title = GameLanguage.Text("용족", "Dragon"), level = 4, choiceId = "package-reference",
+                    attackMultiplier = 1, enemyMultiplier = 1 };
+                OpenWildEncounter(encounter, "growth");
+                if (!walkEncounter) throw new InvalidOperationException("The encounter did not open.");
+                var figure = walkEncounter.GetComponentInChildren<WildMonsterCatalog>();
+                if (!figure || figure.name != "dragon_dark_stage1" || figure.SourceHash.Length != 64 ||
+                    figure.Figure.GetComponent<MeshFilter>().sharedMesh.bounds.size.z < .35f)
+                    throw new InvalidOperationException("The packaged encounter lost its reference model.");
+                CloseAdventure();
+
                 step = "checking the serving animation";
                 var serving=PetFeedingInteraction.Serve(world.transform,Vector3.zero,Vector3.up,false);
                 try

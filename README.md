@@ -1,6 +1,6 @@
 # NoteBuddy Atelier
 
-**Windows x64 · Game 0.6.0 · Unity 6000.3.30f1**　[한국어](README.ko.md)
+**Windows x64 · Game 0.6.1 · Unity 6000.3.30f1**　[한국어](README.ko.md)
 
 Draw a buddy in your notebook and meet it as a 3D character. Click the yard to watch it find a path across the creek. Follow it through the book-roof cottage door to see your drawing framed on the wall.
 
@@ -10,7 +10,7 @@ Open **Decorate** to place and rotate room or garden furniture. The portrait on 
 
 Cross the footbridge and follow the wooden arch into Atelier Village. Press **F** near a villager or click them to talk. Tori sells furniture, Luna opens the accessory fitting room, and Captain Bram keeps the walk journal and dungeon map. The notice board holds daily gifts and quests.
 
-Walks can bring one of six wild silhouettes to the trail in eight different elements. Dungeons have a resident enemy and a guardian for each region. [Village map, encounter guide and screenshots](unity/VILLAGE-AND-ENCOUNTERS.md)
+Walks can bring one of the 72 original species and element illustrations to the trail as a textured 3D figure. Dungeons have a resident enemy and a guardian for each region. [Village map, encounter guide and screenshots](unity/VILLAGE-AND-ENCOUNTERS.md)
 
 ## Language
 

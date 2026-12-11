@@ -17,7 +17,7 @@ namespace NoteBuddy.UnityGame
     {
         private const string Key="NoteBuddy.WildEncounterChecks";
         private static readonly string[] Elements = {"fire","water","thunder","nature","wind","earth","light","dark"};
-        private static readonly string[] Representatives = {"monster","plant","bird","machine","mammal","ghost"};
+        private static readonly string[] Species = {"monster","plant","bird","machine","reptile","mammal","dragon","ghost","fairy"};
 
         public static void Run()
         {
@@ -122,7 +122,7 @@ namespace NoteBuddy.UnityGame
                 Require(!escape.Playing && !escape.GetComponentInChildren<RecipeBuddy>(),"Flee must leave the field.");
                 escape.Close();
                 Catalog(parent,output);
-                Debug.Log("Wild encounter checks passed: 48 combinations, 9 species, 3m camera, jump, loss, greeting, cleanup and resume. "+output);
+                Debug.Log("Wild encounter checks passed: 72 canonical references, 9 species, 3m camera, jump, loss, greeting, cleanup and resume. "+output);
                 EditorApplication.Exit(0);
             }
             catch(Exception ex) { Debug.LogException(ex); EditorApplication.Exit(1); }
@@ -135,25 +135,46 @@ namespace NoteBuddy.UnityGame
             view.cullingMask=1<<28;
             view.clearFlags=CameraClearFlags.SolidColor;
             view.backgroundColor=new Color32(228,221,202,255);
-            view.orthographic=true; view.orthographicSize=5.85f; view.aspect=1.46f;
-            view.transform.position=new Vector3(0,.42f,-19);
-            var covered=new HashSet<WildForm>();
-            for(int row=0; row<Representatives.Length; row++)
+            view.orthographic=true; view.orthographicSize=8.05f; view.aspect=1.13f;
+            view.transform.position=new Vector3(0,.68f,-19);
+            var hashes=new HashSet<string>();
+            for(int row=0; row<Species.Length; row++)
             for(int col=0; col<Elements.Length; col++)
             {
-                var model=WildMonsterCatalog.Create(parent,28,Representatives[row],Elements[col]);
-                model.transform.localPosition=new Vector3((col-3.5f)*2.01f,(2.5f-row)*1.88f,0);
-                model.transform.rotation=Quaternion.Euler(0,-22,0);
+                var model=WildMonsterCatalog.Create(parent,28,Species[row],Elements[col]);
+                model.transform.localPosition=new Vector3((col-3.5f)*2.12f,(4f-row)*1.77f,0);
                 model.Drift(view,.72f);
-                var badge=model.Figure.Find("Element enamel").GetComponent<MeshRenderer>();
-                Require(badge.sharedMaterial.GetColor("_BaseColor")==RecipeBuddy.ElementTint(Elements[col]),"Incorrect element paint.");
-                Require(model.Figure.GetComponent<MeshFilter>().sharedMesh.vertexCount>100 && model.transform.childCount>=6,
-                    "Missing wild silhouette or motes.");
-                covered.Add(model.Form);
+                var mesh=model.Figure.GetComponent<MeshFilter>().sharedMesh;
+                string path=Path.Combine(Application.dataPath,"../../assets/starters-v1",model.name+".png");
+                using(var file=File.OpenRead(path))
+                using(var sha=System.Security.Cryptography.SHA256.Create())
+                {
+                    string hash=BitConverter.ToString(sha.ComputeHash(file)).Replace("-","").ToLowerInvariant();
+                    Require(hash==model.SourceHash && hashes.Add(hash),"Wrong or repeated source portrait: "+model.name);
+                }
+                Require(mesh.vertexCount>200 && mesh.bounds.size.z>.35f && mesh.bounds.min.y>-.001f &&
+                    model.Figure.GetComponent<MeshRenderer>().sharedMaterial.mainTexture.name==model.name,
+                    "Incomplete painted 3D geometry for "+model.name);
             }
-            Require(covered.Count==6 && new[]{"reptile","dragon","fairy"}.All(s=>covered.Contains(WildMonsterCatalog.FormFor(s))),
-                "Missing species mapping.");
-            Capture(view,Path.Combine(output,"walk-wild-catalog-6x8.png"),1600,1100);
+            Require(hashes.Count==72,"Missing species/element illustrations.");
+            Capture(view,Path.Combine(output,"walk-wild-catalog-9x8.png"),1700,1500);
+            // Separate reference views also expose the inferred volume in profile.
+            for(int i=0;i<3;i++)
+            {
+                var model=WildMonsterCatalog.Create(parent,28,new[]{"plant","dragon","machine"}[i],
+                    new[]{"nature","dark","fire"}[i]);
+                var center=new Vector3(30+i*5,0,0);
+                model.transform.localPosition=center;
+                foreach(Transform child in model.transform)
+                    if(child!=model.Figure) child.gameObject.SetActive(false);
+                view.orthographicSize=.84f; view.aspect=1;
+                view.transform.position=center+new Vector3(0,model.Height*.50f,-4);
+                foreach(int angle in new[]{0,35,90})
+                {
+                    model.transform.localRotation=Quaternion.Euler(0,angle,0);
+                    Capture(view,Path.Combine(output,model.name+"-"+angle+".png"),520,520);
+                }
+            }
         }
 
         private static void Capture(Camera view,string path,int width,int height)

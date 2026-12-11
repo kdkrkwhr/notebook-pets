@@ -26,3 +26,5 @@
 - The village uses the existing yard save coordinates. Preserve the original room, yard, housing mask and bridge. Before a Windows release, check the gate, village routes and the elevated portal with an isolated notebook. Combat actors and encounter effects replay authoritative Python outcomes.
 
 - For the village, dungeon and wild encounters, run the four batch play-mode checks and the Korean/English packaged-player smoke test listed in the [village and encounter guide](unity/VILLAGE-AND-ENCOUNTERS.md#checking-a-windows-build). Use an isolated notebook.
+
+- Wild encounters use the original species and element PNG from `assets/starters-v1`. Preserve the full set of 72 identities. Run the source-hash, geometry and battle playback checks in `WildEncounterChecks.Run` after changing their appearance.

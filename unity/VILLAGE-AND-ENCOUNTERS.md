@@ -41,22 +41,13 @@ A walk can reveal a wild buddy three metres ahead. The trail shows its element, 
 
 ![A buddy meeting a wild sprout on the trail](Captures/atelier-trail.png)
 
-| Figure | Species IDs that select it |
-| --- | --- |
-| WildSlime | `monster` |
-| WildSprout | `plant` |
-| WildBirb | `bird` |
-| WildPebble | `machine`, `reptile` |
-| WildCritter | `mammal`, `dragon` |
-| WildWisp | `ghost`, `fairy` |
+The original Notebook Pets encounter selects `assets/starters-v1/{species}_{element}_stage1.png`. Unity uses this same key for all nine species (monster, plant, bird, machine, reptile, mammal, dragon, ghost and fairy) and eight elements (fire, water, thunder, nature, wind, earth, light and dark). Eyes, colours and markings come from the corresponding illustration. The front is painted from that image and the curved sides and back are inferred from its silhouette. The walking journal still supplies the name, element, level and matchup.
 
-Every row combines with all eight columns below. Body colour, the enamel badge and the drifting particles change together. Ice is the setting of the Ice Kingdom. Its inhabitants use the combat elements recorded by the engine.
+[Compare three original illustrations with the previous model and three angles of the new figure.](Captures/wild-reference-comparison.png)
 
-| Fire | Water | Thunder | Nature | Wind | Earth | Light | Dark |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Orange flame | Blue droplet | Amber bolt | Green leaf | Mint gust | Ochre stone | Gold star | Violet crescent |
+![Nine Notebook Pets species across eight elements](Captures/atelier-wild-catalog.png)
 
-![Six wild silhouettes across eight elements](Captures/atelier-wild-catalog.png)
+To regenerate the figures, run `unity/Tools/World/bake_wild_references.py` with Python, Pillow, NumPy, SciPy and scikit-image. Each resource carries the SHA-256 of its canonical PNG. The editor's wild encounter check compares all 72 against the source files.
 
 ## Checking a Windows build
 
