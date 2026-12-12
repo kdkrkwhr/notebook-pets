@@ -465,6 +465,12 @@ namespace NoteBuddy.UnityGame
                 var symbol = PetCareEffects.Symbol.Heart;
                 if (careAction == "sleep") symbol = PetCareEffects.Symbol.Sleep;
                 else if (careAction == "play" || food) symbol = PetCareEffects.Symbol.Note;
+                // Accent alternate landings without creating another particle system.
+                if (careAction == "play")
+                {
+                    float side = symbolsEmitted % 2 == 0 ? -.32f : .32f;
+                    effects.Emit(PetCareEffects.Symbol.Spark, BubbleAnchorPosition, view, side, .12f);
+                }
                 effects.Emit(symbol, BubbleAnchorPosition, view);
                 symbolsEmitted++;
                 // A short trail of three ascending Zs, followed by a breath.

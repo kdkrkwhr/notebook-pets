@@ -50,6 +50,7 @@ namespace NoteBuddy.UnityGame
         private bool floating, slime;
         private float breathPhase, idleBobPhase, movement, bank, reactionTime, careDuration;
         private float stillTime;
+        private float idleTempo = 1f;
         private Vector2 gazeVelocity, tilt, tiltVelocity;
         internal Vector2 Gaze { get; private set; }
         private Reaction reaction;
@@ -95,6 +96,17 @@ namespace NoteBuddy.UnityGame
             ApplyPose();
         }
 
+        internal void StaggerIdle(int actorIndex)
+        {
+            // Stable offsets avoid a synchronized crowd on every arrival. Keep the
+            // user's buddy, turntable and album at their neutral starting pose.
+            float phase = Mathf.Repeat((actorIndex + 1) * .618034f, 1f);
+            breathPhase = phase;
+            idleBobPhase = 1f - phase;
+            stillTime = 13.8f * phase;
+            idleTempo = .88f + .24f * phase;
+        }
+
         public void Step(float dt, Vector3 localPlanarVelocity, float travelSpeed, float strideLength)
         {
             if (!visual || !(dt > 0f)) return;
@@ -116,8 +128,8 @@ namespace NoteBuddy.UnityGame
                 StridePhase = Mathf.Repeat(StridePhase + dt * speed / Mathf.Max(.05f, strideLength), 1f);
             }
             bank = Mathf.Lerp(bank, targetBank, response);
-            breathPhase = Mathf.Repeat(breathPhase + dt * breathsPerSecond, 1f);
-            idleBobPhase = Mathf.Repeat(idleBobPhase + dt * idleBobsPerSecond, 1f);
+            breathPhase = Mathf.Repeat(breathPhase + dt * idleTempo * breathsPerSecond, 1f);
+            idleBobPhase = Mathf.Repeat(idleBobPhase + dt * idleTempo * idleBobsPerSecond, 1f);
             AdvanceReaction(dt);
             LookAround(dt, speed < .01f && reaction == Reaction.None);
             ApplyPose();
@@ -126,7 +138,7 @@ namespace NoteBuddy.UnityGame
         private void LookAround(float dt, bool idle)
         {
             // The eyes lead the head. Keep the first pose neutral for previews and restored saves.
-            stillTime = idle ? Mathf.Repeat(stillTime + dt, 13.8f) : 0f;
+            stillTime = idle ? Mathf.Repeat(stillTime + dt * idleTempo, 13.8f) : 0f;
             Vector2 target = Vector2.zero;
             if (stillTime >= 1.75f && stillTime < 3.2f) target = new Vector2(.88f, .38f);
             else if (stillTime >= 3.2f && stillTime < 3.85f) target = new Vector2(.52f, -.22f);
@@ -152,7 +164,7 @@ namespace NoteBuddy.UnityGame
             // One arc per travelled stride, with compression at contact and stretch at the apex.
             float arc = Mathf.Abs(Mathf.Sin(Mathf.PI * StridePhase));
             HeightAboveGround = Mathf.Max(0f, (floating ? floatHeight : 0f) + idleBob * idle
-                + arc * hopHeight * movement * (1f + .21f * movement) + reactionPose.Height);
+                + arc * hopHeight * Mathf.Sqrt(movement) * (1f + .21f * movement) + reactionPose.Height);
             float contact = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, arc * 3f));
             float pushOff = Mathf.Sin(2f * Mathf.PI * StridePhase) * (1f-arc);
             float stretch = 1f + breath + (apexStretch*arc - landingSquash*contact + .095f*pushOff) * movement

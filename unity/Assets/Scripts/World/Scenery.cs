@@ -156,7 +156,12 @@ namespace NoteBuddy.UnityGame
             else StorybookScenery.Cabin(transform, owned, timber);
         }
 
-        internal void AddFloor(MeshCollider surface) => floors.Add(surface);
+        private MeshCollider villageFloor;
+        internal void AddVillageFloor(MeshCollider surface)
+        {
+            villageFloor = surface;
+            floors.Add(surface);
+        }
 
         internal void IgnoreSampledFloors(CharacterController controller)
         {
@@ -178,6 +183,7 @@ namespace NoteBuddy.UnityGame
                 if (!surface.Raycast(ray, out var hit, nearest) || Vector3.Dot(hit.normal, transform.up) < .65f) continue;
                 nearest = hit.distance;
                 floor.y = transform.InverseTransformPoint(hit.point).y;
+                if (surface == villageFloor) floor.y += VillageLayout.PavingRise(new Vector2(floor.x, -floor.z));
                 normal = transform.InverseTransformDirection(hit.normal);
             }
             return floor;

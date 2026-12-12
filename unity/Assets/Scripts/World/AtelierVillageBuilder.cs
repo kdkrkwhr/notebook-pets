@@ -73,7 +73,7 @@ namespace NoteBuddy.UnityGame
             foreach(var span in new[]{new Vector2(9.70f,22),new Vector2(22,26.5f),new Vector2(26.5f,30.6f)})
                 Strip(terrain,span.x,span.y,-6.60f,7.60f,Moss);
             PlaceMesh("Village ground",terrain,Vector3.zero,true,StorybookScenery.Surface(StorybookScenery.Finish.Meadow,owned));
-            yard.AddFloor(ground);
+            yard.AddVillageFloor(ground);
 
             var market=new DungeonMesh();
             var paving=new DungeonMesh();
@@ -148,17 +148,17 @@ namespace NoteBuddy.UnityGame
             for(int i=0;i<outline.Length;i++)
             {
                 var a=outline[i]; var b=outline[(i+1)%outline.Length];
-                var topA=Vector3.Lerp(a,center,.085f)+Vector3.up*.022f;
-                var topB=Vector3.Lerp(b,center,.085f)+Vector3.up*.022f;
+                var topA=Vector3.Lerp(a,center,.085f)+Vector3.up*VillageLayout.BevelHeight;
+                var topB=Vector3.Lerp(b,center,.085f)+Vector3.up*VillageLayout.BevelHeight;
                 m.Face(a,b,topB,tone*.86f); m.Face(a,topB,topA,tone*.86f);
-                m.Face(center+Vector3.up*.022f,topA,topB,tone);
+                m.Face(center+Vector3.up*VillageLayout.BevelHeight,topA,topB,tone);
             }
         }
 
         private static void PaveStreet(DungeonMesh m,float x,float z,System.Random rng)
         {
             float notch=.042f+.067f*(float)rng.NextDouble();
-            Vector3 Edge(float dx,float dz) => G(x+dx,z+dz)+Vector3.up*.019f;
+            Vector3 Edge(float dx,float dz) => G(x+dx,z+dz)+Vector3.up*VillageLayout.StreetBase;
             var outline=new[]{Edge(-.31f,-.22f+notch),Edge(-.31f+notch,-.225f),Edge(.265f,-.22f),
                 Edge(.312f,-.14f),Edge(.307f,.225f-notch),Edge(.306f-notch,.225f),Edge(-.27f,.22f),Edge(-.311f,.16f)};
             StoneTop(m,outline,Sandstone(rng));
@@ -174,7 +174,7 @@ namespace NoteBuddy.UnityGame
                 {
                     float start=(i+.4f*(band%2)+.016f)*2*Mathf.PI/count;
                     float end=start+.965f*2*Mathf.PI/count;
-                    Vector3 Ring(float a,float r) => p+V(Mathf.Cos(a)*r,.031f,Mathf.Sin(a)*r);
+                    Vector3 Ring(float a,float r) => p+V(Mathf.Cos(a)*r,VillageLayout.PlazaBase,Mathf.Sin(a)*r);
                     var tone=Sandstone(rng);
                     if(band==4 && i%2==0) tone=Color.Lerp(tone,C(130,157,146),.50f);
                     var a=Ring(start,inside);var b=Ring(end,inside);var c=Ring(end,outside);var d=Ring(start,outside);

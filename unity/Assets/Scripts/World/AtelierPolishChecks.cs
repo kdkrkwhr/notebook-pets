@@ -163,6 +163,14 @@ namespace NoteBuddy.UnityGame
             Require(!lamp.enabled && !stars.activeSelf, "A bedside light or stars stayed on at noon");
             var normalSize = camera.orthographicSize;
             var start = world.CurrentPosition;
+            var contact = world.BuddyAnchor.Find("Pet contact shadow");
+            Require(contact && contact.GetComponent<MeshRenderer>().enabled, "No player contact shadow");
+            var contactPaint = contact.GetComponent<MeshRenderer>().sharedMaterial;
+            owner.Add(contactPaint);
+            owner.Add(contact.GetComponent<MeshFilter>().sharedMesh);
+            var initialScale = contact.localScale;
+            var initialAlpha = contactPaint.color.a;
+            var initialFoot = contact.position;
             int commits = 0;
             Require(world.BeginCare("pet", () => { commits++; world.FinishCare(true); }), "Cannot start petting");
             for (int i=0; i<23; i++) yield return null;
@@ -171,6 +179,36 @@ namespace NoteBuddy.UnityGame
             if (!string.IsNullOrEmpty(folder)) AtelierArtChecks.Capture(camera, folder, "pet", report);
             for (int i=0; i<45; i++) yield return null;
             Require(commits == 1 && !world.InteractionBusy, "Presentation changed the number of care requests");
+            if (pass == 0)
+            {
+                foreach (string action in new[] { "play", "sleep", "feed", "snack" })
+                {
+                    int previous = commits;
+                    bool seen = false, spark = false, airborne = false;
+                    var icon = action == "sleep" ? PetCareEffects.Symbol.Sleep : PetCareEffects.Symbol.Note;
+                    Require(world.BeginCare(action, () => { commits++; world.FinishCare(true); }), "Cannot start " + action);
+                    for (int f=0; f<600 && world.InteractionBusy; f++)
+                    {
+                        yield return null;
+                        if (action == "play" && contact.localScale.x < initialScale.x*.90f &&
+                            contactPaint.color.a < initialAlpha*.85f && Vector3.Distance(initialFoot, contact.position) < .001f)
+                            airborne = true;
+                        spark |= effects.ActiveCount(PetCareEffects.Symbol.Spark) > 0;
+                        if (!seen && effects.ActiveCount(icon) > 0)
+                        {
+                            seen = true;
+                            if (!string.IsNullOrEmpty(folder))
+                            {
+                                for (int j=0; j<19; j++) yield return null;
+                                AtelierArtChecks.Capture(camera, folder, action, report);
+                            }
+                        }
+                    }
+                    Require(seen && (action == "sleep" || spark) && (action != "play" || airborne) &&
+                        commits == previous+1 && !world.InteractionBusy,
+                        $"Care feedback {action} seen={seen} spark={spark} airborne={airborne} commits={commits}");
+                }
+            }
             bubble.Thinking();
             for (int i=0; i<14; i++) yield return null;
             if (!string.IsNullOrEmpty(folder)) AtelierArtChecks.Capture(camera, folder, "thinking", report);

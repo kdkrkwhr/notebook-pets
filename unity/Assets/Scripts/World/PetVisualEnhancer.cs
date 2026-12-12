@@ -19,7 +19,7 @@ namespace NoteBuddy.UnityGame
         private Mesh shadowMesh;
         private Material shadowMaterial;
         private Shader petShader;
-        private Vector2 footprint;
+        private float diameter;
         private Vector3 groundNormal = Vector3.up;
         private float clearance;
         private bool shadowVisible;
@@ -37,7 +37,8 @@ namespace NoteBuddy.UnityGame
 
         public void Bind(float footprintWidth, float footprintDepth, int layer, bool showShadow)
         {
-            footprint = new Vector2(Mathf.Max(.01f, footprintWidth), Mathf.Max(.01f, footprintDepth));
+            // Keep the contact circular when a long tail or wings change the bounding box.
+            diameter = Mathf.Sqrt(Mathf.Max(.01f, footprintWidth) * Mathf.Max(.01f, footprintDepth));
             shadowVisible = showShadow;
             if (showShadow && !shadow) CreateShadow();
             if (!shadow) return;
@@ -51,15 +52,22 @@ namespace NoteBuddy.UnityGame
         {
             shadow = new GameObject("Pet contact shadow").transform;
             shadow.SetParent(transform, false);
-            shadow.localPosition = Vector3.up * .01f;
+            shadow.localPosition = Vector3.up * .013f;
+            // A broad penumbra and a smaller umbra share a renderer and the same
+            // radial falloff. Overdraw is confined to the innermost contact patch.
             shadowMesh = new Mesh {
                 name = "Pet shadow plane",
                 vertices = new[] {
-                    new Vector3(-.5f, 0f, -.5f), new Vector3(-.5f, 0f, .5f),
-                    new Vector3(.5f, 0f, .5f), new Vector3(.5f, 0f, -.5f)
+                    new Vector3(-.76f, 0f, -.76f), new Vector3(-.76f, 0f, .76f),
+                    new Vector3(.76f, 0f, .76f), new Vector3(.76f, 0f, -.76f),
+                    new Vector3(-.42f, 0f, -.42f), new Vector3(-.42f, 0f, .42f),
+                    new Vector3(.42f, 0f, .42f), new Vector3(.42f, 0f, -.42f)
                 },
-                uv = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right },
-                triangles = new[] { 0, 1, 2, 0, 2, 3 }
+                uv = new[] {
+                    Vector2.zero, Vector2.up, Vector2.one, Vector2.right,
+                    Vector2.zero, Vector2.up, Vector2.one, Vector2.right
+                },
+                triangles = new[] { 0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7 }
             };
             shadow.gameObject.AddComponent<MeshFilter>().sharedMesh = shadowMesh;
             shadowMaterial = new Material(Resources.Load<Shader>("Hideout/PetContactShadow"));
@@ -82,8 +90,8 @@ namespace NoteBuddy.UnityGame
             clearance = Mathf.Max(0f, worldClearance);
             if (!shadow || !shadowVisible) return;
             float lifted = Mathf.Clamp01(clearance / Mathf.Max(.01f, fadeHeight));
-            float size = footprintScale * Mathf.Lerp(1f, airborneSize, lifted);
-            shadow.localScale = new Vector3(footprint.x * size, 1f, footprint.y * size);
+            float size = diameter * footprintScale * Mathf.Lerp(1f, airborneSize, lifted);
+            shadow.localScale = new Vector3(size, 1f, size);
             var color = shadowColor;
             color.a *= Mathf.Lerp(1f, airborneOpacity, lifted);
             shadowMaterial.color = color;

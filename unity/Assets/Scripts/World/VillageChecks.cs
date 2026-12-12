@@ -80,15 +80,43 @@ namespace NoteBuddy.UnityGame
             var residents = allActors.Except(village.Targets).ToArray();
             Require(village.Targets.Count(s => s.HasActor) == 4 && residents.Length == 2 && residents.All(s => s.HasActor),
                 "Expected four working NPCs and two walking residents.");
+            var actors = allActors.Where(s => s.HasActor).Select(s => s.GetComponentInChildren<RecipeBuddy>()).ToArray();
+            Require(actors.Length == 6 && actors.All(a => a), "Missing resident model");
+            foreach (var actor in actors)
+            {
+                var contact = actor.transform.Find("Pet contact shadow");
+                var floor = actor.GetComponentInParent<Scenery>();
+                var sampled = floor.SampleFloor(actor.transform.parent.localPosition, out var normal);
+                Require(contact && contact.parent == actor.transform && contact.GetComponent<MeshRenderer>().enabled &&
+                    contact.GetComponent<MeshFilter>().sharedMesh.vertexCount == 8 &&
+                    Mathf.Abs(contact.localScale.x-contact.localScale.z) < .0001f &&
+                    Mathf.Abs(actor.transform.position.y - floor.transform.TransformPoint(sampled).y) < .004f &&
+                    Vector3.Dot(contact.up, floor.transform.TransformDirection(normal)) > .999f,
+                    "Unseated resident or contact patch at " + actor.transform.parent.name);
+            }
+            Require(VillageLayout.PavingRise(VillageLayout.Sites[(int)VillageRole.Mayor]) > .05f &&
+                actors.Any(a => a.transform.Find("Pet contact shadow").up.x < -.25f),
+                "Missing plaza or ramp contact");
+            bool independentLooks = false;
             var starts = residents.Select(s => s.Position).ToArray();
             var moved = new bool[residents.Length];
             for (int i = 0; i < 95; i++)
             {
                 yield return null;
+                for (int j=1; j<actors.Length; j++)
+                    independentLooks |= Mathf.Abs(actors[j].Animator.Gaze.x - actors[0].Animator.Gaze.x) > .3f;
                 for (int r = 0; r < moved.Length; r++)
                     moved[r] |= Vector2.Distance(starts[r], residents[r].Position) > .35f;
             }
             Require(moved.All(m => m), "Each resident should actually walk.");
+            foreach (var resident in residents)
+            {
+                var actor = resident.GetComponentInChildren<RecipeBuddy>();
+                Require(Mathf.Abs(actor.transform.localPosition.y - VillageLayout.PavingRise(resident.Position)) < .001f,
+                    "A walking resident lost ground contact");
+            }
+            Require(independentLooks,
+                "The crowd is looking around in lockstep");
             var lights = village.GetComponentsInChildren<Light>();
             var lamps = lights.Where(l => l.name == "Village lantern" || l.name == "Fountain light").ToArray();
             Require(lights.Any(l => l.name == "Amethyst portal light" && l.intensity > 0), "No portal illumination");

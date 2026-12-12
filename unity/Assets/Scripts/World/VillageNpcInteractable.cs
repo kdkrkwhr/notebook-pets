@@ -81,7 +81,16 @@ namespace NoteBuddy.UnityGame
             actor=RecipeBuddy.Spawn(transform,recipe.ToString(),species[kind],0,true,1,"nature");
             actor.transform.localScale=Vector3.one*(kind>=4?.65f:1f);
             actor.Animator.ResetFacing(kind%2==0?-18:12);
+            actor.Animator.StaggerIdle(kind);
+            PlaceActor();
             if(worn[kind].Length>0) actor.Equipment.Apply(new[]{worn[kind]},0);
+        }
+
+        private void PlaceActor()
+        {
+            // The pick box and saved route remain on the nominal terrain, just
+            // like the player. Only the feet and their shadow follow the paving.
+            actor.SetGround(Vector3.up * VillageLayout.PavingRise(position), VillageLayout.Normal(position.x));
         }
 
         private void MakePrompt(Font font,float height)
@@ -232,6 +241,7 @@ namespace NoteBuddy.UnityGame
                 position=Vector2.MoveTowards(position,route[0],.75f*dt);
                 if((position-route[0]).sqrMagnitude<.00001f) {route.RemoveAt(0);if(route.Count==0) rest=1.8f;}
                 transform.localPosition=VillageLayout.Ground(position);
+                PlaceActor();
             }
             var d=position-old;
             actor.Pose(dt,dt>0?new Vector3(d.x,0,-d.y)/dt:Vector3.zero);
