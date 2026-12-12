@@ -4,13 +4,15 @@
 
 공책에 그린 버디가 입체 캐릭터로 태어납니다. 마당 바닥을 클릭하면 버디가 개울을 건너고, 책 지붕 오두막의 현관을 누르면 처음 그린 그림이 걸린 방으로 들어갑니다.
 
-![책 지붕 오두막, 개울과 다리가 있는 마당에 서 있는 버디](unity/Captures/0.7.0/home-ko.jpg)
+**개발판 미리보기** · 마이홈에서 **F6**을 누를 때마다 아침, 낮, 노을, 밤, PC의 현재 시간 순으로 바뀝니다.
 
-현재 개발 빌드의 새 공책에서는 CLI 없이도 버디를 만들고 대화할 수 있습니다. **설정 → AI 연결**에서 기본 모드와 AI 모드를 선택합니다. [기본 모드 설정](unity/Captures/basic-mode/settings-ko.jpg) · [손그림과 사진의 3D 회전 비교](unity/Captures/basic-mode/turntable-ko.jpg)
+![책 지붕 오두막, 개울과 다리가 있는 마당에 서 있는 버디](unity/Captures/diorama/home-ko.png)
 
-기본 테마는 **고요한 밤**입니다. 공방이나 마이홈의 **설정 → 일반 → 테마**에서 원작의 일곱 가지 공책 중 하나를 고를 수 있습니다. [그림 공방에서 일곱 테마 비교](unity/Captures/notebook-themes/comparison-ko.jpg) · [테마 선택 화면](unity/Captures/notebook-themes/themes-ko.jpg) · [고요한 밤의 마이홈](unity/Captures/notebook-themes/home-ko.jpg)
+현재 개발 빌드의 새 공책에서는 CLI 없이도 버디를 만들고 대화할 수 있습니다. **설정 → AI 연결**에서 기본 모드와 AI 모드를 선택합니다. **기본 모드 안내**를 누르면 이 PC에서 처리되는 항목을 확인할 수 있습니다. [기본 모드 설정](unity/Captures/diorama/basic-ko.png) · [손그림과 사진의 3D 회전 비교](unity/Captures/basic-mode/turntable-ko.jpg)
 
-오두막·마당·마을·던전·포토 모드에서는 장소에 따라 음악이 바뀝니다. 설정에서 음악과 효과음 크기를 따로 조절할 수 있습니다. [한국어 소리 설정](unity/Captures/atelier-polish/audio-settings-ko.jpg) · [오두막과 광장의 낮·노을·밤 비교](unity/Captures/atelier-polish/daylight.jpg)
+기본 테마는 **고요한 밤**입니다. 공방이나 마이홈의 **설정 → 일반 → 테마**에서 원작의 일곱 가지 공책 중 하나를 고를 수 있습니다. [이전 버전 그림 공방의 일곱 테마 비교](unity/Captures/notebook-themes/comparison-ko.jpg) · [테마 선택 화면](unity/Captures/diorama/themes-ko.png) · [고요한 밤의 마이홈](unity/Captures/diorama/home-ko.png)
+
+오두막·마당·마을·던전·포토 모드에서는 장소에 따라 음악이 바뀝니다. 설정에서 음악과 효과음 크기를 따로 조절할 수 있습니다. [한국어 소리 설정](unity/Captures/diorama/settings-lower-ko.png) · [노을이 진 마당](unity/Captures/diorama/creek-dusk.png) · [마을 광장](unity/Captures/diorama/square.png) · [통합 검증 보고서](DIORAMA_POLISH_REPORT.md)
 
 **방 꾸미기**에서 실내·마당 가구를 끌어 옮기고 회전할 수 있습니다. 오두막 벽의 그림 액자를 눌러 첫 그림, 진화, 던전 첫 승리와 보관한 대사를 다시 보세요. [조작과 공책 안내](unity/README.md#방-꾸미기와-추억-노트)
 
@@ -33,13 +35,13 @@
 
 | 그림 공방 | 아틀리에 설정 |
 | --- | --- |
-| ![한국어 그림 공방](unity/Captures/0.7.0/birth-ko.jpg) | ![한국어 설정과 공책 데이터 관리](unity/Captures/0.7.0/settings-ko.jpg) |
+| ![한국어 그림 공방](unity/Captures/diorama/birth-ko.png) | ![한국어 설정과 공책 데이터 관리](unity/Captures/diorama/settings-ko.png) |
 
 ## 오두막에서
 
 바닥을 **클릭**하면 버디가 가구와 개울을 피해 걸어갑니다. **드래그**로 시점을 돌리고 **마우스 휠**로 확대·축소할 수 있습니다. 현관이나 이동 버튼을 누르면 마당과 방을 오갑니다. 그림, 버디의 3D 모습과 마지막 위치는 Windows 사용자별로 저장되며, 다음에는 오프라인에서도 같은 버디를 만날 수 있습니다.
 
-![그림을 걸어 둔 작업실에서 러그 위에 서 있는 버디](unity/Captures/0.7.0/workshop.jpg)
+![침대와 책상 옆에 따뜻한 등이 켜진 밤의 작업실](unity/Captures/diorama/workshop-night.png)
 
 아래 돌봄 버튼으로 식사를 차려 주고, 놀아 주거나 재울 수 있습니다. 몸을 클릭하거나 문지르면 쓰다듬습니다. 입력창에서 **보내기**를 누르면 활성 AI가 버디의 최근 대화를 참고해 답하고, 머리 위에 말풍선이 뜹니다.
 
@@ -49,9 +51,9 @@
 
 오른쪽 위에는 수첩·바탕화면·출입문·설정 버튼이 있습니다. 왼쪽 배지에서 포만·친밀 게이지와 코인을 확인하고, 하단 돌봄 버튼이나 대화창을 사용하세요.
 
-실내·마당·마을에서 **H**를 누르면 화면 UI가 사라지고 버디에 초점이 맞습니다. 드래그로 카메라를 돌리고 휠로 구도를 잡으세요. **F9**는 Windows 사진 폴더의 **NoteBuddy Atelier**에 PNG를 저장하고, **H** 또는 **Esc**는 원래 시점으로 돌아갑니다.
+실내·마당·마을에서 **H**를 누르면 화면 UI가 사라지고 버디에 초점이 맞습니다. 드래그로 카메라를 돌리고 휠로 구도를 잡으세요. 개발판에서는 **Q/E**로 화면을 기울이고 **R**로 수평을 맞출 수 있습니다. **F9**는 Windows 사진 폴더의 **NoteBuddy Atelier**에 PNG를 저장하고, **H** 또는 **Esc**는 원래 시점으로 돌아갑니다.
 
-![가로수와 분수가 보이는 마을 광장](unity/Captures/0.7.0/square.jpg)
+![재봉사 루나와 F 키 대화 안내가 보이는 마을 광장](unity/Captures/diorama/luna-ko.png)
 
 아지트의 **성장·탐험 수첩**에서 24종 장식을 입혀 보고, 산책에서 만난 3장 이야기를 이어가며, **오늘의 일과**에서 출석 선물과 퀘스트 보상을 받을 수 있습니다. [착용 부위와 보상 안내](unity/README.md#아이템-도감과-오늘의-일과)
 

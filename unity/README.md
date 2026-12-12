@@ -4,7 +4,7 @@ Windows용 Unity 3D 게임입니다. 공책에 그린 버디를 탄생시키고,
 
 공방이나 마이홈의 **설정 → 일반 → 표시 언어**에서 게임 언어를 바꿀 수 있습니다. 처음에는 Windows 표시 언어를 따르며, 이후에는 마지막 선택을 기억합니다. 버디 이름과 저장한 대화는 작성한 언어로 유지됩니다. [English game guide](../README.md)
 
-**설정 → 일반 → 테마**에서 원작 노트버디의 일곱 가지 공책을 고를 수 있습니다. 처음에는 **고요한 밤**으로 열립니다. 견본을 누르면 공방, 마이홈의 모눈 바탕과 수첩 색이 바로 바뀌며 다음 실행에도 선택을 기억합니다. [테마 선택 화면](Captures/notebook-themes/themes-ko.jpg) · [그림 공방](Captures/notebook-themes/birth-ko.jpg) · [고요한 밤을 적용한 마이홈](Captures/notebook-themes/home-ko.jpg)
+**설정 → 일반 → 테마**에서 원작 노트버디의 일곱 가지 공책을 고를 수 있습니다. 처음에는 **고요한 밤**으로 열립니다. 견본을 누르면 공방, 마이홈의 버튼과 하늘빛, 수첩 색이 바로 바뀌며 다음 실행에도 선택을 기억합니다. [테마 선택 화면](Captures/diorama/themes-ko.png) · [그림 공방](Captures/diorama/birth-ko.png) · [고요한 밤을 적용한 마이홈](Captures/diorama/home-ko.png)
 
 [마을 지도와 던전·산책 몬스터 도감](VILLAGE-AND-ENCOUNTERS.md)
 
@@ -26,11 +26,11 @@ Windows용 Unity 3D 게임입니다. 공책에 그린 버디를 탄생시키고,
 
 ## 실제 플레이 화면
 
-[0.7.0 한국어 홈](Captures/0.7.0/home-ko.jpg) · [아틀리에 설정](Captures/0.7.0/settings-ko.jpg) · [English HUD](Captures/0.7.0/home-en.jpg)
+[개발판 한국어 홈](Captures/diorama/home-ko.png) · [아틀리에 설정](Captures/diorama/settings-ko.png) · [English HUD](Captures/diorama/home-en.png) · [기본 모드 안내](Captures/diorama/basic-ko.png) · [개발판 연출 및 검사 결과](../DIORAMA_POLISH_REPORT.md)
 
-실내·앞마당·마을에서 **H** 또는 **설정 → 사진 모드**로 UI를 숨깁니다. 드래그·휠로 구도를 잡고 **F9**로 사진 폴더의 NoteBuddy Atelier에 PNG를 저장합니다. **H/Esc**는 원래 카메라와 UI를 복원합니다.
+실내·앞마당·마을에서 **H** 또는 **설정 → 사진 모드**로 UI를 숨깁니다. 드래그·휠로 구도를 잡고 **Q/E**로 카메라를 기울입니다. **R**로 수평을 맞추고 **F9**로 사진 폴더의 NoteBuddy Atelier에 PNG를 저장합니다. **H/Esc**는 원래 카메라와 UI를 복원합니다.
 
-오두막·마당·마을·던전·포토 모드 사이를 오가면 음악이 부드럽게 바뀝니다. **설정 → 소리**에서 배경 음악과 효과음의 음량을 각각 조절할 수 있습니다. 발소리는 잔디·나무 바닥·다리에 맞춰 바뀌며, 창문·광장·분수 조명은 PC의 현지 시간을 따릅니다. [오디오 파일과 재생 설정](Assets/Audio/README.md)
+오두막·마당·마을·던전·포토 모드 사이를 오가면 음악이 부드럽게 바뀝니다. **설정 → 소리**에서 배경 음악과 효과음의 음량을 각각 조절할 수 있습니다. 발소리는 잔디·나무 바닥·다리에 맞춰 바뀌며, 창문·광장·분수 조명은 PC의 현지 시간을 따릅니다. 마이홈이나 사진 모드에서 **F6**을 누르면 아침, 낮, 노을, 밤, 현지 시간 순으로 바뀝니다. 미리보기 시간은 공책에 저장되지 않습니다. [오디오 파일과 재생 설정](Assets/Audio/README.md)
 
 조작을 쉬면 버디가 아지트 안에서 짧게 산책합니다. 아래의 **밥 주기**나 **간식 주기**를 누르면 산책을 멈추고 그릇 앞으로 걸어가 먹습니다. 몸을 클릭하거나 문지르면 쓰다듬고, **놀아주기**와 **재우기** 버튼으로도 돌볼 수 있습니다. 왼쪽 위에 포만감과 친밀도가 표시됩니다. 사료 수량과 행동 쿨타임은 공용 Python 엔진이 계산합니다.
 
@@ -55,9 +55,9 @@ Windows판은 URP에서 버디에 부드러운 2단 명암, 가장자리 역광,
 
 | 한국어 공방 | 아틀리에 설정 |
 | --- | --- |
-| ![빈 공책에 그림을 그리는 공방](Captures/0.7.0/birth-ko.jpg) | ![언어와 AI, 공책 데이터 관리](Captures/0.7.0/settings-ko.jpg) |
+| ![빈 공책에 그림을 그리는 공방](Captures/diorama/birth-ko.png) | ![언어와 AI, 공책 데이터 관리](Captures/diorama/settings-ko.png) |
 | **책마당** | **오두막 실내** |
-| ![돌봄과 대화 버튼이 있는 책마당](Captures/0.7.0/home-ko.jpg) | ![햇살이 비치는 작업실](Captures/0.7.0/workshop.jpg) |
+| ![돌봄과 대화 버튼이 있는 책마당](Captures/diorama/home-ko.png) | ![책상에 조명을 켠 밤의 작업실](Captures/diorama/workshop-night.png) |
 
 아래 화면은 Windows 테스트 창 위에 버디를 불러낸 모습입니다. 체크무늬는 뒤에 열린 창에 그려져 있고, 빈 타일을 클릭하면 그 창이 입력을 받습니다.
 

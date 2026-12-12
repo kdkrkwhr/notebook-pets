@@ -6,7 +6,9 @@ Draw a buddy in your notebook and meet it as a 3D character. Click the yard to w
 
 [Download NoteBuddy Atelier for Windows](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [Release notes](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.7.0)
 
-![The English home screen with the cottage, creek, and floating care controls](unity/Captures/0.7.0/home-en.jpg)
+**Development preview** · In the hideout, press **F6** to cycle through morning, noon, sunset, night and local time.
+
+![The English home screen with the cottage, creek, and floating care controls](unity/Captures/diorama/home-en.png)
 
 Open **Decorate** to place and rotate room or garden furniture. The portrait on the cabin wall opens the memory notebook with your original drawing, past evolutions, first guardian victories and saved conversations.
 
@@ -18,11 +20,11 @@ Walks can bring one of the 72 original species and element illustrations to the 
 
 Open **Settings → General → Language** to switch between English and Korean. The first launch follows the Windows display language. Your choice and notebook carry over between launches. Names, drawings and conversations keep their original form.
 
-In the current source build, new notebooks use Basic Mode. You can create a buddy and chat offline, or enable a signed-in CLI under **Settings → AI connection**. [English Basic Mode settings](unity/Captures/basic-mode/settings-en.jpg)
+In the current source build, new notebooks use Basic Mode. You can create a buddy and chat offline, or enable a signed-in CLI under **Settings → AI connection**. Choose **About Basic Mode** to see what runs on your PC. [English Basic Mode settings](unity/Captures/diorama/basic-en.png)
 
-**Settings → General → Theme** offers seven palettes from the original Notebook Pets. Quiet Night is the default. [Theme picker](unity/Captures/notebook-themes/themes-en.jpg) · [Drawing studio](unity/Captures/notebook-themes/birth-en.jpg) · [Home in Quiet Night](unity/Captures/notebook-themes/home-en.jpg)
+**Settings → General → Theme** offers seven palettes from the original Notebook Pets. Quiet Night is the default. [Theme picker](unity/Captures/diorama/themes-en.png) · [Drawing studio](unity/Captures/diorama/birth-en.png) · [Home in Quiet Night](unity/Captures/diorama/home-en.png)
 
-Music follows you between the cottage, yard, village, dungeon and Photo Mode. Adjust the music and effects separately in Settings. [English sound controls](unity/Captures/atelier-polish/audio-settings-en.jpg)
+Music follows you between the cottage, yard, village, dungeon and Photo Mode. Adjust the music and effects separately in Settings. [English sound controls](unity/Captures/diorama/settings-lower-en.png)
 
 ## First play
 
@@ -35,15 +37,15 @@ Music follows you between the cottage, yard, village, dungeon and Photo Mode. Ad
 
 | The sketchbook | Settings |
 | --- | --- |
-| ![English drawing studio](unity/Captures/0.7.0/birth-en.jpg) | ![English General, AI connection and notebook settings](unity/Captures/0.7.0/settings-en.jpg) |
+| ![English drawing studio](unity/Captures/diorama/birth-en.png) | ![English General, AI connection and notebook settings](unity/Captures/diorama/settings-en.png) |
 
 ## In the cottage
 
 Hold **WASD** or the **arrow keys** to steer, or click the ground to walk to a spot. While typing in chat, press **Escape** to return to movement. Your buddy goes around furniture and crosses the creek at the bridge. **Drag** to rotate the camera and **scroll** to zoom. Click the door or use the on-screen door button to walk between the yard and the room. The game saves the drawing, character and last position under your Windows user profile. You can return to the cottage offline.
 
-![Window light falls across the wooden workshop](unity/Captures/0.7.0/workshop.jpg)
+![The bedside lamp and the desk lamp light the cabin at night](unity/Captures/diorama/workshop-night.png)
 
-Use the care buttons to feed your buddy, give a snack, play or put it to bed. Click or rub its body to pet it. Send a message from the chat field to get a reply from your configured AI in a speech bubble above your buddy.
+Use the care buttons to feed your buddy, give a snack, play or put it to bed. Click or rub its body to pet it. Send a message to see a reply in a speech bubble above your buddy. In Basic Mode, replies use the current state of your notebook.
 
 Choose **Desktop** to bring your buddy onto the Windows desktop. Drag to move it. Right-click for food, a snack, chat or **Return Home** to return to the same spot in the cottage.
 
@@ -53,9 +55,9 @@ The upper-right dock holds the journal, desktop, door and settings. The upper-le
 
 ### Taking a photo
 
-Press **H** in the room, yard or village to hide the interface and focus the lens on your buddy. Drag to orbit, scroll to change the framing and press **F9** to save a PNG under **Pictures/NoteBuddy Atelier**. **H** or **Esc** returns to the same camera view. Photo mode is also available in Settings.
+Press **H** in the room, yard or village to hide the interface and focus the lens on your buddy. Drag to orbit and scroll to zoom. In the development build, **Q** and **E** tilt the camera and **R** levels it. Press **F9** to save a PNG under **Pictures/NoteBuddy Atelier**. **H** or **Esc** returns to the same camera view. Photo mode is also available in Settings.
 
-![The village square with its fountain, market stalls and roadside plantings](unity/Captures/0.7.0/square.jpg)
+![The village square with its fountain, market stalls and roadside plantings](unity/Captures/diorama/square.png)
 
 [Photo example, rendering settings and Windows checks](unity/ART-AND-HUD.md)
 
