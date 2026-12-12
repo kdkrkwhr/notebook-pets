@@ -46,19 +46,22 @@ namespace NoteBuddy.UnityGame
             return new State { Start = start, Frame = -1 };
         }
 
-        internal static float Bounce(float elapsed, float strength)
+        internal static float Bounce(float elapsed, float strength, bool snapScale = false)
         {
             if (elapsed < 0 || elapsed >= .4f) return 1f;
-            return 1f - strength * Mathf.Exp(-11f*elapsed) * Mathf.Cos(23f*elapsed);
+            float scale = 1f - strength * Mathf.Exp(-11f*elapsed) * Mathf.Cos(23f*elapsed);
+            // The text-heavy spread would otherwise draw at new scales on every open.
+            // Limit its scale error to 1/2048 while keeping the original easing and duration.
+            return snapScale ? Mathf.Round(scale * 1024f) / 1024f : scale;
         }
 
-        internal Scope Panel(string id, Rect bounds, float strength = .068f)
+        internal Scope Panel(string id, Rect bounds, float strength = .068f, bool snapScale = false)
         {
             if (Event.current.type != EventType.Repaint) return default;
             var state = Read(id, Time.unscaledTime);
             state.Frame = Time.frameCount;
             states[id] = state;
-            return new Scope(bounds.center, Bounce(Time.unscaledTime - state.Start, strength));
+            return new Scope(bounds.center, Bounce(Time.unscaledTime - state.Start, strength, snapScale));
         }
 
         internal Scope Button(string id, Rect bounds, bool enabled)

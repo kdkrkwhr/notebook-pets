@@ -51,7 +51,7 @@ namespace NoteBuddy.UnityGame
             var left = new Rect(spread.x, spread.y, stacked ? width : width*.46f, stacked ? height*.43f : height);
             var right = stacked ? new Rect(left.x, left.yMax, width, height-left.height) :
                 new Rect(left.xMax,left.y,width-left.width,height);
-            using var motion = motions.Panel("spec.spread", spread, .04f);
+            using var motion = motions.Panel("spec.spread", spread, .04f, snapScale: true);
             DrawBinding(spread, left, right, stacked);
             DrawSpecOverview(Inset(left, stacked ? 13 : 26), stacked);
             DrawSpecPages(Inset(right, stacked ? 13 : 26), stacked);

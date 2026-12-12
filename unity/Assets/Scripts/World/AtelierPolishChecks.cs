@@ -96,6 +96,18 @@ namespace NoteBuddy.UnityGame
             Require(Array.TrueForAll(samples, clip => !clip), "Generated clips survived their owner");
             Require(AtelierMotion.Bounce(0,.1f) < 1 && AtelierMotion.Bounce(.13f,.1f) > 1 &&
                 AtelierMotion.Bounce(.5f,.1f) == 1, "Missing bounce or unstable final size");
+            // Reopening the spread at different frame times must reuse text scales.
+            var scales = new HashSet<float>();
+            for (int i = 0; i <= 4000; ++i)
+            {
+                float elapsed = i / 10000f;
+                float scale = AtelierMotion.Bounce(elapsed, .04f, snapScale: true);
+                Require(Mathf.Abs(scale - AtelierMotion.Bounce(elapsed, .04f)) <= 1f / 2048,
+                    "The spread moved too far from its opening curve");
+                scales.Add(scale);
+            }
+            Require(scales.Count <= 52 && AtelierMotion.Bounce(.4f, .04f, snapScale: true) == 1f,
+                $"Expected at most 52 spread scales and an exact resting size, got {scales.Count} scales");
             var counter = new AtelierMotion.Counter();
             counter.Sync(11);
             counter.Sync(68);
