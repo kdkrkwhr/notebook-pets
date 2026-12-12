@@ -67,7 +67,8 @@ namespace NoteBuddy.UnityGame
         }
         private string[] equipmentIds;
         private Texture2D drawing;
-        private Material bookPaper, markerPaint;
+        private DioramaSky sky;
+        private Material markerPaint;
         private GameObject marker;
         private Mesh markerMesh;
         private readonly List<Vector2> route = new List<Vector2>();
@@ -195,15 +196,10 @@ namespace NoteBuddy.UnityGame
             sun.shadowBias = .035f; sun.shadowNormalBias = .12f;
 
             visuals = AtelierVisualMaster.Attach(view, sun);
-            stage = GameObject.CreatePrimitive(PrimitiveType.Plane).transform;
-            stage.name = "공책 배경";
-            stage.SetParent(transform,false);
-            stage.localScale = Vector3.one*75;
-            Destroy(stage.GetComponent<Collider>());
-            bookPaper = new Material(Resources.Load<Shader>("Hideout/Backdrop"));
-            var floor = stage.GetComponent<MeshRenderer>();
-            floor.sharedMaterial = bookPaper;
-            floor.shadowCastingMode = ShadowCastingMode.Off;
+            stage = new GameObject("Diorama backdrop").transform;
+            stage.SetParent(transform, false);
+            sky = stage.gameObject.AddComponent<DioramaSky>();
+            sky.Bind(view);
             marker = new GameObject("목적지");
             marker.transform.SetParent(transform,false);
             markerMesh = MakeRing();
@@ -216,14 +212,9 @@ namespace NoteBuddy.UnityGame
 
         internal void RefreshNotebookBackdrop()
         {
-            if (!view || !bookPaper) return;
+            if (!view || !sky) return;
             var theme = NotebookTheme.Current;
-            // The home camera tone-maps its paper plane as well as its meshes. Lift dark
-            // paper toward its own frame color so the ruling survives the toe of the curve.
-            float lift = .65f * (1f - theme.Page.maxColorComponent);
-            bookPaper.SetVector("_Paper", Color.Lerp(theme.Paper, theme.Frame, lift));
-            bookPaper.SetVector("_Page", Color.Lerp(theme.Page, theme.Frame, lift * .72f));
-            bookPaper.SetVector("_Grid", Color.Lerp(theme.Grid, theme.Frame, lift));
+            sky.SetZone(Zone == "yard");
             if (desktop) homeBackground = theme.Page;
             else view.backgroundColor = theme.Page;
         }
@@ -791,6 +782,7 @@ namespace NoteBuddy.UnityGame
             float t = (Time.unscaledTime - lightTransition) / .85f;
             daylight = t >= 1 ? target : AtelierDaylight.Blend(previousLight, target, t);
             visuals.SetDaylight(daylight);
+            sky.SetDaylight(daylight);
             if (village) village.SetDaylight(daylight);
             nextLightUpdate = Time.unscaledTime + (t >= 1 ? .5f : 0);
         }
@@ -978,7 +970,6 @@ namespace NoteBuddy.UnityGame
             DisposeHousing();
             if (desktopPaperPaint) Destroy(desktopPaperPaint);
             if (desktopPaperMesh) Destroy(desktopPaperMesh);
-            if (bookPaper) Destroy(bookPaper);
             if (markerPaint) Destroy(markerPaint);
             if (markerMesh) Destroy(markerMesh);
         }

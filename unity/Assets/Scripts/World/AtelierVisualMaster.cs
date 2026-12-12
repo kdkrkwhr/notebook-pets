@@ -21,7 +21,7 @@ namespace NoteBuddy.UnityGame
         private float dayExposure, originalVignette;
         private bool vignetteWasOverridden;
         private GameObject windowLight;
-        private Light windowFill;
+        private Light windowFill, readingLamp, deskLamp;
         private AtelierDaylight daylight;
         private Material beamMaterial, dustMaterial, aperture;
         private Color originalSunColor;
@@ -122,6 +122,10 @@ namespace NoteBuddy.UnityGame
             }
             if (windowFill && indoors)
             {
+                float warmth = daylight.LanternGlow;
+                readingLamp.enabled = deskLamp.enabled = warmth > .001f;
+                readingLamp.intensity = warmth * 5.6f;
+                deskLamp.intensity = warmth * 2.2f;
                 windowFill.color = daylight.WindowTint;
                 windowFill.intensity = 4.2f * daylight.WindowIntensity;
                 var beam = daylight.WindowTint;
@@ -210,7 +214,24 @@ namespace NoteBuddy.UnityGame
             fill.intensity = 4.2f;
             fill.cullingMask = 1 << room.gameObject.layer;
             fill.shadows = LightShadows.None;
+            // Place bulbs below the two shades in the baked workshop. Both belong
+            // to the window rig so they disappear in the yard and on the desktop.
+            readingLamp = Bulb("Bedside lamp", new Vector3(-1.40f, 1.61f, 2.32f), 4.8f);
+            deskLamp = Bulb("Writing lamp", new Vector3(1.37f, 1.55f, 2.2f), 3.2f);
             BuildDust(travel, facing);
+
+            Light Bulb(string label, Vector3 localPoint, float range)
+            {
+                var light = new GameObject(label).AddComponent<Light>();
+                light.transform.SetParent(windowLight.transform, false);
+                light.transform.localPosition = localPoint - source;
+                light.type = LightType.Point;
+                light.shadows = LightShadows.None;
+                light.color = new Color(1f,.72f,.39f);
+                light.range = range;
+                light.cullingMask = fill.cullingMask;
+                return light;
+            }
         }
 
         private void BuildDust(Vector3 travel, Quaternion facing)

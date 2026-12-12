@@ -65,9 +65,9 @@ namespace NoteBuddy.UnityGame
             string report = Path.Combine(dir, "timing.csv");
             File.WriteAllText(report, "scene,width,height,median_ms,p95_ms,visible_renderers\n");
             Debug.Log("Art checks on " + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceType);
-            var zones = new[] { "yard", "room", "yard" };
-            var labels = new[] { "creek", "workshop", "square" };
-            var positions = new[]{ new HideoutPaths(true).Spawn, new HideoutPaths(false).Spawn, new Vector2(16.1f, -.5f) };
+            var zones = new[] { "yard", "room", "yard", "yard" };
+            var labels = new[] { "creek", "workshop", "square", "portal" };
+            var positions = new[]{ new HideoutPaths(true).Spawn, new HideoutPaths(false).Spawn, new Vector2(16.1f, -.5f), new Vector2(25.7f, -.70f) };
             world.CanWander = () => false;
 #if !ATELIER_BASELINE
             world.LightingHour = () => 12f;

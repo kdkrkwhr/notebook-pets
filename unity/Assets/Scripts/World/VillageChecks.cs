@@ -89,7 +89,12 @@ namespace NoteBuddy.UnityGame
                     moved[r] |= Vector2.Distance(starts[r], residents[r].Position) > .35f;
             }
             Require(moved.All(m => m), "Each resident should actually walk.");
-            var lamps = village.GetComponentsInChildren<Light>();
+            var lights = village.GetComponentsInChildren<Light>();
+            var lamps = lights.Where(l => l.name == "Village lantern" || l.name == "Fountain light").ToArray();
+            Require(lights.Any(l => l.name == "Amethyst portal light" && l.intensity > 0), "No portal illumination");
+            var accents = village.GetComponentsInChildren<ParticleSystem>();
+            foreach (var label in new[] { "Lantern halos and moths", "Portal stardust", "Fountain spray", "Portal motes" })
+                Require(accents.Any(effect => effect.name == label && effect.particleCount > 0), "Missing effect " + label);
             Require(lamps.Count(l=>l.name=="Village lantern") == 5 && lamps.Count(l=>l.name=="Fountain light")==1,"Missing plaza lights.");
             foreach(float hour in new[]{0f,5f,6.5f,8f,12f,17f,18.25f,20f,24f})
             {

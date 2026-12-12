@@ -18,7 +18,11 @@ namespace NoteBuddy.UnityGame
         private Font font;
         private Light fountainLight;
         private readonly System.Random ambience = new System.Random(816);
-        private AtelierMotes glints, fireflies;
+        private AtelierMotes glints, fireflies, lanterns, portalSparks;
+        private float lightLevel, lampDelay, portalDelay;
+        private Vector3 portalCenter;
+        private Light portalLight;
+        private Material portalPaint;
         private float night, sparkleDelay, fireflyDelay;
         private MeshRenderer plazaGlow;
         private static readonly Color Wood = C(120,84,63), Rail = C(181,133,89), Leaf = C(81,137,101),
@@ -55,6 +59,8 @@ namespace NoteBuddy.UnityGame
             paint=StorybookScenery.Surface(StorybookScenery.Finish.Timber,owned);
             glints = AtelierMotes.Create(transform, "Creek and fountain glints", 48);
             fireflies = AtelierMotes.Create(transform, "Creek fireflies", 32, true);
+            lanterns = AtelierMotes.Create(transform, "Lantern halos and moths", 72);
+            portalSparks = AtelierMotes.Create(transform, "Portal stardust", 40, true);
             glow=new Material(Resources.Load<Shader>("Hideout/PetLit"));
             glow.SetColor("_BaseColor",new Color(.59f,1f,.97f)); owned.Add(glow);
             var spark=new DungeonMesh(); spark.Gem(Vector3.zero,.72f,1,.72f,Color.white);
@@ -379,16 +385,27 @@ namespace NoteBuddy.UnityGame
                 m.Gem(q+V(0,0,-.24f),.082f,.12f,.066f,Aqua);
             }
             foreach(int s in new[]{-1,1}) m.Block(p+V(s, .59f,0),.3f,1.04f,.43f,C(91,95,127));
+            portalCenter = p + V(0,1.16f,-.26f);
+            portalLight = new GameObject("Amethyst portal light").AddComponent<Light>();
+            portalLight.transform.SetParent(transform, false);
+            portalLight.transform.localPosition = portalCenter;
+            portalLight.type = LightType.Point;
+            portalLight.color = C(192, 126, 255);
+            portalLight.range = 3.5f;
+            portalLight.shadows = LightShadows.None;
+            portalPaint = new Material(glow);
+            portalPaint.SetColor("_BaseColor", new Color(1.18f,.74f,1.62f));
+            owned.Add(portalPaint);
             var veil=new DungeonMesh();
             for(int i=0;i<32;i++)
             {
                 Vector3 Edge(int j) { float a=j*Mathf.PI/16; return V(.84f*Mathf.Cos(a),1.12f+.98f*Mathf.Sin(a),0); }
-                veil.Face(V(0,1.16f,-.09f),Edge(i+1),Edge(i),Color.Lerp(Teal,Aqua,.5f+.5f*Mathf.Sin(i*.6f)));
-                veil.Face(V(0,1.16f,.09f),Edge(i),Edge(i+1),Aqua);
+                veil.Face(V(0,1.16f,-.09f),Edge(i+1),Edge(i),Color.Lerp(C(91,51,177),C(208,137,247),.5f+.5f*Mathf.Sin(i*.6f)));
+                veil.Face(V(0,1.16f,.09f),Edge(i),Edge(i+1),C(168,113,237));
             }
             var portal=PlaceMesh("Portal light",veil,p);
             var shimmer=Scenery.Paint(); owned.Add(shimmer); Scenery.Transparent(shimmer);
-            shimmer.SetColor("_Tint",new Color(.84f,.96f,1,.66f)); portal.sharedMaterial=shimmer;
+            shimmer.SetColor("_Tint",new Color(1f,.86f,1.2f,.82f)); portal.sharedMaterial=shimmer;
             Spray("Portal motes",p+V(0,.22f,-.15f),true);
         }
 
@@ -404,7 +421,15 @@ namespace NoteBuddy.UnityGame
             var shape=sys.shape; shape.shapeType=ParticleSystemShapeType.Cone; shape.radius=portal?.68f:.05f; shape.angle=portal?7:20;
             var emission=sys.emission; emission.rateOverTime=portal?15:31;
             var renderer=sys.GetComponent<ParticleSystemRenderer>();renderer.renderMode=ParticleSystemRenderMode.Mesh;
-            renderer.mesh=fleck; renderer.sharedMaterial=glow; renderer.shadowCastingMode=ShadowCastingMode.Off;
+            renderer.mesh=fleck; renderer.sharedMaterial=portal ? portalPaint : glow;
+            renderer.shadowCastingMode=ShadowCastingMode.Off;
+            main.prewarm = true;
+            var size = sys.sizeOverLifetime;
+            size.enabled = true;
+            var curve = portal ? new AnimationCurve(new Keyframe(0,.1f), new Keyframe(.32f,1.35f),
+                new Keyframe(.53f,.28f),new Keyframe(.73f,1.12f),new Keyframe(1,0)) :
+                new AnimationCurve(new Keyframe(0,.4f),new Keyframe(.28f,1.25f),new Keyframe(.83f,.74f),new Keyframe(1,0));
+            size.size = new ParticleSystem.MinMaxCurve(1, curve);
             sys.Play();
         }
 
@@ -414,6 +439,7 @@ namespace NoteBuddy.UnityGame
         {
             if (!glints) return;
             float dt = Mathf.Min(Time.deltaTime, .1f);
+            LightMotes(dt);
             sparkleDelay -= dt;
             if (sparkleDelay <= 0)
             {
@@ -442,20 +468,52 @@ namespace NoteBuddy.UnityGame
             }
         }
 
+        private void LightMotes(float dt)
+        {
+            portalDelay -= dt;
+            if (portalDelay <= 0)
+            {
+                portalDelay = Sample(.06f, .12f);
+                float angle = Sample(0, Mathf.PI*2);
+                var rim = new Vector3(.88f*Mathf.Cos(angle), .97f*Mathf.Sin(angle), -.03f);
+                portalSparks.Emit(portalCenter + rim, Vector3.up*.32f + .12f*rim,
+                    new Color(.87f,.57f,1,.94f), Sample(.09f,.19f), Sample(.8f,1.45f));
+                portalSparks.Emit(portalCenter, Vector3.up*.12f, new Color(.67f,.39f,.98f,.105f), 1.3f, .62f);
+            }
+            if (portalLight) portalLight.intensity = 1.9f + .44f*Mathf.Sin(Time.time*2.6f) + lightLevel;
+            lampDelay -= dt;
+            if (lampDelay > 0) return;
+            lampDelay = .22f;
+            foreach (var lamp in lamps)
+            {
+                var bulb = lamp.transform.localPosition + Vector3.up * .13f;
+                if (lightLevel > .02f)
+                {
+                    lanterns.Emit(bulb, Vector3.zero, new Color(1f,.68f,.27f,.29f*lightLevel), 1.42f, .81f);
+                    lanterns.Emit(bulb, Vector3.zero, new Color(1f,.87f,.53f,.56f*lightLevel), .61f, .78f);
+                }
+                float a = Sample(0, Mathf.PI*2);
+                var point = bulb + new Vector3(.43f*Mathf.Sin(a), Sample(-.59f,.16f), .34f*Mathf.Cos(a));
+                var drift = new Vector3(.24f*Mathf.Cos(a), .22f, -.21f*Mathf.Sin(a));
+                lanterns.Emit(point, drift, new Color(1f,.9f,.43f,.20f+.73f*lightLevel), Sample(.045f,.11f), 1.3f);
+            }
+        }
+
         internal bool GroundHit(Ray ray,out RaycastHit hit) => ground.Raycast(ray,out hit,200f);
 
         internal void SetDaylight(AtelierDaylight value)
         {
             night = value.Night;
+            lightLevel = value.LanternGlow;
             float glow = value.LanternGlow;
             foreach (var lamp in lamps)
             {
-                lamp.intensity = 2.9f * glow;
+                lamp.intensity = 4.35f * glow;
                 lamp.enabled = glow > .001f;
             }
             plazaGlow.enabled = glow > .001f;
             plazaGlow.sharedMaterial.SetFloat("_Strength", 1.55f*glow);
-            fountainLight.intensity = 1.9f * glow;
+            fountainLight.intensity = 2.5f * glow;
             fountainLight.enabled = glow > .001f;
         }
 

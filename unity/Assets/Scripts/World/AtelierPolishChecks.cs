@@ -139,6 +139,28 @@ namespace NoteBuddy.UnityGame
             owner.AddRange(grade.profile.components);
             yield return null;
 
+            var sky = root.GetComponentInChildren<DioramaSky>();
+            Require(sky && !sky.GetComponentInChildren<Collider>(), "Sky interferes with floor picking");
+            var dome = sky.transform.Find("Sky dome").GetComponent<MeshRenderer>();
+            var gradient = (Texture2D)dome.sharedMaterial.mainTexture;
+            Require(gradient.GetPixel(0, 0) != gradient.GetPixel(0, gradient.height/2) &&
+                gradient.GetPixel(0, gradient.height-1) != gradient.GetPixel(0, gradient.height/2), "Flat sky");
+            owner.Add(gradient);
+            foreach (var renderer in sky.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+                if (!owner.Contains(mesh)) owner.Add(mesh);
+                if (!owner.Contains(renderer.sharedMaterial)) owner.Add(renderer.sharedMaterial);
+            }
+            var master = camera.GetComponent<AtelierVisualMaster>();
+            master.SetDaylight(AtelierDaylight.At(22));
+            var lamp = Array.Find(root.GetComponentsInChildren<Light>(), l => l.name == "Bedside lamp");
+            sky.SetDaylight(AtelierDaylight.At(22));
+            var stars = sky.transform.Find("Night sky").gameObject;
+            Require(lamp && lamp.enabled && lamp.intensity > 0 && stars.activeSelf, "Missing room or sky lighting");
+            master.SetDaylight(default);
+            sky.SetDaylight(default);
+            Require(!lamp.enabled && !stars.activeSelf, "A bedside light or stars stayed on at noon");
             var normalSize = camera.orthographicSize;
             var start = world.CurrentPosition;
             int commits = 0;
