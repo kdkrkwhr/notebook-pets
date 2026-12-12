@@ -18,6 +18,7 @@ Shader "NoteBuddy/Storybook Surface"
         TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
         CBUFFER_START(UnityPerMaterial)
             float _Finish, _Cutoff, _Cull;
+            float4 _RoundPane, _WindowRay, _WindowLight, _ReadingLamp, _WritingLamp;
         CBUFFER_END
         struct Attributes { float3 pos:POSITION; half3 normal:NORMAL; float2 uv:TEXCOORD0; half4 color:COLOR; };
         struct Varyings { float4 pos:SV_POSITION; float3 world:TEXCOORD0; half3 normal:TEXCOORD1;
@@ -60,6 +61,8 @@ Shader "NoteBuddy/Storybook Surface"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile_local_fragment _ WORKSHOP_LIGHT
+            #include "WorkshopLight.hlsl"
             half4 Fragment(Varyings i):SV_Target
             {
                 half3 tex=BrushSample(i).rgb;
@@ -126,7 +129,7 @@ Shader "NoteBuddy/Storybook Surface"
                         light+=lamp.color*lamp.distanceAttenuation*saturate(dot(n,lamp.direction))*.30h;
                     }
                 #endif
-                return half4(brush*light,1);
+                return half4(WorkshopLight(p, n, brush, light, i.uv), 1);
             }
             ENDHLSL
         }

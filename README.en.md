@@ -6,7 +6,7 @@ Draw or upload a picture and raise your buddy in a 3D cottage or on your Windows
 
 [Download the latest public Windows installer](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [SHA-256 checksum](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256) · [All releases](https://github.com/kdkrkwhr/notebook-pets/releases)
 
-**Development preview** · In the hideout, press **F6** to cycle through morning, noon, sunset, night and local time.
+**Development preview** · In the hideout, press **F6** to cycle through morning, noon, sunset, night and local time. [Compare the workshop at noon and at night](unity/Captures/workshop-light/README.md#english)
 
 ![Home and care controls in English in the Windows game](unity/Captures/diorama/home-en.png)
 

@@ -15,6 +15,25 @@ namespace NoteBuddy.UnityGame
         internal static readonly Vector3 Desk = new Vector3(0,0,.50f);
         internal static readonly Vector3 Chest = new Vector3(.415f,0,0);
         internal static readonly Vector3 Shelf = Wall + Vector3.right*.18f;
+        // Lower rims of the existing shades in room.bytes, including the furniture offsets.
+        internal static readonly Vector3 ReadingLamp = Bedside + new Vector3(-1.40f, 1.68f, 2.32f);
+        internal static readonly Vector3 WritingLamp = Desk + new Vector3(1.49f, 1.71f, 2.41f);
+
+        // As with the grass blades, untextured geometry can use UV0 for paint data.
+        // Tag only the fixture meshes. The bookcase sits inside the linen shade's radius.
+        internal static void MarkLamps(string path, Vector3[] points, Vector2[] uv)
+        {
+            bool linen = path.StartsWith("room/독서등/", StringComparison.Ordinal);
+            bool enamel = path.StartsWith("room/그림 그리는 책상/", StringComparison.Ordinal);
+            for (int i = 0; i < uv.Length; i++)
+            {
+                uv[i] = Vector2.zero;
+                if (linen && points[i].y >= ReadingLamp.y - .01f)
+                    uv[i].x = 1f - Mathf.Clamp01((points[i].y - ReadingLamp.y) / .54f) * .74f;
+                if (enamel && (points[i] - WritingLamp).sqrMagnitude < .08f)
+                    uv[i].y = 1f;
+            }
+        }
 
         internal static void Arrange(string path, Vector3[] points, Vector3[] normals)
         {

@@ -18,6 +18,7 @@ Shader "NoteBuddy/Painted"
         CBUFFER_START(UnityPerMaterial)
             half4 _Tint;
             half _Cutoff;
+            float4 _RoundPane, _WindowRay, _WindowLight, _ReadingLamp, _WritingLamp;
         CBUFFER_END
         struct Attributes { float3 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; half4 paint : COLOR; };
         struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1;
@@ -54,6 +55,8 @@ Shader "NoteBuddy/Painted"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile_local_fragment _ WORKSHOP_LIGHT
+            #include "WorkshopLight.hlsl"
             half4 Fragment(Varyings input) : SV_Target
             {
                 half4 albedo = Paint(input);
@@ -70,7 +73,7 @@ Shader "NoteBuddy/Painted"
                         light += lamp.color * lamp.distanceAttenuation * saturate(dot(n,lamp.direction)) * .3h;
                     }
                 #endif
-                return half4(albedo.rgb * light, albedo.a);
+                return half4(WorkshopLight(input.positionWS, n, albedo.rgb, light, half2(0, 0)), albedo.a);
             }
             ENDHLSL
         }

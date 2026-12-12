@@ -43,7 +43,9 @@ Music follows you between the cottage, yard, village, dungeon and Photo Mode. Ad
 
 Hold **WASD** or the **arrow keys** to steer, or click the ground to walk to a spot. While typing in chat, press **Escape** to return to movement. Your buddy goes around furniture and crosses the creek at the bridge. **Drag** to rotate the camera and **scroll** to zoom. Click the door or use the on-screen door button to walk between the yard and the room. The game saves the drawing, character and last position under your Windows user profile. You can return to the cottage offline.
 
-![The bedside lamp and the desk lamp light the cabin at night](unity/Captures/diorama/workshop-night.png)
+![Sprout in the workshop at night, with a warm bedside shade and light falling on the open book](unity/Captures/workshop-light/en-night.png)
+
+[Compare the development build at noon and at night](unity/Captures/workshop-light/README.md#english)
 
 Use the care buttons to feed your buddy, give a snack, play or put it to bed. Click or rub its body to pet it. Send a message to see a reply in a speech bubble above your buddy. In Basic Mode, replies use the current state of your notebook.
 

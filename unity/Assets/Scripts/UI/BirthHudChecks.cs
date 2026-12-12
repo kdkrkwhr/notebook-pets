@@ -198,6 +198,7 @@ namespace NoteBuddy.UnityGame
                 hudStep = "H from home";
                 HudExpect(world.HandlePhotoKey(KeyCode.H) && world.PhotoActive, "H did not enter photo mode.");
                 HudExpect(world.HandlePhotoKey(KeyCode.H) && !world.PhotoActive, "H did not return to the HUD.");
+                await CheckWorkshopHud(language);
                 await PressHud("settings.open");
                 settingsScroll.y = 570;
                 await PressHud("settings.reset");
@@ -323,6 +324,60 @@ namespace NoteBuddy.UnityGame
             await ProbeUntil(() => !hudMeasureCaptions);
             HudExpect(hudCaptionError == null, hudCaptionError);
             await CaptureHud("home-" + language);
+        }
+
+        private async Task CheckWorkshopHud(string language)
+        {
+            if (world.Zone == "yard") await PressHud("door");
+            hudStep = "pick the workshop drawing";
+            await ProbeUntil(() => world.Zone == "room" && InteractionFree && !IsBusy && !world.InteractionBusy);
+            HudExpect(world.TryMemoryScreenPoint(out var pixel), "The first drawing is outside the workshop view.");
+            world.Pick(pixel);
+            await ProbeUntil(() => adventurePanel == "memories" && !memoryLoading);
+            HudExpect(memoryBook != null && memoryPage == 0 && !memoryRecent && string.IsNullOrEmpty(memoryError),
+                "The wall frame did not open the first drawing.");
+            await PressHud("memories.home");
+            await ProbeUntil(() => !AdventureOpen && !IsBusy);
+
+            // Exercise the real animation and camera in the isolated player. This
+            // probe never submits a project, runs a CLI or grants work rewards.
+            var hour = world.LightingHour;
+            world.SetActivityPaused(true);
+            var origin = world.CurrentPosition;
+            try
+            {
+                hudStep = "walk to the desk";
+                world.LightingHour = () => 12f;
+                world.BeginSpecWork("generating_spec");
+                await ProbeUntil(() => world.WorkArrived && world.WorkSeconds > 1.25f);
+                var desk = world.CurrentPosition;
+                HudExpect(world.WorkWalkable && desk.y < -1.7f, "Could not reach the writing desk.");
+                await CaptureHud("desk-" + language);
+                world.PresentSpecWhenReady("spec_ready", false);
+                await ProbeUntil(() => world.SpecPresented);
+                HudExpect(world.WorkWalkable && world.WorkPose == "spec_ready", "Book presentation failed.");
+                await CaptureHud("present-" + language);
+
+                hudStep = "walk to the workbench";
+                world.LightingHour = () => 23f;
+                world.BeginSpecWork("executing_spec");
+                await ProbeUntil(() => world.WorkArrived && world.WorkSeconds > 1.25f);
+                var bench = world.CurrentPosition;
+                HudExpect(world.WorkWalkable && bench.x > 2.2f && bench.y > .85f, "Could not reach the workbench.");
+                await CaptureHud("bench-" + language);
+                world.PresentSpecWhenReady("execution_done", false);
+                await ProbeUntil(() => world.SpecPresented);
+                HudExpect(world.WorkWalkable && world.WorkPose == "execution_done", "Result presentation failed.");
+                Debug.Log($"Workshop route ({language}) from {origin} via desk {desk}, bench {bench} to {world.CurrentPosition}.");
+            }
+            finally
+            {
+                world.LightingHour = hour;
+                world.SetActivityPaused(false);
+            }
+            HudExpect(world.WorkPose.Length == 0 && world.CurrentPosition == origin, "Work changed the home position.");
+            await PressHud("door");
+            await ProbeUntil(() => world.Zone == "yard" && !world.InteractionBusy && !IsBusy);
         }
 
         private void CheckDesktopPresentation(bool paper)

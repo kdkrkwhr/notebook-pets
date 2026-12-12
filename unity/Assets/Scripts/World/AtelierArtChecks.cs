@@ -139,6 +139,10 @@ namespace NoteBuddy.UnityGame
                     sum+=lum; squares+=lum*lum; samples++;
                 }
                 File.WriteAllBytes(Path.Combine(dir,label+".png"),frame.EncodeToPNG());
+#if !ATELIER_BASELINE
+                if (label == "workshop" || label == "workshop-night")
+                    CheckWorkshopLighting(camera, colors, label == "workshop-night");
+#endif
                 double variance = squares/(double)samples-Math.Pow(sum/(double)samples,2);
                 if (missing>8 || variance<50)
                     throw new InvalidOperationException($"Blank or broken shader in {label} ({missing} pink pixels, variance {variance:F2}).");
@@ -154,6 +158,35 @@ namespace NoteBuddy.UnityGame
                 UnityEngine.Object.Destroy(frame);
                 UnityEngine.Object.Destroy(pixel);
             }
+        }
+
+        // Sample the authored glass, linen shade and open notebook in the gameplay view.
+        // Average a small patch to tolerate grain, dust and antialiasing.
+        private static void CheckWorkshopLighting(Camera camera, Color32[] pixels, bool night)
+        {
+            Color Sample(Vector3 position)
+            {
+                var p = camera.WorldToViewportPoint(camera.transform.parent.TransformPoint(position));
+                int x = Mathf.RoundToInt(p.x * Width), y = Mathf.RoundToInt(p.y * Height);
+                if (x < 4 || x >= Width-4 || y < 4 || y >= Height-4)
+                    throw new InvalidOperationException("Workshop light outside the frame.");
+                Color sum = Color.clear;
+                for (int j = -4; j <= 4; j++)
+                    for (int i = -4; i <= 4; i++) sum += (Color)pixels[(y+j)*Width+x+i];
+                return sum / 81f;
+            }
+            var glass = Sample(new Vector3(-4.73f, 2.43f, .55f));
+            var quilt = Sample(AtelierRoom.Bedside + new Vector3(-2.89f, 1.026f, .28f));
+            var shade = Sample(AtelierRoom.ReadingLamp + new Vector3(.13f, .22f, -.31f));
+            var page = Sample(AtelierRoom.Desk + new Vector3(2.22f, 1.14f, 2.26f));
+            // Look under the left half of the desk, clear of the stool.
+            var floor = Sample(AtelierRoom.Desk + new Vector3(1.28f, 0, 2.12f));
+            Debug.Log($"Workshop lighting (night={night}) glass {glass}, quilt {quilt}, shade {shade}, paper {page}, floor {floor}");
+            bool lit = night
+                ? shade.r > .72f && shade.r - shade.b > .20f && page.r > .69f && page.r - floor.r > .18f
+                : glass.grayscale > .76f && quilt.grayscale > .51f;
+            if (!lit)
+                throw new InvalidOperationException("The active workshop light source is too dim or missing.");
         }
     }
 }

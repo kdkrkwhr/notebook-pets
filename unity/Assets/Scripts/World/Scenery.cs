@@ -11,6 +11,7 @@ namespace NoteBuddy.UnityGame
     {
         private readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         private readonly List<MeshCollider> floors = new List<MeshCollider>();
+        internal readonly List<Material> WorkshopSurfaces = new List<Material>();
         private Material portraitPaint, signPaint;
         private Texture koreanSign, englishSign;
         private Transform portraitSurface;
@@ -108,6 +109,7 @@ namespace NoteBuddy.UnityGame
                         // player's PNG comes directly from Unity's drawing page.
                         uvs[j] = new Vector2(u, portrait ? 1f - v : v);
                     }
+                    if (zone == "room" && material == timber) AtelierRoom.MarkLamps(path, positions, uvs);
                     mesh.uv = uvs;
                     var bytes = reader.ReadBytes(vertices * 4);
                     var colors = new Color32[vertices];
@@ -124,6 +126,10 @@ namespace NoteBuddy.UnityGame
                     if (path.Contains("/디딤돌/")) material = paving;
                     if (path.Contains("/물가와 돌다리/")) StorybookScenery.Creek(transform, owned, positions, colors);
                     renderer.sharedMaterial = material;
+                    // The baked room shares one local coordinate system. Leave the
+                    // player's framed drawing and the transparent floor shadow alone.
+                    if (zone == "room" && !portrait && path != "room" && !WorkshopSurfaces.Contains(material))
+                        WorkshopSurfaces.Add(material);
                     if (path.Contains("/디딤돌/") || path.Contains("/물가와 돌다리/") ||
                         path.Contains("/현관 매트/") || path.EndsWith("/직조 러그", StringComparison.Ordinal))
                     {

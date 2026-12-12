@@ -57,7 +57,9 @@ Windows판은 URP에서 버디에 부드러운 2단 명암, 가장자리 역광,
 | --- | --- |
 | ![빈 공책에 그림을 그리는 공방](Captures/diorama/birth-ko.png) | ![언어와 AI, 공책 데이터 관리](Captures/diorama/settings-ko.png) |
 | **책마당** | **오두막 실내** |
-| ![돌봄과 대화 버튼이 있는 책마당](Captures/diorama/home-ko.png) | ![책상에 조명을 켠 밤의 작업실](Captures/diorama/workshop-night.png) |
+| ![돌봄과 대화 버튼이 있는 책마당](Captures/diorama/home-ko.png) | ![책상에 조명을 켠 밤의 작업실](Captures/workshop-light/ko-night.png) |
+
+[작업실의 낮과 밤, 글 쓰는 책상과 작업대에서 찍은 Windows 화면](Captures/workshop-light/README.md)
 
 아래 화면은 Windows 테스트 창 위에 버디를 불러낸 모습입니다. 체크무늬는 뒤에 열린 창에 그려져 있고, 빈 타일을 클릭하면 그 창이 입력을 받습니다.
 

@@ -85,7 +85,8 @@ def run(player, output, language):
         code = run_on_private_desktop(restart, player.parent, env, 90)
         if code or "Notebook theme restart check passed." not in restart_log.read_text(encoding="utf-8"):
             raise RuntimeError(f"{language} theme was not restored on restart. See {restart_log}")
-        files = [f"{screen}-{language}.png" for screen in ("home", "settings", "themes", "settings-lower", "photo", "birth")]
+        files = [f"{screen}-{language}.png" for screen in
+                 ("home", "settings", "themes", "settings-lower", "photo", "desk", "present", "bench", "birth")]
         if language == "en":
             files.extend(["journal-en.png", "album-en.png"])
         hashes = set()

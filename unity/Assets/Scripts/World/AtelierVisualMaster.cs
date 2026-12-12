@@ -22,6 +22,8 @@ namespace NoteBuddy.UnityGame
         private bool vignetteWasOverridden;
         private GameObject windowLight;
         private Light windowFill, readingLamp, deskLamp;
+        private Scenery workshop;
+        private Vector2 windowSlope;
         private AtelierDaylight daylight;
         private Material beamMaterial, dustMaterial, aperture;
         private Color originalSunColor;
@@ -118,19 +120,29 @@ namespace NoteBuddy.UnityGame
             if (colorGrade)
             {
                 colorGrade.postExposure.value = dayExposure + daylight.ExposureOffset * (indoors ? .75f : 1f);
-                colorGrade.colorFilter.Override(daylight.GradeTint);
+                // Indoors the moon is already blue at the window and in the shadows.
+                // A second blue pass over the bulbs turns even their highlights green.
+                colorGrade.colorFilter.Override(indoors
+                    ? Color.Lerp(daylight.GradeTint, Color.white, daylight.Night)
+                    : daylight.GradeTint);
             }
             if (windowFill && indoors)
             {
                 float warmth = daylight.LanternGlow;
                 readingLamp.enabled = deskLamp.enabled = warmth > .001f;
-                readingLamp.intensity = warmth * 5.6f;
-                deskLamp.intensity = warmth * 2.2f;
+                readingLamp.intensity = warmth * 3.8f;
+                deskLamp.intensity = warmth * 1.35f;
                 windowFill.color = daylight.WindowTint;
                 windowFill.intensity = 4.2f * daylight.WindowIntensity;
                 var beam = daylight.WindowTint;
                 beam.a = daylight.WindowIntensity;
                 beamMaterial.SetColor("_BeamTint", beam);
+                var ray = new Vector4(windowSlope.x, windowSlope.y, warmth, daylight.Night);
+                foreach (var surface in workshop.WorkshopSurfaces)
+                {
+                    surface.SetVector("_WindowRay", ray);
+                    surface.SetColor("_WindowLight", beam);
+                }
                 if (windowDust)
                 {
                     var main = windowDust.main;
@@ -178,9 +190,11 @@ namespace NoteBuddy.UnityGame
             var pane = room.Find("둥근 풍경창");
             if (!pane || !pane.TryGetComponent<MeshFilter>(out var window)) return;
             var bounds = window.sharedMesh.bounds;
-            var source = room.InverseTransformPoint(pane.TransformPoint(bounds.center)) + Vector3.right * .14f;
+            var center = room.InverseTransformPoint(pane.TransformPoint(bounds.center));
+            var source = center + Vector3.right * .14f;
             // The port in the left wall looks across the bed and down onto the woven rug.
-            var travel = new Vector3(4.0f, .10f - source.y, -1.18f);
+            var travel = new Vector3(4.52f, -center.y, -1.78f);
+            windowSlope = new Vector2(travel.y, travel.z) / travel.x;
             var facing = Quaternion.LookRotation(travel.normalized, Vector3.up);
             windowLight = new GameObject("Round window sunlight");
             windowLight.transform.SetParent(room, false);
@@ -193,7 +207,7 @@ namespace NoteBuddy.UnityGame
             beam.transform.SetParent(windowLight.transform, false);
             beam.transform.localPosition = travel * .5f;
             beam.transform.localRotation = facing;
-            beam.transform.localScale = new Vector3(bounds.size.z * .91f, bounds.size.y * .89f, travel.magnitude);
+            beam.transform.localScale = new Vector3(bounds.size.z * 1.13f, bounds.size.y, travel.magnitude);
             beamMaterial = new Material(Resources.Load<Shader>("Hideout/WindowSunbeam"));
             var shell = beam.GetComponent<MeshRenderer>();
             shell.sharedMaterial = beamMaterial;
@@ -214,10 +228,18 @@ namespace NoteBuddy.UnityGame
             fill.intensity = 4.2f;
             fill.cullingMask = 1 << room.gameObject.layer;
             fill.shadows = LightShadows.None;
-            // Place bulbs below the two shades in the baked workshop. Both belong
-            // to the window rig so they disappear in the yard and on the desktop.
-            readingLamp = Bulb("Bedside lamp", AtelierRoom.Bedside + new Vector3(-1.40f, 1.61f, 2.32f), 4.8f);
-            deskLamp = Bulb("Writing lamp", AtelierRoom.Desk + new Vector3(1.37f, 1.55f, 2.2f), 3.2f);
+            var reading = AtelierRoom.ReadingLamp;
+            var writing = AtelierRoom.WritingLamp;
+            readingLamp = Bulb("Bedside lamp", reading - Vector3.up * .07f, 4.8f);
+            deskLamp = Bulb("Writing lamp", writing - Vector3.up * .07f, 3.2f);
+            workshop = room.GetComponent<Scenery>();
+            foreach (var surface in workshop.WorkshopSurfaces)
+            {
+                surface.EnableKeyword("WORKSHOP_LIGHT");
+                surface.SetVector("_RoundPane", new Vector4(center.x, center.y, center.z, bounds.extents.y));
+                surface.SetVector("_ReadingLamp", reading);
+                surface.SetVector("_WritingLamp", writing);
+            }
             BuildDust(travel, facing);
 
             Light Bulb(string label, Vector3 localPoint, float range)
