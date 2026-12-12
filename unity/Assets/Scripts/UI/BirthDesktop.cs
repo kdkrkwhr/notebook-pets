@@ -52,6 +52,7 @@ namespace NoteBuddy.UnityGame
             float x = right + width <= vw - 8 ? right : leftEdge - width;
             var panel = new Rect(Mathf.Clamp(x, 8, vw - width - 8), Mathf.Clamp(foot.y - height - 12, 8, vh - height - 8), width, height);
             desktop.SetPanel(new Rect(panel.x * scale, Screen.height - panel.yMax * scale, panel.width * scale, panel.height * scale));
+            using var motion = motions.Panel(chat ? "desktop.chat.panel" : "desktop.menu.panel", panel);
             Frame(panel, DarkLine, Paper, 9);
             float left = panel.x + 9, inner = width - 18;
             if (chat)

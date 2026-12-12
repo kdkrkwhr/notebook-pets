@@ -94,6 +94,7 @@ namespace NoteBuddy.UnityGame
 
         private void OnDestroy()
         {
+            motions.Clear();
             if (current == this) current = null;
             CloseDungeonScene();
             CloseAlbumPreview();
@@ -357,6 +358,11 @@ namespace NoteBuddy.UnityGame
             AtelierAudio.Current?.SetPlace(music);
         }
 
+        private readonly AtelierMotion motions = new AtelierMotion();
+        private readonly AtelierMotion.Counter fullnessBadge = new AtelierMotion.Counter();
+        private readonly AtelierMotion.Counter bondBadge = new AtelierMotion.Counter();
+        private readonly AtelierMotion.Counter coinBadge = new AtelierMotion.Counter();
+
         private static bool BookButton(Rect area)
         {
             if (!GUI.Button(area, GUIContent.none, GUIStyle.none)) return false;
@@ -466,6 +472,7 @@ namespace NoteBuddy.UnityGame
             ObserveButtonLabel(id, label);
             bool enabled = GUI.enabled && available;
             bool hover = enabled && r.Contains(Event.current.mousePosition);
+            using var motion = motions.Button(id, r, enabled);
             var theme = NotebookTheme.Current;
             Color background = selected ? Mint : hover ? theme.Hover : Snow;
             if (primary && enabled) background = hover ? theme.ActionHover : theme.Action;
@@ -504,6 +511,7 @@ namespace NoteBuddy.UnityGame
             Fill(new Rect(0, 0, vw, vh), new Color(0.08f, 0.15f, 0.12f, 0.60f));
             float width = Mathf.Min(vw - 40, 526);
             Rect dialog = new Rect((vw - width)/2, (vh - 275)/2, width, 275);
+            using var motion = motions.Panel("error.panel", dialog);
             Frame(dialog, DarkLine, Paper, 12);
             float x = dialog.x + 24, w = dialog.width - 48;
             ink.Text(new Rect(x, dialog.y + 15, w, 42), lastOp == "birth" ? GameLanguage.Text("탄생 기록을 저장하지 못했어요", "Couldn't save the birth record") :

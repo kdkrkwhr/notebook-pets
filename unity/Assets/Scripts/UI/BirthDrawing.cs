@@ -119,7 +119,9 @@ namespace NoteBuddy.UnityGame
             {
                 float px = x + (i + 0.5f) * slot;
                 Rect hit = new Rect(px - slot/2, py - 17, slot, 34);
-                Register("color." + i, hit);
+                string swatchId = "color." + i;
+                Register(swatchId, hit);
+                using var motion = motions.Button(swatchId, hit, true);
                 if (i == pigment && !erasing)
                 {
                     Dot(px, py, radius + 3f, Forest);

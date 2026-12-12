@@ -34,6 +34,7 @@ namespace NoteBuddy.UnityGame
             if (coinTarget < 0) shownCoins = coins;
             if (coinTarget != coins)
             {
+                if (coinTarget >= 0 && coins > coinTarget) AtelierAudio.Current?.Coin();
                 startingCoins = shownCoins;
                 coinAnimationTime = 0;
                 coinTarget = coins;
@@ -183,6 +184,9 @@ namespace NoteBuddy.UnityGame
             workText = workNotice = "";
             workScroll = Vector2.zero;
             coinTarget = -1;
+            coinBadge.Reset();
+            fullnessBadge.Reset();
+            bondBadge.Reset();
             composeWork = boughtAccessory = boughtFurniture = false;
             journalHost = null;
         }

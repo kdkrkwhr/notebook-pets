@@ -174,6 +174,8 @@ namespace NoteBuddy.UnityGame
             {
                 var item = items[i];
                 var card = new Rect(i % columns * (cardWidth + 7), i / columns * 78, cardWidth, 71);
+                string id = "catalog.item." + item.id;
+                using var motion = motions.Button(id, card, !AdventureBusy);
                 bool active = item.id == catalogSelected;
                 Frame(card, active ? Green : Line, active ? Mint : Paper, 7, active ? 2 : 1);
                 var icon = new Rect(card.x + 6, card.y + 7, 54, 55);
@@ -184,7 +186,6 @@ namespace NoteBuddy.UnityGame
                     : GameLanguage.Text($"{item.price} 코인", $"{item.price} coins");
                 ink.Text(new Rect(left, card.y + 42, width, 23), CatalogSlotName(item.slot) + " · " + status,
                     12, item.owned ? Green : Dim);
-                string id = "catalog.item." + item.id;
                 Register(id, card);
                 GUI.SetNextControlName(id);
                 if (!AdventureBusy && BookButton(card))

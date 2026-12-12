@@ -39,6 +39,7 @@ namespace NoteBuddy.UnityGame
             Register(id,r);
             ObserveButtonLabel(id,tooltip);
             if (hover && enabled) HoverHint(r,tooltip);
+            using var motion = motions.Button(id, r, enabled);
             HudPanel(r,hover && enabled);
             float art = Mathf.Min(23,r.height-9);
             float tx = caption.Length == 0 ? r.center.x-art*.5f : r.x+8;
@@ -69,13 +70,32 @@ namespace NoteBuddy.UnityGame
             ink.Text(box,hudTooltip,13,Ink,anchor:TextAnchor.MiddleCenter);
         }
 
+        private void BadgeGlint(Rect bounds, AtelierMotion.Counter badge)
+        {
+            if (!badge.Gained || Event.current.type != EventType.Repaint) return;
+            float progress = badge.Age / .68f;
+            float radius = Mathf.Sin(progress * Mathf.PI) * 4f;
+            float x = bounds.xMax - 2 + progress * 3f;
+            float y = bounds.y + 4 - progress * 8;
+            Stroke(x-radius, y, x+radius, y, Amber, 1.6f);
+            Stroke(x, y-radius, x, y+radius, Amber, 1.6f);
+            Dot(x-7, y+4, radius*.4f, Green);
+        }
+
         private void Gauge(float x, float y, HudIcon icon, int value, Color fill, string name)
         {
             var bounds = new Rect(x,y,64,17);
+            var badge = icon == HudIcon.Meal ? fullnessBadge : bondBadge;
+            badge.Sync(value);
+            using var motion = new AtelierMotion.Scope(bounds.center,
+                badge.Gained ? AtelierMotion.Bounce(badge.Age, .13f) : 1f);
             Icon(new Rect(x,y,17,17),icon);
-            var track = new Rect(x+20,y+5,42,7);
+            var track = new Rect(x+19,y+5,24,7);
             Fill(track, Line, 3);
-            Fill(new Rect(track.x,track.y,track.width*Mathf.Clamp01(value/100f),track.height), fill, 4);
+            Fill(new Rect(track.x,track.y,track.width*Mathf.Clamp01(badge.Value/100f),track.height), fill, 3);
+            ink.Text(new Rect(x+43, y-1, 23, 18), Mathf.RoundToInt(badge.Value).ToString(), 11, Forest,
+                true, anchor:TextAnchor.MiddleCenter);
+            BadgeGlint(bounds, badge);
             HoverHint(bounds, name+"  "+value+" / 100");
         }
     }

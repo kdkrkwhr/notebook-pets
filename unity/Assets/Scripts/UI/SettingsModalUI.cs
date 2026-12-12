@@ -14,6 +14,7 @@ namespace NoteBuddy.UnityGame
             Fill(new Rect(0,0,vw,vh),new Color(.085f,.14f,.115f,.56f));
             float width = Mathf.Min(vw-30,574), height = Mathf.Min(vh-32,650);
             var box = new Rect((vw-width)/2,(vh-height)/2,width,height);
+            using var motion = motions.Panel(themePickerOpen ? "theme.panel" : "settings.panel", box);
             if (themePickerOpen)
             {
                 DrawThemePicker(box);
@@ -135,6 +136,8 @@ namespace NoteBuddy.UnityGame
             {
                 var palette = themes[i];
                 var card = new Rect(i%2*(cardWidth+gap),i/2*(rowHeight+gap),cardWidth,rowHeight);
+                string id = "settings.theme." + palette.Id;
+                using var motion = motions.Button(id, card, true);
                 bool selected = palette == NotebookTheme.Current;
                 bool hover = card.Contains(Event.current.mousePosition);
                 Frame(card,selected || hover ? palette.Accent : palette.Frame,hover ? palette.Hover : palette.Paper,
@@ -154,7 +157,6 @@ namespace NoteBuddy.UnityGame
                 }
                 ink.Text(new Rect(swatch.xMax+8,card.y+4,card.xMax-swatch.xMax-15,card.height-8),
                     palette.Name,14,palette.Ink,selected,wrap:true);
-                string id = "settings.theme." + palette.Id;
                 Register(id,card);
                 ObserveButtonLabel(id,palette.Name);
                 GUI.SetNextControlName(id);

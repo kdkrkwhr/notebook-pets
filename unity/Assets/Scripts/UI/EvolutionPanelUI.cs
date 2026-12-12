@@ -174,6 +174,8 @@ namespace NoteBuddy.UnityGame
 
         private bool DrawEvolutionOption(Rect card, GrowthOption option, bool enabled)
         {
+            string id = "evolution.route." + option.id;
+            using var motion = motions.Button(id, card, enabled);
             bool chosen = option.id == selectedRoute;
             Frame(card, chosen ? Green : DarkLine, chosen ? Mint : Paper, 10, chosen ? 2 : 1);
             float left = card.x + 18, w = card.width - 36;
@@ -194,7 +196,6 @@ namespace NoteBuddy.UnityGame
                 anchor:TextAnchor.MiddleRight);
             bool previous = GUI.enabled;
             GUI.enabled = previous && enabled;
-            string id = "evolution.route." + option.id;
             Register(id, card);
             GUI.SetNextControlName(id);
             bool pressed = BookButton(card);

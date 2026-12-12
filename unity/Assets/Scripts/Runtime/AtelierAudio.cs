@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using Cue = NoteBuddy.UnityGame.AtelierSynth.Cue;
 
 namespace NoteBuddy.UnityGame
 {
@@ -14,7 +15,8 @@ namespace NoteBuddy.UnityGame
         private AudioSource[] tracks;
         private float[] levels;
         private AudioSource effects;
-        private AudioClip shutter;
+        private AtelierSynth synth;
+        private float nextChirp;
         private int wanted = -1;
         private string preferenceKey;
         internal float MusicVolume => musicVolume;
@@ -27,6 +29,7 @@ namespace NoteBuddy.UnityGame
         private void Awake()
         {
             Current = this;
+            synth = new AtelierSynth();
             string profile = Environment.GetEnvironmentVariable("NOTEBUDDY_UNITY_STORE");
             preferenceKey = "atelier.audio.v1" + (string.IsNullOrEmpty(profile) ? "" : "." + Hash128.Compute(System.IO.Path.GetFullPath(profile)));
             tracks = new[] { MakeSource(roomLoop), MakeSource(yardLoop), MakeSource(villageLoop), MakeSource(dungeonLoop), MakeSource(photoLoop) };
@@ -89,29 +92,19 @@ namespace NoteBuddy.UnityGame
             PlaybackStarted?.Invoke(clip);
         }
 
-        internal void Shutter()
+        internal void Shutter() => OneShot(synth[Cue.Shutter], .65f);
+        public void Click() => OneShot(synth[Cue.Click] ?? click, .43f);
+        public void Bubble() => OneShot(synth[Cue.Bubble] ?? bubble, .39f);
+        internal void Coin() => OneShot(synth[Cue.Coin], .52f);
+        internal void Hit(bool guardian) => OneShot(synth[guardian ? Cue.Heavy : Cue.Impact], guardian ? .74f : .60f);
+
+        internal void Babble(bool question)
         {
-            if (!shutter)
-            {
-                const int hz = 44100;
-                var samples = new float[hz / 6];
-                var random = new System.Random(17);
-                for (int i = 0; i < samples.Length; i++)
-                {
-                    float t = i / (float)hz;
-                    float snap = t < .057f ? t : t - .057f;
-                    float tone = t < .057f ? 1060 : 680;
-                    float level = Mathf.Min(1, snap * 1800) * Mathf.Exp(-snap * 74f);
-                    samples[i] = level * (.33f * ((float)random.NextDouble()*2f-1f) + .31f * Mathf.Sin(tone * 2f * Mathf.PI * snap));
-                }
-                shutter = AudioClip.Create("sfx_photo_shutter", samples.Length, 1, hz, false);
-                shutter.SetData(samples, 0);
-            }
-            OneShot(shutter, .65f);
+            if (Time.unscaledTime < nextChirp) return;
+            nextChirp = Time.unscaledTime + .55f;
+            OneShot(synth[question ? Cue.Question : Cue.Chirp], .37f);
         }
 
-        public void Click() => OneShot(click, .43f);
-        public void Bubble() => OneShot(bubble, .48f);
         public void Birth() => OneShot(birth, .8f);
 
         internal enum Surface { Grass, Wood, Bridge }
@@ -133,7 +126,7 @@ namespace NoteBuddy.UnityGame
             {
                 case "feed": OneShot(feed, .68f); break;
                 case "snack": OneShot(snack, .64f); break;
-                case "pet": OneShot(pet, .68f); break;
+                case "pet": OneShot(synth[Cue.Pet] ?? pet, .68f); break;
                 case "play": OneShot(play, .68f); break;
                 case "sleep": OneShot(sleep, .6f); break;
             }
@@ -141,7 +134,8 @@ namespace NoteBuddy.UnityGame
 
         private void OnDestroy()
         {
-            if (shutter) Destroy(shutter);
+            if (effects) effects.Stop();
+            synth?.Release();
             if (Current == this) Current = null;
         }
     }

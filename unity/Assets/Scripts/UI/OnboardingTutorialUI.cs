@@ -48,6 +48,7 @@ namespace NoteBuddy.UnityGame
         {
             float width = Mathf.Min(vw - 24, 670);
             var panel = new Rect((vw-width)/2, 4, width, 52);
+            using var motion = motions.Panel("recovery.panel", panel);
             Frame(panel, Amber, Paper, 7);
             ink.Text(new Rect(panel.x+10,panel.y+4,width-84,43), recoveryNotice, 12, Forest, wrap:true);
             if (Action("recovery.dismiss", new Rect(panel.xMax-65,panel.y+9,55,32), GameLanguage.Text("확인", "OK"))) recoveryNotice = null;
@@ -62,6 +63,7 @@ namespace NoteBuddy.UnityGame
             tutorialPanel = home ? new Rect(homeInfo.x, Mathf.Max(housingButton.yMax, homeInfo.yMax) + 7, width, narrow ? 158 : 116) :
                 new Rect((vw-width)/2, 72, width, 66);
             Rect r = tutorialPanel;
+            using var motion = motions.Panel("tutorial.panel", r);
             Frame(r, Green, Paper, 8);
             float x = r.x+12, y = r.y+6;
             string title = tutorialStep == 1 ? GameLanguage.Text("그림 준비", "Prepare Your Drawing") : tutorialStep == 2 ? GameLanguage.Text("플레이 모드", "Choose Your Mode") : GameLanguage.Text("첫 돌봄과 바탕화면", "First Care and Desktop Visit");

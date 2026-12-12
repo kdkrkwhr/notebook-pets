@@ -149,8 +149,8 @@ namespace NoteBuddy.UnityGame
             Rect next = new Rect(control.xMax - 39, control.y + 2, 37, control.height - 4);
             if (prev.Contains(Event.current.mousePosition)) Fill(prev, Mint, 4);
             if (next.Contains(Event.current.mousePosition)) Fill(next, Mint, 4);
-            Arrow(prev.center.x, prev.center.y, -1, Green);
-            Arrow(next.center.x, next.center.y, 1, Green);
+            using (motions.Button(id + ".prev", prev, true)) Arrow(prev.center.x, prev.center.y, -1, Green);
+            using (motions.Button(id + ".next", next, true)) Arrow(next.center.x, next.center.y, 1, Green);
             if (id == "element") Dot(control.center.x - 37, control.center.y, 5, ElementColors[selected]);
             ink.Text(control, options[selected], 16, Ink, true, anchor:TextAnchor.MiddleCenter);
             Register(id + ".prev", prev);
@@ -171,6 +171,7 @@ namespace NoteBuddy.UnityGame
             Fill(new Rect(0, 0, vw, vh), new Color(0.08f, 0.15f, 0.12f, 0.65f));
             float width = Mathf.Min(vw - 36, 510);
             Rect dialog = new Rect((vw - width) / 2, (vh - 280) / 2, width, 280);
+            using var motion = motions.Panel("reset.panel", dialog);
             Frame(dialog, DarkLine, Paper, 5);
             float x = dialog.x + 24, w = width - 48;
             ink.Text(new Rect(x, dialog.y + 18, w, 36), GameLanguage.Text("공책을 초기화할까요?", "Start a fresh notebook?"), 23, Forest, true);
@@ -208,8 +209,14 @@ namespace NoteBuddy.UnityGame
             HudPanel(homeInfo);
             ink.Text(new Rect(pad+11,pad+1,infoWidth-72,21),GameLanguage.Text($"{record.name}의 은신처", $"{record.name}’s hideout"),14,Forest,true);
             float coinX = homeInfo.xMax-61;
-            Icon(new Rect(coinX,pad+7,19,19),HudIcon.Coin);
-            ink.Text(new Rect(coinX+21,pad+5,39,23),Mathf.RoundToInt(shownCoins).ToString(),13,Forest,true);
+            var coinBounds = new Rect(coinX, pad+4, 58, 24);
+            coinBadge.Sync(coinTarget < 0 ? 0 : coinTarget);
+            using (new AtelierMotion.Scope(coinBounds.center, coinBadge.Gained ? AtelierMotion.Bounce(coinBadge.Age, .16f) : 1f))
+            {
+                Icon(new Rect(coinX,pad+7,19,19),HudIcon.Coin);
+                ink.Text(new Rect(coinX+21,pad+5,39,23),Mathf.RoundToInt(shownCoins).ToString(),13,Forest,true);
+                BadgeGlint(coinBounds, coinBadge);
+            }
             HoverHint(new Rect(coinX,pad+4,61,24),CoinCaption());
             Gauge(pad+10,pad+23,HudIcon.Meal,record.care?.fullness ?? 0,Green,GameLanguage.Text("포만","Fullness"));
             Gauge(pad+80,pad+23,HudIcon.Heart,record.care?.bond ?? 0,Amber,GameLanguage.Text("친밀","Bond"));

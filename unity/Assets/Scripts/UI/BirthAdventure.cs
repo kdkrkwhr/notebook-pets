@@ -254,6 +254,7 @@ namespace NoteBuddy.UnityGame
 
         private void DrawAdventure()
         {
+            using var motion = motions.Panel(adventurePanel, new Rect(0, 0, vw, vh), .024f);
             switch (adventurePanel)
             {
                 case "memories": DrawMemoryNotebook(); return;

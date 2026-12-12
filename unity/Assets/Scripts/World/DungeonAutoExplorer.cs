@@ -349,6 +349,7 @@ namespace NoteBuddy.UnityGame
         {
             // Freeze only the replay clock. Pause, skip and the result callback remain live.
             bool guardian = actor && actor.Guardian;
+            AtelierAudio.Current?.Hit(guardian);
             impactHold = guardian ? (incoming ? .07f : .06f) : (incoming ? .05f : .045f);
             Vector3 direction = actor ? enemyRest - heroRest : view.transform.right;
             impactDirection = trap ? Vector3.up :

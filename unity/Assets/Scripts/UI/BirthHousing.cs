@@ -147,6 +147,7 @@ namespace NoteBuddy.UnityGame
             var state = record.housing;
             float width = narrow ? 184 : 235;
             housingPanel = new Rect(vw - width - 14, 14, width, Mathf.Min(vh - 28, 440));
+            using var motion = motions.Panel("housing.panel", housingPanel);
             Frame(housingPanel, DarkLine, Paper, 10);
             float x = housingPanel.x + 12, y = housingPanel.y + 8, inner = width - 24;
             ink.Text(new Rect(x, y, inner, 28), villageShop ? GameLanguage.Text("토리의 가구점","Tori’s Furniture") : world.Zone == "room" ? GameLanguage.Text("오두막 가구", "Cabin Furniture") : GameLanguage.Text("마당 가구", "Yard Furniture"), 19, Forest, true);

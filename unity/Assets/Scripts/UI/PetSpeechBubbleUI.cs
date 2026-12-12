@@ -83,6 +83,7 @@ namespace NoteBuddy.UnityGame
             Spoke?.Invoke();
             if (!alreadyVisible) AtelierAudio.Current?.Bubble();
             message = line.Trim().Replace("\r\n", "\n").Replace('\r', '\n').Normalize();
+            AtelierAudio.Current?.Babble(message.EndsWith("?", StringComparison.Ordinal));
             elements = StringInfo.ParseCombiningCharacters(message);
             Refresh();
         }
@@ -181,7 +182,8 @@ namespace NoteBuddy.UnityGame
                         readUntil = Time.unscaledTime + Mathf.Max(3.5f, count * .15f);
                 }
             }
-            Position(anchor, viewport, scale);
+            float pop = AtelierMotion.Bounce(Time.unscaledTime - pageSince, .15f);
+            Position(anchor, viewport, scale * pop);
         }
 
         private int Offset(int element) => element < elements.Length ? elements[element] : message.Length;
