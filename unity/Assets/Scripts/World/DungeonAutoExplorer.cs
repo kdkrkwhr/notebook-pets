@@ -27,9 +27,14 @@ namespace NoteBuddy.UnityGame
         private int roomCount, room, waypoint, playbackSpeed = 1;
         private DungeonRun run;
         private float elapsed, shake, heroFlash, enemyFlash, impactHold;
+        private float dressedHeight;
         private bool hopped;
+        private enum ResultShot { None, Solo, Pair, Chest }
+        private ResultShot shot;
+        private bool ShowingResult => shot != ResultShot.None && (Phase == "result" || Phase == "reward");
         public bool Paused { get; set; }
         internal float HeaderInset { get; set; }
+        internal float ResultInset { get; set; }
         public int PlaybackSpeed { get => playbackSpeed; set => playbackSpeed = value >= 3 ? 3 : 1; }
         public string Phase { get; private set; } = "event";
         public float PlayerHp { get; private set; }
@@ -59,7 +64,8 @@ namespace NoteBuddy.UnityGame
                 view.depth = 1f;
                 buddy = RecipeBuddy.Spawn(scene.transform, recipe, species, Layer, true, stage, element);
                 buddy.Equipment.Apply(equippedIds, Layer);
-                dungeon.Build(dungeonId, this.roomCount, seed, Layer, buddy.VisibleBounds().size.y);
+                dressedHeight = buddy.VisibleBounds().size.y;
+                dungeon.Build(dungeonId, this.roomCount, seed, Layer, dressedHeight);
                 buddy.GetComponent<PetBlinkController>().enabled = false;
                 room = Mathf.Clamp(initialRoom, 0, this.roomCount - 1);
                 Ground(room == 0 ? dungeon.Entrance : dungeon.RoomCenter(room - 1));
@@ -119,12 +125,16 @@ namespace NoteBuddy.UnityGame
             if (path.Count == 0) FinishTravel();
         }
 
-        public void Resolve(DungeonRun result, Action finished)
+        public void Resolve(DungeonRun result, Action finished, bool hasNextRoom = false)
         {
             if (!scene || result == null) return;
             ResetEnemy();
             if (enemy) enemy.gameObject.SetActive(false);
             run = result;
+            // Only the last room shown to the player gets a portrait. A room win
+            // after the entrance expires has neither a standing foe nor a chest.
+            shot = hasNextRoom ? ResultShot.None : result.complete ? ResultShot.Chest :
+                result.outcome == "win" ? ResultShot.Solo : ResultShot.Pair;
             room = Mathf.Clamp(result.roomIndex, 0, roomCount - 1);
             onFinished = finished;
             heroRest = dungeon.RoomCenter(room);
@@ -145,6 +155,7 @@ namespace NoteBuddy.UnityGame
             if (!actor) return;
             enemyRest = target.position;
             actor.ResetPose();
+            actor.Hud.gameObject.SetActive(true);
             actor.Hud.Face(view);
         }
 
@@ -185,7 +196,7 @@ namespace NoteBuddy.UnityGame
             }
             effects.EndFrame();
             FrameCamera(dt);
-            if (actor && actor.gameObject.activeSelf) FrameNameplate();
+            if (actor && actor.gameObject.activeSelf && !ShowingResult) FrameNameplate();
             damageNumbers.Step(dt, view);
         }
 
@@ -294,13 +305,15 @@ namespace NoteBuddy.UnityGame
             Phase = run.complete ? "reward" : "result";
             PlayerHp = run.hp; EnemyHp = run.enemyHp;
             Ground(heroRest);
-            buddy.Pose(dt, Vector3.zero);
             if (!hopped)
             {
                 hopped = true;
+                if (ShowingResult && actor) actor.Hud.gameObject.SetActive(false);
                 if (run.outcome == "win") buddy.Animator.PlayHappyBounce();
                 else if (run.outcome == "lose") buddy.Animator.PlaySurprisedShake();
+                else if (run.outcome == "draw") buddy.Animator.Listen();
             }
+            buddy.Pose(dt, Vector3.zero, ShowingResult ? view : null);
             if (run.outcome == "win" && enemy)
             {
                 enemy.position = enemyRest;
@@ -397,11 +410,55 @@ namespace NoteBuddy.UnityGame
             return t<=0f ? 0f : Mathf.Min(1f,t/.16f)*(1f-Mathf.SmoothStep(0f,1f,t));
         }
 
+        private void FrameResult(float response)
+        {
+            // Keep the buddy in the foreground. Look across the pair on a draw and
+            // diagonally into the open chest on a win, without moving either model.
+            bool chest = shot == ResultShot.Chest;
+            bool pair = shot == ResultShot.Pair && actor;
+            bool guardian = pair && actor.Guardian;
+            const float top = .92f;
+            var rotation = Quaternion.Euler(chest ? 19f : 16f, pair ? -62f : -14f, 0);
+            var forward = rotation * Vector3.forward;
+            var right = rotation * Vector3.right;
+            var up = rotation * Vector3.up;
+            var other = (chest ? dungeon.Chest.position : pair ? enemyRest : heroRest) - heroRest;
+            float feet = ResultInset + (pair ? .073f : .11f);
+            float span = 2f * Mathf.Tan(view.fieldOfView * Mathf.Deg2Rad * .5f);
+            float distance = dressedHeight * 3.35f;
+            if (pair)
+            {
+                // Solve for the distance needed to keep the opponent's crown below 92% of the viewport.
+                Vector3 tip = other + Vector3.up * actor.Height;
+                float fit = Vector3.Dot(tip, up) / span - (top - .5f) * Vector3.Dot(tip, forward);
+                distance = Mathf.Max(distance, fit / (top - feet));
+            }
+            // Allow the broader guardian's outstretched wing a little more room than the buddy.
+            float center = Vector3.Dot(other, right) * (guardian ? .72f : .5f);
+            float halfWidth = center + dressedHeight * (guardian ? 1.22f : .81f);
+            float widthFit = 2.15f * halfWidth / (span * view.aspect);
+            if (widthFit > distance)
+            {
+                // Share the extra vertical room of a portrait window above and below the pair.
+                feet += (top - feet) * .5f * (1f - distance / widthFit);
+                distance = widthFit;
+            }
+            var target = heroRest + center * right - distance * (forward + (feet - .5f) * span * up);
+            cameraRest = Vector3.Lerp(cameraRest, target, response);
+            view.transform.SetPositionAndRotation(cameraRest, Quaternion.Slerp(view.transform.rotation, rotation, response));
+        }
+
         private void FrameCamera(float dt, bool instant = false)
         {
+            float response = instant ? 1f : 1f - Mathf.Exp(-5f * dt);
+            if (ShowingResult)
+            {
+                FrameResult(response);
+                return;
+            }
             var hero = buddy.transform.position;
             bool reading = HeaderInset > 0 && Phase == "event" && run == null && actor && actor.Guardian;
-            bool staging = run != null || Phase == "result" || Phase == "reward" || reading;
+            bool staging = run != null || Phase == "result" || reading;
             var focus = hero + Vector3.up * .78f;
             Vector3 offset;
             if (staging)
@@ -409,7 +466,6 @@ namespace NoteBuddy.UnityGame
                 var center = dungeon.RoomCenter(room);
                 float height = actor ? actor.Height : buddy.BodyHeight;
                 focus = center + new Vector3(.10f,Mathf.Max(.89f,height*.48f),actor && actor.Guardian ? 1.02f : .65f);
-                if (Phase == "reward") focus += new Vector3(.32f, -.10f, .08f);
                 offset = new Vector3(3.9f,2.25f,-3.2f) * Mathf.Max(1f,(height+.70f)/2.65f);
                 // The choice card covers the lower quarter. Compose a two-shot, then move in on commitment.
                 if (reading)
@@ -424,7 +480,6 @@ namespace NoteBuddy.UnityGame
                 var right = Vector3.Cross(Vector3.up, followDirection);
                 offset = -followDirection * 4.95f + right * 2.45f + Vector3.up * 3.25f;
             }
-            float response = instant ? 1f : 1f - Mathf.Exp(-5f * dt);
             // Keep the foreground fighter and both sides of the arena in frame on a narrow window.
             offset *= Mathf.Max(1f, 1.22f / Mathf.Max(.42f, view.aspect));
             var target = focus + offset;
@@ -457,6 +512,14 @@ namespace NoteBuddy.UnityGame
             if (enemy && result.outcome == "win") enemy.gameObject.SetActive(false);
             if (result.complete) dungeon.OpenChest(1f);
             Phase = result.complete ? "reward" : "result";
+            if (ShowingResult)
+            {
+                if (actor) actor.Hud.gameObject.SetActive(false);
+                // Skip can arrive even midway through the turn. Settle before the buttons become live.
+                FrameCamera(0, true);
+                buddy.Animator.Face(buddy.transform.InverseTransformDirection(-view.transform.forward), 1f);
+                buddy.Pose(.001f, Vector3.zero);
+            }
             effects.Clear();
             DeliverCallback();
         }
@@ -482,6 +545,7 @@ namespace NoteBuddy.UnityGame
 
         private void ReleaseScene()
         {
+            shot = ResultShot.None;
             onFinished = null;
             run = null;
             actor = null;

@@ -98,7 +98,7 @@ namespace NoteBuddy.UnityGame
                     int callbacks=0;
                     explorer.Travel(index,null,"fork"); explorer.Skip();
                     explorer.PlaybackSpeed=1;
-                    explorer.Resolve(run,()=>callbacks++);
+                    explorer.Resolve(run,()=>callbacks++, hasNextRoom: !boss);
                     Require(explorer.EnemyHp==80 && bar.gameObject.activeSelf, "Initial HP for "+target.name);
                     for(int i=0;i<45;i++) explorer.Advance(.02f);
                     if (!string.IsNullOrEmpty(folder)) Capture(view,Path.Combine(folder,region+(boss?"-guardian":"-normal")+".png"));
@@ -174,6 +174,7 @@ namespace NoteBuddy.UnityGame
                 stage=stage%4+1;
             }
             CheckGuardianFraming(root, explorer);
+            CheckResultFraming(root, explorer, folder);
             UnityEngine.Object.Destroy(root);
         }
 
@@ -212,9 +213,97 @@ namespace NoteBuddy.UnityGame
             }
         }
 
+        private static void CheckResultFraming(GameObject root, DungeonAutoExplorer explorer, string folder)
+        {
+            var outfit = new[] { "prism-goggles", "moon-egg-locket", "starwing-mantle", "comet-orbit" };
+            foreach (float aspect in new[] { 1.6f, 16f / 9f, 1.05f, .7f })
+            foreach (var (outcome, room, growth) in new[] { ("draw", 4, 1), ("win", 4, 1), ("lose", 4, 4), ("lose", 0, 1), ("win", 0, 1) })
+            {
+                bool won = outcome == "win", boss = room == 4;
+                explorer.Open(Recipe, "dragon", growth, "fire", "dragonnest", 5, "ending", room, outfit);
+                var view = root.GetComponentInChildren<Camera>();
+                var buddy = root.GetComponentInChildren<RecipeBuddy>();
+                var stage = root.GetComponentInChildren<DungeonGenerator3D>();
+                var foe = stage.RoomEnemy(room).GetComponent<DungeonEnemyActor>();
+                view.aspect = aspect;
+                explorer.HeaderInset = aspect < 1.1f ? 106f * aspect / 480f : 70f / 680f;
+                float edge = BirthScreen.ResultBand(aspect < 1.1f ? 480 : 1024) /
+                             (aspect < 1.1f ? 480f / aspect : 680f);
+                explorer.ResultInset = edge;
+                explorer.PlaybackSpeed = won ? 3 : 1;
+                explorer.Travel(room, null, "trial");
+                explorer.Skip();
+                int callbacks = 0;
+                var result = new DungeonRun { roomIndex = room, roomKind = boss ? "boss" : "enemy", enemy = "beetle", roomCount = 5,
+                    hp = won ? 19 : 0, maxHp = 80, startHp = 80, maxEnemyHp = 50,
+                    enemyHp = outcome == "lose" ? 16 : 0, outcome = outcome, complete = won && boss,
+                    turns = new[] { new DungeonTurn { round = 1, enemyDamage = 50, damage = 80 } } };
+                explorer.Resolve(result, () => callbacks++);
+                if (boss && outcome == "lose") explorer.Skip();
+                for (int tick = 0; tick < 230 && callbacks == 0; tick++)
+                {
+                    explorer.Advance(.02f);
+                    if (aspect < 1f && explorer.Phase == "result") explorer.Skip();
+                }
+                Require(callbacks == 1 && explorer.PlayerHp == result.hp && explorer.EnemyHp == result.enemyHp,
+                        "Presentation changed the settlement for " + outcome);
+                // The result replaces combat controls immediately, including when a user skips.
+                float arrival = view.WorldToViewportPoint(buddy.transform.position).y;
+                Require(arrival > edge, $"Result covers the buddy on arrival at {aspect} ({outcome}): {arrival:F3}");
+                Require(!foe.Hud.gameObject.activeInHierarchy && foe.gameObject.activeSelf == !won,
+                        "Combat bar or guardian survived the wrong ending");
+                for (int i = 0; i < 75; i++) explorer.Advance(.02f);
+                var body = ProjectMeshes(view, buddy.transform);
+                bool solo = won && !boss; // A pending choice can outlast the entrance.
+                var companion = solo ? body : ProjectMeshes(view, won ? stage.Chest : foe.Model);
+                Debug.Log($"Result {outcome}, room {room} at {aspect:F3}: buddy {body:F3}, other {companion:F3}, floor {arrival:F3}");
+                if (aspect == 1.6f && !string.IsNullOrEmpty(folder))
+                    Capture(view, Path.Combine(folder, "ending-" + (boss ? outcome : solo ? "expired" : "first-room") + ".png"));
+                // Measure size on the shorter screen edge so portrait and landscape stay comparable.
+                Require(body.yMin > edge && body.yMax < .98f && body.xMin > .01f && body.xMax < .99f &&
+                        body.height > .22f * Mathf.Min(aspect, 1f),
+                        $"Incomplete or tiny dressed buddy at {aspect}, {outcome}: {body:F3}");
+                if (solo)
+                    Require(explorer.Phase == "result" && !stage.Chest.gameObject.activeSelf && Mathf.Abs(body.center.x - .5f) < .06f &&
+                            BirthScreen.ResultTitle(result) == GameLanguage.Text("방 클리어", "Room cleared"), "Incorrect solo room ending");
+                else
+                    Require(companion.yMin > edge && companion.yMax < .995f && companion.xMin > .005f && companion.xMax < .995f &&
+                            body.center.x < companion.center.x, $"Cropped chest or opponent at {aspect}: {companion:F3}");
+                if (aspect < 1f)
+                {
+                    float center = (Mathf.Min(body.yMin, companion.yMin) + Mathf.Max(body.yMax, companion.yMax)) * .5f;
+                    Require(Mathf.Abs(center - (1f + edge) * .5f) < .09f, $"Unbalanced portrait ending at {center:F3}");
+                }
+                var facing = Quaternion.Euler(0, buddy.Animator.FacingYaw, 0) * Vector3.back;
+                var gaze = Vector3.ProjectOnPlane(view.transform.position - buddy.transform.position, Vector3.up);
+                Require(Vector3.Dot(facing, gaze.normalized) > .92f, "The buddy should show its face at the end");
+                explorer.Skip();
+                Require(callbacks == 1, "Skipping a finished encounter delivered it again");
+            }
+        }
+
+        private static Rect ProjectMeshes(Camera view, Transform subject)
+        {
+            Vector2 min = Vector2.positiveInfinity, max = Vector2.negativeInfinity;
+            foreach (var filter in subject.GetComponentsInChildren<MeshFilter>())
+            {
+                if (!filter.sharedMesh || !filter.TryGetComponent<MeshRenderer>(out var renderer) || !renderer.enabled) continue;
+                // The transparent corner vertices of the ground shadow are outside the character.
+                if (filter.name == "Pet contact shadow") continue;
+                foreach (var v in filter.sharedMesh.vertices)
+                {
+                    Vector2 point = view.WorldToViewportPoint(filter.transform.TransformPoint(v));
+                    min = Vector2.Min(min, point);
+                    max = Vector2.Max(max, point);
+                }
+            }
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
         private static void Capture(Camera camera,string path)
         {
-            const int w=1120,h=630;
+            const int h=630;
+            int w=Mathf.RoundToInt(h*camera.aspect);
             var rt=RenderTexture.GetTemporary(w,h,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
             var previous=RenderTexture.active;
             var image=new Texture2D(w,h,TextureFormat.RGB24,false);

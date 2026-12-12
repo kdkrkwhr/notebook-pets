@@ -15,6 +15,8 @@ namespace NoteBuddy.UnityGame
         // Keep small reward and status lines legible against both paper and selected cards.
         private static Color JournalNote => Color.Lerp(Dim, Ink, .45f);
         private static Color JournalReward => Color.Lerp(Green, Ink, .36f);
+        private const float CompactResultWidth = 680f;
+        internal static float ResultBand(float width) => width < CompactResultWidth ? 160f : 135f;
 
         private static string DungeonName(string key)
         {
@@ -145,6 +147,8 @@ namespace NoteBuddy.UnityGame
             presentedRun = null;
         }
 
+        private bool HasNextRoom(ExpeditionState next) => next != null && next.phase == "next" && next.id == expeditionId;
+
         private void HandleDungeonReply(GameRequest request, GameReply reply)
         {
             bool entered = request.action == "enter" || request.action == "debug-enter";
@@ -159,26 +163,111 @@ namespace NoteBuddy.UnityGame
             explorer.Resolve(run, () => {
                 if (!explorer) return;
                 var next = record.adventure.expedition;
-                if (next != null && next.phase == "next" && next.id == expeditionId)
+                if (HasNextRoom(next))
                 {
                     dungeonView = "next";
                     RunAdventure("enter", next.choiceId, dungeonId:next.dungeonId);
                 }
                 else dungeonView = "result";
-            });
+            }, hasNextRoom: HasNextRoom(reply.adventure.expedition));
+        }
+
+        private static string RunPayout(DungeonRun run)
+        {
+            string reward = run.coins > 0 ? run.coins + GameLanguage.Text(" 코인", " coins") : "";
+            if (run.feedDelta != 0) reward += GameLanguage.Text($"  사료 {run.feedDelta:+0;-0}", $"  Feed {run.feedDelta:+0;-0}");
+            if (run.rareFeed > 0) reward += GameLanguage.Text($"  맛있는 사료 +{run.rareFeed}", $"  Rare feed +{run.rareFeed}");
+            return reward.TrimStart();
         }
 
         private static string RunSummary(DungeonRun run)
         {
-            string reward = run.coins > 0 ? run.coins + GameLanguage.Text(" 코인", " coins") : "";
-            if (run.feedDelta != 0) reward += GameLanguage.Text($"  사료 {run.feedDelta:+0;-0}", $"  Feed {run.feedDelta:+0;-0}");
-            if (run.rareFeed > 0) reward += GameLanguage.Text("  맛있는 사료 +1", "  Rare feed +1");
+            string reward = RunPayout(run);
             if (!string.IsNullOrEmpty(run.itemName))
                 reward += (reward.Length > 0 ? "  ·  " : "") + run.itemRarity + " " + run.itemName;
             if (run.complete) return reward.Length > 0 ? reward : GameLanguage.Text("수호자를 물리쳤어요.", "Your buddy defeated the guardian.");
             if (run.outcome == "lose") return GameLanguage.Text("버디가 힘을 다 써서 탐험을 마쳤어요.", "Your buddy ran out of energy and ended the expedition.") + (reward.Length > 0 ? "  " + reward : "");
             if (run.outcome == "draw") return GameLanguage.Text("무승부로 탐험을 마쳤어요.", "The expedition ended in a draw.") + (reward.Length > 0 ? "  " + reward : "");
             return reward.Length > 0 ? reward : GameLanguage.Text("방 탐험을 마쳤어요.", "Room cleared.");
+        }
+
+        private static string EncounterHealth(DungeonRun run, float hp, float enemyHp)
+        {
+            string health = GameLanguage.Text("버디 체력", "Buddy HP") + $"  {Mathf.CeilToInt(hp)} / {Mathf.CeilToInt(run.maxHp)}";
+            if (run.maxEnemyHp > 0)
+                health += GameLanguage.Text("     상대 체력", "     Enemy HP") + $"  {Mathf.CeilToInt(enemyHp)} / {Mathf.CeilToInt(run.maxEnemyHp)}";
+            return health;
+        }
+
+        internal static string ResultTitle(DungeonRun run)
+        {
+            if (run.complete) return GameLanguage.Text("승리", "Victory");
+            // The entrance can expire while a choice is pending. A room win still counts.
+            if (run.outcome == "win") return GameLanguage.Text("방 클리어", "Room cleared");
+            if (run.outcome == "draw") return GameLanguage.Text("무승부", "Draw");
+            return GameLanguage.Text("패배", "Defeat");
+        }
+
+        private void DrawExpeditionResult(DungeonRun run, string location)
+        {
+            bool compact = vw < CompactResultWidth;
+            bool dropped = run.complete && !string.IsNullOrEmpty(run.itemId);
+            float width = Mathf.Min(vw - 22, 752);
+            var card = new Rect((vw - width) / 2, vh - ResultBand(vw), width, compact ? 148 : 118);
+            HudPanel(card);
+            var h = Hud;
+            float actionWidth = compact ? (width - 34) * .5f : 202;
+            float left = card.x + (compact ? 102 : 124);
+            float right = card.xMax - (compact ? 14 : actionWidth + 46);
+            float mid = card.y + (compact ? 48 : 58);
+            if (!compact) Stroke(right + 14, card.y + 17, right + 14, card.yMax - 19, h.Lip, 1f);
+
+            // Set the collected piece into the same brass setting as the journal seal.
+            float cx = card.x + (compact ? 53 : 64), radius = compact ? 37 : 45;
+            var seal = new Rect(cx - radius, mid - radius, radius * 2, radius * 2);
+            using (motions.Panel("dungeon.seal", seal, .08f))
+            {
+                Dot(cx, mid + 2, radius + 1, h.Edge);
+                Dot(cx, mid, radius, h.Lip);
+                Dot(cx, mid, radius - 2, h.Gold);
+                Dot(cx, mid, radius - 4, h.Well);
+                if (dropped) DrawCatalogIcon(Inset(seal, 6), run.itemId);
+                else Icon(Inset(seal, 11), HudIcon.Book);
+            }
+
+            string title = ResultTitle(run);
+            string detail = RunPayout(run);
+            if (dropped)
+            {
+                title += "  ·  " + run.itemName;
+                detail = run.itemRarity + (detail.Length > 0 ? "   ·   " + detail : "");
+            }
+            if (detail.Length == 0) detail = EncounterHealth(run, run.hp, run.enemyHp);
+            if (retryAdventure != null && !string.IsNullOrEmpty(adventureNotice)) detail = adventureNotice;
+            int size = compact ? 22 : 25;
+            buttonCaption.text = title;
+            while (size > 15 && ink.Style(size * 2, true, sansOnly:true).CalcSize(buttonCaption).x > (right - left) * 2)
+                size--;
+            ink.HudText(new Rect(left, mid - 42, right - left, 24), location, 14, h.Gold);
+            ink.HudText(new Rect(left, mid - 20, right - left, 38), title, size, h.Text);
+            ink.HudText(new Rect(left, mid + 15, right - left, 28), detail, 15, Color.Lerp(h.Text, h.Hint, .45f));
+
+            float x = compact ? card.x + 13 : card.xMax - actionWidth - 15;
+            float y = compact ? card.yMax - 54 : mid - (dropped ? 44 : 20);
+            if (dropped && Action("dungeon.item", new Rect(x, y, actionWidth, 40),
+                GameLanguage.Text("획득 장비 보기", "View new item"), primary:true))
+            {
+                CloseDungeonScene();
+                ShowAdventurePanel("catalog");
+                catalogRegion = run.dungeonId;
+                catalogSmallDetail = true;
+                SelectCatalogItem(run.itemId);
+                return;
+            }
+            if (dropped && compact) x += actionWidth + 8;
+            if (dropped && !compact) y += 48;
+            if (Action("dungeon.finish", new Rect(x, y, compact && !dropped ? width - 26 : actionWidth, 40),
+                GameLanguage.Text("마이홈으로 돌아가기", "Return to My Home"), primary:!dropped)) CloseAdventure();
         }
 
         private void DrawExpedition()
@@ -191,6 +280,12 @@ namespace NoteBuddy.UnityGame
             float w = Mathf.Min(vw-22, 780), x = (vw-w)/2;
             bool small = w < 620;
             explorer.HeaderInset = (small ? 106f : 70f) / vh;
+            explorer.ResultInset = ResultBand(vw) / vh;
+            if (dungeonView == "result" && run != null)
+            {
+                DrawExpeditionResult(run, DungeonName(key) + $"   ·   {room} / {count}");
+                return;
+            }
             Frame(new Rect(x, 10, w, small ? 90 : 54), DarkLine, Paper, 9);
             ink.Text(new Rect(x+12, 16, small ? w-24 : w-386, 33), DungeonName(key) + $"    {room} / {count}", 17, Forest, true);
             float bw = Mathf.Min(84, (w-32)/4), bx = small ? x+9 : x+w-4*(bw+5)-4, by = small ? 53 : 19;
@@ -198,14 +293,17 @@ namespace NoteBuddy.UnityGame
             if (Action("dungeon.speed", new Rect(bx+bw+5, by, bw, 32), explorer.PlaybackSpeed == 3 ? GameLanguage.Text("3× 속도", "3× speed") : GameLanguage.Text("1× 속도", "1× speed")))
                 explorer.PlaybackSpeed = explorer.PlaybackSpeed == 3 ? 1 : 3;
             if (Action("dungeon.skip", new Rect(bx+2*(bw+5), by, bw, 32), GameLanguage.Text("건너뛰기", "Skip"),
-                !AdventureBusy && !explorer.Paused && (dungeonView=="travel" || dungeonView=="combat"))) explorer.Skip();
+                !AdventureBusy && !explorer.Paused && (dungeonView=="travel" || dungeonView=="combat")))
+            {
+                explorer.Skip();
+                return;
+            }
             if (Action("dungeon.home", new Rect(bx+3*(bw+5), by, bw, 32), GameLanguage.Text("마이홈", "My Home"), !AdventureBusy)) { CloseAdventure(); return; }
             if (dungeonView=="travel" || dungeonView=="combat")
             {
                 if (dungeonView == "combat" && run != null)
                 {
-                    string health = GameLanguage.Text($"버디 체력  {Mathf.CeilToInt(explorer.PlayerHp)} / {Mathf.CeilToInt(run.maxHp)}", $"Buddy HP  {Mathf.CeilToInt(explorer.PlayerHp)} / {Mathf.CeilToInt(run.maxHp)}");
-                    if (run.maxEnemyHp > 0) health += GameLanguage.Text($"     상대 체력  {Mathf.CeilToInt(explorer.EnemyHp)} / {Mathf.CeilToInt(run.maxEnemyHp)}", $"     Enemy HP  {Mathf.CeilToInt(explorer.EnemyHp)} / {Mathf.CeilToInt(run.maxEnemyHp)}");
+                    string health = EncounterHealth(run, explorer.PlayerHp, explorer.EnemyHp);
                     float panel = Mathf.Min(w, 419);
                     Fill(new Rect((vw-panel)/2, vh-51, panel, 36), Forest, 9);
                     ink.Text(new Rect((vw-panel)/2, vh-51, panel, 36), health, 14, Paper, true, anchor:TextAnchor.MiddleCenter);
@@ -220,19 +318,15 @@ namespace NoteBuddy.UnityGame
             bool spring = choosing && ex.eventName=="sanctuary";
             bool trap = choosing && ex.eventName=="trap";
             string title = choosing ? spring ? GameLanguage.Text("회복의 샘", "Healing Spring") : trap ? GameLanguage.Text("바닥에 숨은 함정", "Hidden Floor Trap") : GameLanguage.Text("두 갈래 길", "A Fork in the Path") :
-                dungeonView=="result" ? run.complete ? GameLanguage.Text("수호자의 보물상자", "Guardian's Treasure Chest") : GameLanguage.Text("탐험 기록", "Expedition Journal") : GameLanguage.Text("다음 방", "Next Room");
+                GameLanguage.Text("다음 방", "Next Room");
             string detail = choosing ? spring ? GameLanguage.Text("편히 쉬면 체력을 더 많이 회복하고, 짧게 쉬면 코인을 챙겨요.", "Take a long rest to recover more health, or rest briefly and collect coins.") :
-                GameLanguage.Text("안전한 길로 나아가거나 위험을 감수하고 코인을 찾아볼 수 있어요.", "Follow the safe path, or take a risk and look for coins.") : dungeonView=="result" ? RunSummary(run) : GameLanguage.Text("다음 방으로 이어지는 길이에요.", "The path leads to the next room.");
+                GameLanguage.Text("안전한 길로 나아가거나 위험을 감수하고 코인을 찾아볼 수 있어요.", "Follow the safe path, or take a risk and look for coins.") : GameLanguage.Text("다음 방으로 이어지는 길이에요.", "The path leads to the next room.");
             bool offer = choosing && !string.IsNullOrEmpty(ex.eventTitle);
             if (offer) { title = ex.eventTitle; detail = ex.eventDetail; }
             if (!string.IsNullOrEmpty(adventureNotice) && (dungeonView=="next" || choosing || retryAdventure != null))
                 detail = adventureNotice;
-            bool dropped = dungeonView == "result" && run.complete && !string.IsNullOrEmpty(run.itemId);
-            float inset = dropped ? 78 : 0;
-            if (dropped) DrawCatalogIcon(new Rect(left, card.y + 11, 69, 69), run.itemId);
-            ink.Text(new Rect(left + inset, card.y + 8, inside - inset, 31), title, 20, Forest, true);
-            ink.HudText(new Rect(left + inset, card.y + 39, inside - inset, 53), detail, 15,
-                dropped ? JournalReward : JournalNote, dropped, wrap:true);
+            ink.Text(new Rect(left, card.y + 8, inside, 31), title, 20, Forest, true);
+            ink.HudText(new Rect(left, card.y + 39, inside, 53), detail, 15, JournalNote, false, wrap:true);
             float y = card.yMax-52, half = (inside-8)/2;
             if (choosing)
             {
@@ -240,21 +334,6 @@ namespace NoteBuddy.UnityGame
                     RunAdventure("safe",ex.choiceId,dungeonId:ex.dungeonId);
                 if (Action("dungeon.risk",new Rect(left+half+8,y,half,39),offer ? GameLanguage.Text("제안 수락", "Accept offer") : spring ? GameLanguage.Text("짧게 쉬고 탐색", "Rest and explore") : GameLanguage.Text("위험한 지름길", "Risk the shortcut"),!AdventureBusy && !explorer.Paused))
                     RunAdventure("risk",ex.choiceId,dungeonId:ex.dungeonId);
-            }
-            else if (dungeonView=="result")
-            {
-                if (dropped && Action("dungeon.item", new Rect(left, y, half, 39),
-                    GameLanguage.Text("획득 장비 보기", "View new item"), primary:true))
-                {
-                    CloseDungeonScene();
-                    ShowAdventurePanel("catalog");
-                    catalogRegion = run.dungeonId;
-                    catalogSmallDetail = true;
-                    SelectCatalogItem(run.itemId);
-                    return;
-                }
-                if (Action("dungeon.finish", new Rect(dropped ? left + half + 8 : left, y, dropped ? half : inside, 39),
-                    GameLanguage.Text("마이홈으로 돌아가기", "Return to My Home"), primary:!dropped)) CloseAdventure();
             }
             else if (Action("dungeon.next",new Rect(left,y,inside,39),AdventureBusy ? GameLanguage.Text("입장 중…", "Entering…") : GameLanguage.Text("다음 방 입장", "Enter next room"),!AdventureBusy && !explorer.Paused))
                 RunAdventure("enter",ex.choiceId,dungeonId:ex.dungeonId);

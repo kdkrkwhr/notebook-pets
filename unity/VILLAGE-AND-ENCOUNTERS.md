@@ -58,6 +58,12 @@ Ordinary enemies stand close to buddy height. Guardians reach twice the current 
 
 ![A buddy facing the Lava Colossus](Captures/atelier-guardian.png)
 
+### Expedition results
+
+When an expedition ends, your buddy turns toward you. The playback controls give way to the final room number, outcome and rewards. A [draw with no payout](Captures/dungeon-results/en-draw.png) shows both final HP totals. After a [guardian victory](Captures/dungeon-results/en-victory.png), **View new item** opens the drop in the catalog. Select **Equip** to [swap the goggles for the Astral Diadem](Captures/dungeon-results/en-equipped.png). You can also return home and equip it later.
+
+If an entrance expires while you are deciding what to do, you can still resolve that room. Winning an ordinary room ends the expedition with **Room cleared** and a solo view of your buddy.
+
 ## Wild encounters
 
 A walk can reveal a wild buddy three metres ahead. The trail shows its element, name, level and matchup. Choose **Battle**, **Say hello** or **Flee**. A greeting uses the peaceful departure rules. A battle replays the engine's actual exchanges and displays the resulting experience and items. The same notebook can resume a pending meeting after a restart.

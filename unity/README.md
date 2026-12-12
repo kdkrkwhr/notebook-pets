@@ -87,7 +87,9 @@ Windows판은 URP에서 버디에 부드러운 2단 명암, 가장자리 역광,
 
 #### 플레이 화면
 
-[진화 방향 세 가지](Captures/evolution-options.png) · [3D 변신](Captures/evolution.png) · [완전체 앨범](Captures/growth-album.png) · [보물상자와 실제 보상](Captures/dungeon-reward.png)
+[진화 방향 세 가지](Captures/evolution-options.png) · [3D 변신](Captures/evolution.png) · [완전체 앨범](Captures/growth-album.png) · [보물상자와 실제 보상](Captures/dungeon-results/ko-victory.png)
+
+탐험이 끝나면 버디가 이쪽을 바라봅니다. 수호자를 이기면 열린 상자 옆에서 장비와 보상을 확인할 수 있습니다. [무승부 화면](Captures/dungeon-results/ko-draw.png)에서는 양쪽의 남은 체력을 함께 볼 수 있습니다. 입장 시간이 지나도 이미 들어간 방에서 이기면 **방 클리어**로 표시됩니다. [한국어·영어 결과 화면과 장비 착용 비교](Captures/dungeon-results/README.md)
 
 | 테마 | 조명과 안개 | 환경 입자 | 수호자의 방 |
 | --- | --- | --- | --- |

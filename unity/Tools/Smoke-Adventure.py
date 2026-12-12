@@ -120,8 +120,16 @@ class AdventureSmoke(player_smoke.Smoke):
                     self.capture('guardian-' + key)
                 self.press('dungeon.skip')
             resolved += 1
-        s = self.observe(lambda s: s['dungeonPhase'] == 'result', 'run settlement')
-        if s['bossCleared']: self.capture('reward-' + key)
+        # Skip changes the phase in the input pass. Wait for the result panel
+        # to register its controls before checking the entire button set.
+        s = self.observe(lambda s: s['dungeonPhase'] == 'result' and
+                         any(b['id'] == 'dungeon.finish' for b in s['controls']), 'result panel')
+        buttons = {b['id'] for b in s['controls'] if b['id'].startswith('dungeon.')}
+        expected = {'dungeon.finish'}
+        if s['bossCleared'] and s.get('rewardItem'):
+            expected.add('dungeon.item')
+        assert buttons == expected, (key, buttons, expected)
+        self.capture(('reward-' if s['bossCleared'] else 'result-') + key)
         self.press('dungeon.finish')
         self.page('')
         return dict(theme=key, rooms=state['rooms'], resolved=resolved, cleared=s['bossCleared'],

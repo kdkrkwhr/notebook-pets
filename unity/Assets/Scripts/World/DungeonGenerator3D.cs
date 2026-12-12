@@ -51,6 +51,7 @@ namespace NoteBuddy.UnityGame
 
         public Vector3 Entrance => transform.TransformPoint(StartPoint);
         public Transform Guardian { get; private set; }
+        internal Transform Chest => chest;
         public Vector3 RoomCenter(int index) => transform.TransformPoint(centers[index]);
         public Transform RoomEnemy(int index) => enemies[index];
         public Vector3[] RouteToRoom(int index) => Array.ConvertAll(routes[index], transform.TransformPoint);
