@@ -123,13 +123,12 @@ namespace NoteBuddy.UnityGame
             {
                 var line = new Rect(homeHint.x,homeHint.y-41,width,35);
                 HudPanel(line);
-                ink.Text(Inset(line,4),notice,12,Forest,anchor:TextAnchor.MiddleCenter,wrap:true);
+                ink.HudText(Inset(line,4),notice,12,Hud.Text,anchor:TextAnchor.MiddleCenter,wrap:true);
             }
         }
 
         private void DrawChatInput(Rect area,bool home = false)
         {
-            if (home) HudPanel(area);
             float tail = home ? 82 : 69;
             Rect field = new Rect(area.x, area.y, area.width-tail,area.height);
             bool focused = GUI.GetNameOfFocusedControl() == "chat.input";
@@ -150,13 +149,19 @@ namespace NoteBuddy.UnityGame
             {
                 Register("chat.input",field);
                 GUI.SetNextControlName("chat.input");
-                var style = ink.Style(14);
-                style.normal.textColor = style.focused.textColor = Ink;
+                HudPanel(area, focused, true);
+                var style = ink.Style(14, sansOnly:true);
+                style.normal.textColor = style.focused.textColor = Hud.Text;
                 chatInput = GUI.TextField(new Rect(field.x+14,field.y,field.width-18,field.height),chatInput,300,style);
             }
             else chatInput = SettingField("chat.input",field,chatInput,300);
             if (chatInput.Length == 0 && !focused)
-                ink.Text(new Rect(field.x + 10, field.y, field.width - 20, field.height), GameLanguage.Text("버디에게 말 걸기…", "Talk to your buddy…"), 14, Dim);
+            {
+                var hint = GameLanguage.Text("버디에게 말 걸기…", "Talk to your buddy…");
+                var line = new Rect(field.x + 13, field.y-1, field.width - 23, field.height);
+                if (home) ink.HudText(line, hint, 13, Hud.Hint, false);
+                else ink.Text(line, hint, 14, Dim);
+            }
             GUI.enabled = previous;
             bool canSend = InteractionFree && !string.IsNullOrWhiteSpace(chatInput);
             bool send = home ? HudButton("chat.send",new Rect(field.xMax+2,area.y+3,32,area.height-6),HudIcon.Send,"",GameLanguage.Text("보내기","Send"),canSend)

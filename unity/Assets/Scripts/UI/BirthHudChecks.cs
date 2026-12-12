@@ -38,6 +38,12 @@ namespace NoteBuddy.UnityGame
                 CheckDockCaption("adventure.open", GameLanguage.Text("수첩", "Journal"));
                 CheckDockCaption("desktop.open", GameLanguage.Text("바탕화면", "Desktop"));
                 CheckDockCaption("door", world.Zone == "room" ? GameLanguage.Text("마당", "Yard") : GameLanguage.Text("실내", "Cabin"));
+                CheckDockCaption("care.feed", GameLanguage.Text("밥","Feed"));
+                CheckDockCaption("care.snack", GameLanguage.Text("간식","Snack"));
+                CheckDockCaption("care.pet", GameLanguage.Text("쓰다듬기","Pet"));
+                CheckDockCaption("care.play", GameLanguage.Text("놀기","Play"));
+                CheckDockCaption("care.sleep", GameLanguage.Text("재우기","Sleep"));
+                CheckDockCaption("housing.open", GameLanguage.Text("방 꾸미기","Decorate"));
                 hudMeasureCaptions = false;
             }
             if (hudPendingFocus == null) return;
@@ -50,10 +56,11 @@ namespace NoteBuddy.UnityGame
             // Measure the same font in the live IMGUI scale, against the space the
             // icon and the horizontal insets leave inside the registered button.
             Rect button = controls[id];
-            float icon = Mathf.Min(23f, button.height / scale - 9f);
-            int available = Mathf.FloorToInt(button.width - (8f + icon + 10f) * scale);
-            var style = ink.Style(13, true, anchor:TextAnchor.MiddleCenter);
-            int required = Mathf.CeilToInt(style.CalcSize(new GUIContent(caption)).x * scale);
+            float icon = Mathf.Min(22f, button.height / scale - 10f);
+            float textWidth = button.width/scale - (7f + icon + 7f);
+            int available = Mathf.FloorToInt(textWidth * scale);
+            var style = ink.Style(HudCaptionSize(caption,textWidth)*2, true, sansOnly:true);
+            int required = Mathf.CeilToInt(style.CalcSize(new GUIContent(caption)).x * scale*.5f);
             if (available < required)
                 hudCaptionError = $"{id}: {caption} needs {required}px, only {available}px available.";
         }

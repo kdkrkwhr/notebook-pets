@@ -207,17 +207,25 @@ namespace NoteBuddy.UnityGame
             homeInfo = new Rect(pad,pad,infoWidth,45);
             hudTooltip = null;
             HudPanel(homeInfo);
-            ink.Text(new Rect(pad+11,pad+1,infoWidth-72,21),GameLanguage.Text($"{record.name}의 은신처", $"{record.name}’s hideout"),14,Forest,true);
+            var name = GameLanguage.Text($"{record.name}의 은신처", $"{record.name}’s hideout");
+            var label = new Rect(pad+11, pad+1, infoWidth-79, 22);
+            buttonCaption.text = name;
+            float titleWidth = ink.Style(28, true, sansOnly:true).CalcSize(buttonCaption).x*.5f;
+            if (titleWidth > label.width) HoverHint(label, name);
+            ink.HudText(label, name, titleWidth > label.width ? 12 : 14, Hud.Text);
             float coinX = homeInfo.xMax-61;
-            var coinBounds = new Rect(coinX, pad+4, 58, 24);
+            var coinBounds = new Rect(coinX-5, pad+9, 59, 25);
             coinBadge.Sync(coinTarget < 0 ? 0 : coinTarget);
             using (new AtelierMotion.Scope(coinBounds.center, coinBadge.Gained ? AtelierMotion.Bounce(coinBadge.Age, .16f) : 1f))
             {
-                Icon(new Rect(coinX,pad+7,19,19),HudIcon.Coin);
-                ink.Text(new Rect(coinX+21,pad+5,39,23),Mathf.RoundToInt(shownCoins).ToString(),13,Forest,true);
+                Frame(coinBounds, Hud.Inlay, Hud.Well, 12, 1);
+                Icon(new Rect(coinX-2,pad+12,19,19),HudIcon.Coin);
+                string amount = Mathf.RoundToInt(shownCoins).ToString();
+                ink.HudText(new Rect(coinX+17,pad+9,35,24), amount, amount.Length > 4 ? 10 : 13,
+                    Hud.Gold, anchor:TextAnchor.MiddleCenter);
                 BadgeGlint(coinBounds, coinBadge);
             }
-            HoverHint(new Rect(coinX,pad+4,61,24),CoinCaption());
+            HoverHint(coinBounds,CoinCaption());
             Gauge(pad+10,pad+23,HudIcon.Meal,record.care?.fullness ?? 0,Green,GameLanguage.Text("포만","Fullness"));
             Gauge(pad+80,pad+23,HudIcon.Heart,record.care?.bond ?? 0,Amber,GameLanguage.Text("친밀","Bond"));
             homeSaveError = Rect.zero;

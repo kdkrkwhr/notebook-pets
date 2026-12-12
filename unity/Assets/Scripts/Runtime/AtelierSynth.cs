@@ -7,7 +7,7 @@ namespace NoteBuddy.UnityGame
     // on the audio thread or touches the game's random sequence.
     internal sealed class AtelierSynth
     {
-        internal enum Cue { Click, Bubble, Chirp, Question, Pet, Coin, Impact, Heavy, Shutter, Count }
+        internal enum Cue { Click, Bubble, Chirp, Question, Pet, Coin, Impact, Heavy, Shutter, Welcome, Farewell, Count }
         private const int Rate = 44100;
         private const float Tau = 2f * Mathf.PI;
         private readonly AudioClip[] bank = new AudioClip[(int)Cue.Count];
@@ -30,6 +30,14 @@ namespace NoteBuddy.UnityGame
             Render(Cue.Coin, "sfx_coin", .52f, t =>
                 .42f * Mallet(t, 1046.5f, 19) + .43f * Mallet(t-.087f, 1568, 13)
                 + .13f * Mallet(t-.091f, 2093, 17));
+            // A rising wooden dyad starts an exchange. Its quieter descending
+            // answer distinguishes a farewell from a second service request.
+            Render(Cue.Welcome, "sfx_dialogue_welcome", .41f, t =>
+                .37f*Mallet(t, 493.88f, 19) + .32f*Mallet(t-.074f, 739.99f, 15) +
+                .27f*Voice(t-.055f, .22f, 382f, 571f, .18f));
+            Render(Cue.Farewell, "sfx_dialogue_farewell", .47f, t =>
+                .29f*Mallet(t, 659.25f, 18) + .36f*Mallet(t-.102f, 493.88f, 13) +
+                .19f*Voice(t-.07f, .21f, 529f, 379f, .24f));
             var random = new System.Random(183);
             float Noise() => (float)(random.NextDouble() * 2 - 1);
             Render(Cue.Impact, "sfx_impact", .26f, t => Impact(t, 178f, Noise()));

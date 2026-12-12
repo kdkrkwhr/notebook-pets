@@ -3,13 +3,38 @@ using static NoteBuddy.UnityGame.BookInk;
 
 namespace NoteBuddy.UnityGame
 {
+    // Each saved notebook keeps its own surface, accent and contrast direction.
+    // Blend a little walnut or parchment into the HUD, never the journal pages.
+    internal readonly struct HudPalette
+    {
+        internal readonly Color Face, Edge, Lip, Highlight, Hover, Text, Hint, Well, Gold, Track, Inlay;
+
+        internal HudPalette(NotebookTheme theme)
+        {
+            bool dark = theme.Paper.grayscale < .5f;
+            Color milk = new Color32(255,245,217,255), wood = new Color32(106,62,38,255);
+            Face = Color.Lerp(theme.Surface, dark ? wood : milk, dark ? .43f : .48f);
+            Text = Color.Lerp(theme.Ink, dark ? milk : new Color32(69,38,20,255), .67f);
+            Hint = Color.Lerp(Text, Face, .22f);
+            Edge = Color.Lerp(theme.Frame, new Color32(75,45,30,255), .77f);
+            Lip = Color.Lerp(theme.Frame, dark ? new Color32(206,143,84,255) : new Color32(185,119,61,255), .61f);
+            Highlight = Color.Lerp(Face, dark ? milk : Color.white, dark ? .24f : .81f);
+            Hover = Color.Lerp(Face, dark ? theme.Accent : theme.Gold, dark ? .19f : .15f);
+            Well = Color.Lerp(Face, dark ? theme.Page : theme.Frame, dark ? .52f : .35f);
+            Gold = Color.Lerp(theme.Gold, dark ? new Color32(255,220,137,255) : wood, .53f);
+            Track = Color.Lerp(Well, Text, dark ? .12f : .18f);
+            Inlay = Color.Lerp(Face, dark ? milk : wood, .085f);
+        }
+    }
+
     public sealed partial class BirthScreen
     {
         private enum HudIcon { Book, Desktop, Door, Settings, Brush, Meal, Snack, Hand, Ball, Sleep, Speech, Send, Coin, Heart }
         private Texture2D hudIcons;
         private Rect tooltipAnchor;
         private string hudTooltip;
-        private static readonly Color HudShade = new Color(.035f,.035f,.06f,.27f);
+        private static HudPalette Hud => NotebookTheme.Current.Hud;
+        private static readonly Color HudShade = new Color(.13f,.064f,.032f,.27f);
 
         private void Icon(Rect r, HudIcon icon)
         {
@@ -18,10 +43,22 @@ namespace NoteBuddy.UnityGame
             if (hudIcons) GUI.DrawTextureWithTexCoords(r,hudIcons,new Rect((int)icon/14f,0,1f/14f,1));
         }
 
-        private static void HudPanel(Rect r, bool hover = false)
+        private static void HudPanel(Rect r, bool hover = false, bool inset = false)
         {
-            Fill(new Rect(r.x+1,r.y+2,r.width,r.height), HudShade, 5);
-            Frame(r, hover ? Green : DarkLine, hover ? NotebookTheme.Current.Hover : Paper, 5, 1.4f);
+            if (Event.current.type != EventType.Repaint) return;
+            var ink = Hud;
+            float radius = Mathf.Min(13f, r.height * .34f);
+            // Round the same live rect at every UI scale. The lower edge stays
+            // darker than the top bevel, like the lip of a wooden key.
+            if (!inset) Fill(new Rect(r.x+.7f,r.y+2.1f,r.width,r.height), HudShade, radius);
+            Fill(r, ink.Edge, radius);
+            var trim = Inset(r, 1f);
+            Fill(trim, hover ? ink.Gold : ink.Lip, radius-1);
+            var face = Inset(trim, .8f);
+            face.height -= 1.25f;
+            Fill(face, inset ? ink.Edge : ink.Highlight, radius-1.8f);
+            face.yMin += 1f;
+            Fill(face, hover ? ink.Hover : inset ? ink.Well : ink.Face, radius-2);
         }
 
         private float DockWidth(string caption) => narrow ? 36 :
@@ -40,14 +77,20 @@ namespace NoteBuddy.UnityGame
             ObserveButtonLabel(id,tooltip);
             if (hover && enabled) HoverHint(r,tooltip);
             using var motion = motions.Button(id, r, enabled);
-            HudPanel(r,hover && enabled);
-            float art = Mathf.Min(23,r.height-9);
-            float tx = caption.Length == 0 ? r.center.x-art*.5f : r.x+8;
+            bool mini = icon == HudIcon.Send || icon == HudIcon.Speech;
+            HudPanel(r, hover && enabled, mini);
+            float art = Mathf.Min(22, r.height-10);
+            float tx = caption.Length == 0 ? r.center.x-art*.5f : r.x+7;
             var prev = GUI.color;
             if (!enabled) GUI.color = new Color(prev.r, prev.g, prev.b, prev.a*.53f);
-            Icon(new Rect(tx,r.center.y-art/2,art,art),icon);
+            if (caption.Length != 0 && art >= 19)
+                Dot(tx+art*.5f, r.center.y-.55f, art*.5f+.8f, Hud.Inlay);
+            Icon(new Rect(tx,r.center.y-art/2-.55f,art,art),icon);
             if (caption.Length != 0)
-                ink.Text(new Rect(tx+art+4,r.y,r.xMax-tx-art-10,r.height),caption,13,Ink,true,anchor:TextAnchor.MiddleCenter);
+            {
+                var text = new Rect(tx+art+2, r.y-1, r.xMax-tx-art-7, r.height);
+                ink.HudText(text, caption, HudCaptionSize(caption, text.width), Hud.Text, anchor:TextAnchor.MiddleCenter);
+            }
             GUI.color = prev;
             bool before = GUI.enabled;
             GUI.enabled = enabled;
@@ -60,26 +103,40 @@ namespace NoteBuddy.UnityGame
             return pressed;
         }
 
+        private int HudCaptionSize(string caption, float width)
+        {
+            buttonCaption.text = caption;
+            int fontSize = 13;
+            while (fontSize > 10 && ink.Style(fontSize*2, true, sansOnly:true).CalcSize(buttonCaption).x > width*2)
+                fontSize--;
+            return fontSize;
+        }
+
         private void DrawHudTooltip()
         {
             if (string.IsNullOrEmpty(hudTooltip) || settingsOpen || resetOpen || AdventureOpen) return;
             float width = Mathf.Min(vw - 20, ink.Style(13).CalcSize(new GUIContent(hudTooltip)).x+22);
             float y = tooltipAnchor.center.y > vh*.5f ? tooltipAnchor.y-33 : tooltipAnchor.yMax+5;
             var box = new Rect(Mathf.Clamp(tooltipAnchor.center.x-width/2,8,vw-width-8),y,width,28);
-            Frame(box, Line, Paper, 5);
-            ink.Text(box,hudTooltip,13,Ink,anchor:TextAnchor.MiddleCenter);
+            HudPanel(box);
+            ink.HudText(box, hudTooltip, 13, Hud.Text, false, TextAnchor.MiddleCenter);
         }
 
         private void BadgeGlint(Rect bounds, AtelierMotion.Counter badge)
         {
             if (!badge.Gained || Event.current.type != EventType.Repaint) return;
-            float progress = badge.Age / .68f;
-            float radius = Mathf.Sin(progress * Mathf.PI) * 4f;
-            float x = bounds.xMax - 2 + progress * 3f;
-            float y = bounds.y + 4 - progress * 8;
-            Stroke(x-radius, y, x+radius, y, Amber, 1.6f);
-            Stroke(x, y-radius, x, y+radius, Amber, 1.6f);
-            Dot(x-7, y+4, radius*.4f, Green);
+            // A leading glint and two small delayed points sit above the number,
+            // clear of the last digit even when it rolls over to three figures.
+            float t = Mathf.Clamp01(badge.Age / .68f);
+            float radius = Mathf.Sin(t * Mathf.PI) * 4.4f;
+            float x = bounds.xMax - 4 + 4*t;
+            float y = bounds.y + 1 - 9*t;
+            var tint = Color.Lerp(Hud.Gold, Color.white, .38f);
+            Stroke(x-radius*.73f, y, x+radius*.73f, y, tint, 1.4f);
+            Stroke(x, y-radius, x, y+radius, tint, 1.4f);
+            Dot(x, y, radius*.407f, Hud.Gold);
+            Dot(x-7-6*t, y+1+3*t, radius*.38f, Hud.Gold);
+            Dot(x+3+3*t, y+3, radius*.24f, tint);
         }
 
         private void Gauge(float x, float y, HudIcon icon, int value, Color fill, string name)
@@ -91,10 +148,13 @@ namespace NoteBuddy.UnityGame
                 badge.Gained ? AtelierMotion.Bounce(badge.Age, .13f) : 1f);
             Icon(new Rect(x,y,17,17),icon);
             var track = new Rect(x+19,y+5,24,7);
-            Fill(track, Line, 3);
-            Fill(new Rect(track.x,track.y,track.width*Mathf.Clamp01(badge.Value/100f),track.height), fill, 3);
-            ink.Text(new Rect(x+43, y-1, 23, 18), Mathf.RoundToInt(badge.Value).ToString(), 11, Forest,
-                true, anchor:TextAnchor.MiddleCenter);
+            Fill(track, Hud.Track, 3.5f);
+            var level = new Rect(track.x,track.y,track.width*Mathf.Clamp01(badge.Value/100f),track.height);
+            Fill(level, fill, 3.5f);
+            if (level.width > 5f)
+                Fill(new Rect(level.x+2,level.y+1,level.width-4,1.5f), Color.Lerp(fill, Color.white, .34f), .75f);
+            ink.HudText(new Rect(x+43, y-1, 23, 18), Mathf.RoundToInt(badge.Value).ToString(), 11, Hud.Text,
+                anchor:TextAnchor.MiddleCenter);
             BadgeGlint(bounds, badge);
             HoverHint(bounds, name+"  "+value+" / 100");
         }

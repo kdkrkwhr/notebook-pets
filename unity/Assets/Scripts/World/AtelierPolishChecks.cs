@@ -64,6 +64,14 @@ namespace NoteBuddy.UnityGame
 
         private static IEnumerator Check()
         {
+            foreach (var theme in NotebookTheme.All)
+            {
+                var hud = theme.Hud;
+                Require(Mathf.Abs(hud.Text.grayscale - hud.Face.grayscale) > .44f &&
+                    Mathf.Abs(hud.Text.grayscale - hud.Hover.grayscale) > .4f &&
+                    Mathf.Abs(hud.Hint.grayscale - hud.Well.grayscale) > .30f,
+                    "Lost HUD contrast in " + theme.Id);
+            }
             var synth = new AtelierSynth();
             var samples = new AudioClip[(int)Cue.Count];
             for (int i = 0; i < samples.Length; i++)

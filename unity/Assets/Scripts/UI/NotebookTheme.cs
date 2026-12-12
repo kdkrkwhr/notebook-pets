@@ -8,6 +8,7 @@ namespace NoteBuddy.UnityGame
     internal sealed class NotebookTheme
     {
         internal readonly string Id, English, Korean;
+        internal readonly HudPalette Hud;
         internal readonly Color Page, Paper, Grid, Frame, Ink, Muted, Accent, Gold;
         internal readonly Color Surface, Hover, Selection, Action, ActionHover, ActionInk, DangerSurface, DangerInk;
         internal string Name => GameLanguage.Text(Korean, English);
@@ -40,6 +41,7 @@ namespace NoteBuddy.UnityGame
             ActionInk = Read("action-ink");
             DangerSurface = Read("danger-surface");
             DangerInk = Read("danger-ink");
+            Hud = new HudPalette(this);
         }
 
         internal static NotebookTheme[] All { get; private set; }

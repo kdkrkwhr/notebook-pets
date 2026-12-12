@@ -96,6 +96,7 @@ namespace NoteBuddy.UnityGame
         public void Click() => OneShot(synth[Cue.Click] ?? click, .43f);
         public void Bubble() => OneShot(synth[Cue.Bubble] ?? bubble, .39f);
         internal void Coin() => OneShot(synth[Cue.Coin], .52f);
+        internal void Dialogue(bool welcome) => OneShot(synth[welcome ? Cue.Welcome : Cue.Farewell], .49f);
         internal void Hit(bool guardian) => OneShot(synth[guardian ? Cue.Heavy : Cue.Impact], guardian ? .74f : .60f);
 
         internal void Babble(bool question)

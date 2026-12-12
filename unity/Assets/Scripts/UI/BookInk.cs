@@ -22,8 +22,8 @@ namespace NoteBuddy.UnityGame
             "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", "UnDotum", "Arial Unicode MS", "Arial"
         }, 24);
         private readonly Font pixel = Resources.Load<Font>("NotebookType/Galmuri11");
-        private readonly Dictionary<(int, bool, bool, TextAnchor, bool), GUIStyle> styles =
-            new Dictionary<(int, bool, bool, TextAnchor, bool), GUIStyle>();
+        private readonly Dictionary<(int, bool, bool, TextAnchor, bool, bool), GUIStyle> styles =
+            new Dictionary<(int, bool, bool, TextAnchor, bool, bool), GUIStyle>();
 
         public static Color Hex(string rgb)
         {
@@ -32,12 +32,12 @@ namespace NoteBuddy.UnityGame
         }
 
         public GUIStyle Style(int size, bool bold = false, bool display = false,
-            TextAnchor anchor = TextAnchor.MiddleLeft, bool wrap = false)
+            TextAnchor anchor = TextAnchor.MiddleLeft, bool wrap = false, bool sansOnly = false)
         {
-            var key = (size, bold, display, anchor, wrap);
+            var key = (size, bold, display, anchor, wrap, sansOnly);
             if (styles.TryGetValue(key, out GUIStyle result)) return result;
             result = new GUIStyle {
-                font = (display || bold) && pixel ? pixel : sans, fontSize = size,
+                font = !sansOnly && (display || bold) && pixel ? pixel : sans, fontSize = size,
                 fontStyle = bold ? FontStyle.Bold : FontStyle.Normal, alignment = anchor,
                 wordWrap = wrap, clipping = TextClipping.Clip, richText = false
             };
@@ -51,6 +51,23 @@ namespace NoteBuddy.UnityGame
             GUIStyle style = Style(size, bold, display, anchor, wrap);
             style.normal.textColor = color;
             GUI.Label(area, text, style);
+        }
+
+        // The game scales a 680-unit drawing surface up to the display. Bake
+        // small HUD glyphs at twice the source resolution to keep Hangul readable.
+        public void HudText(Rect area, string text, int size, Color color, bool bold = true,
+            TextAnchor anchor = TextAnchor.MiddleLeft, bool wrap = false)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var style = Style(size*2, bold, false, anchor, wrap, true);
+            var old = GUI.matrix;
+            try
+            {
+                GUI.matrix = old * Matrix4x4.Scale(new Vector3(.5f,.5f,1f));
+                style.normal.textColor = color;
+                GUI.Label(new Rect(area.position*2, area.size*2), text, style);
+            }
+            finally { GUI.matrix = old; }
         }
 
         public static Rect Inset(Rect r, float n) => new Rect(r.x + n, r.y + n, r.width - n * 2, r.height - n * 2);

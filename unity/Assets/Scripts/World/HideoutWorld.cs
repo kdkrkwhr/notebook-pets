@@ -615,7 +615,12 @@ namespace NoteBuddy.UnityGame
             if (speakingSite || afterFarewell != null) return;
             pendingFarewell=null;
             StopWalking();
-            if (!site.HasActor) { VillageRequested?.Invoke(site.Role); return; }
+            if (!site.HasActor)
+            {
+                AtelierAudio.Current?.Bubble();
+                VillageRequested?.Invoke(site.Role);
+                return;
+            }
             var text = site.Greeting(villageLevel, villageHasGear, villageAffordable, villageEligibleTip, villageRecommendedItem);
             string caption = FriendshipCaption?.Invoke(site.Role);
             if (!string.IsNullOrEmpty(caption)) text += "\n" + caption;
@@ -636,7 +641,7 @@ namespace NoteBuddy.UnityGame
                 site.Role == VillageRole.Tailor ? PetCareEffects.Symbol.Spark : PetCareEffects.Symbol.Note;
             effects.Emit(celebrate ? PetCareEffects.Symbol.Heart : PetCareEffects.Symbol.Note, BubbleAnchorPosition, view);
             effects.Emit(symbol, site.transform.position+Vector3.up*1.38f, view, .38f);
-            AtelierAudio.Current?.Bubble();
+            AtelierAudio.Current?.Dialogue(openService);
         }
 
         private void ReadInput()
