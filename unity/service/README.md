@@ -10,6 +10,8 @@ Windows 플레이어는 `BuddyService.exe --store "<개인 저장 폴더>"`를 �
 | `prepare-image` | `image` | PNG·JPEG·WebP의 base64 입력을 받아 회전, 크기와 용량을 맞춘 PNG를 반환합니다. 입력 한도는 16MiB, 한 변 4096픽셀입니다. |
 | `set-ai` | `provider`, `cliPath`, `model` | 선택한 도구를 활성화합니다. `mode: basic`만 보내면 도구별 경로와 모델을 보존하고 기본 모드로 돌아갑니다. 빈 경로는 자동 탐색, 빈 모델은 CLI 기본값을 사용합니다. |
 | `check-ai` | `provider`, `cliPath`, `model` | `connectionStatus`로 ready, missing, signed-out, error 중 하나를 반환합니다. 그림 전송이나 설정 저장은 발생하지 않습니다. |
+| `set-spec-folders` | `notebookId`, `workspacePath`, `specSavePath` | 공책별 개발 폴더를 확인하고 기록합니다. 빈 저장 경로는 `{workspacePath}/.specs`를 뜻합니다. |
+| `work` | `notebookId`, `draftId`, `action` 및 작업별 필드 | [글쓰기 의뢰](#buddy-work) 또는 [개발 지시서](#specforge)의 상태를 읽거나 해당 작업을 요청합니다. |
 | `analyze` | `image`, `notebookId` | 기본 모드에서는 로컬 매퍼가, AI 모드에서는 선택한 CLI가 도안을 제안합니다. 신규 AI 분석 실패 시 로컬 매퍼를 사용합니다. 같은 공책의 같은 그림은 저장한 도안을 다시 엽니다. |
 | `refresh-design` | `draftId`, `notebookId` | 명시적으로 선택한 미확정 기록의 원본으로 새 도안을 만듭니다. AI 다시 그리기에 실패하면 기존 도안을 보존합니다. 성공한 결과는 로컬에서 재사용합니다. |
 | `birth` | `draftId`, `name`, `species`, `element` | 플레이어가 확인한 속성으로 공용 게임 엔진의 탄생 전이를 적용합니다. 응답이 유실되면 같은 요청을 다시 보낼 수 있습니다. |
@@ -117,6 +119,37 @@ $env:BUDDY_SERVICE_TEST_EXE = (Resolve-Path .local/buddy-service/BuddyService.ex
 테스트는 임시 저장소와 합성 모델 응답을 사용합니다. 빌드 출력의 `BuddyService.exe`와 `BuddyRuntime/`을 함께 `StreamingAssets/`로 복사합니다. 런타임 폴더에는 공용 Python 게임 엔진, 탄생 어댑터, 종족·속성 데이터 및 이미지 템플릿이 들어 있습니다. 플레이어의 설치 파일에는 별도 Python 환경이 필요하지 않습니다.
 
 The `likeness` object records posture, face depth, fringe, whiskers, and separate iris, detail and marking pigments from the active vision model. New analyses require the complete profile. Loading an older notebook keeps its saved figure. An unfinished older draft can request the profile using the original image.
+
+## SpecForge
+
+[SpecForge v0.1.2](https://github.com/kdkrkwhr/specforge/tree/b07b7f3405195641400db6a510d3079248adde7b)의 `scan_context.py`와 `verify_spec.py` 동작을 [specforge.py](specforge.py)에 맞게 옮겼습니다. 원본의 [MIT 고지](SpecForge-LICENSE.txt)를 런타임에 포함합니다. 서비스는 외부 저장소에서 스크립트를 받아 실행하지 않습니다.
+
+| `work.action` | 계약 |
+| --- | --- |
+| `generate_spec` | 새 `requestId`와 `message`를 받습니다. 파일명·심볼·프로젝트 종류·검사 후보를 추리고 임시 폴더에서 도구를 비활성화한 CLI에 지시서만 요청합니다. `spec_ready`와 검증 결과를 반환합니다. |
+| `spec_status` | 현재 공책·버디의 최신 지시서와 결과를 읽습니다. 모델에 다시 요청하지 않습니다. |
+| `save_spec` / `open_spec_folder` | `specId`로 기록을 찾습니다. 저장 요청에는 원문과 두 경로도 필요합니다. 날짜와 제목으로 UTF-8 파일을 배타적으로 만들고, 폴더 열기 전에 파일의 위치와 바이트를 확인합니다. |
+| `prepare_spec` | `specId`, `specMarkdown`, `workspacePath`, `specSavePath`, `provider`, `model`을 저장 기록과 다시 비교합니다. 승인 화면에 쓸 `approvalId`와 `resolvedCli`를 돌려줍니다. 유효 시간은 5분입니다. |
+| `cancel_spec` | `specId`와 `approvalId`가 일치하는 대기 중인 승인 요청을 폐기합니다. |
+| `execute_spec` | 방금 검토한 필드와 두 승인 응답, 새 `requestId`, 불리언 `approved=true`가 필요합니다. 실행 기록을 먼저 저장합니다. 로그인 확인 후 CLI를 시작하기 직전과 파일 적용 직전에 설정·파일 바이트·경로·CLI를 재확인합니다. 결과는 `execution_done` 또는 `execution_failed`입니다. |
+
+검증은 제목, 목표, 대상 파일, 단계, 검사 방법과 관찰 가능한 완료 조건을 요구합니다. `[EDIT]`는 확인한 기존 소스이고 `[NEW]`는 부모 폴더가 존재하는 새 파일입니다. 참조만 하는 파일은 쓰기 대상에서 제외합니다. 지시서 검증은 사용자 승인과 별개입니다. 프로젝트 설정이나 원문이 바뀌면 새 지시서에서 다시 시작합니다. 승인 절차는 로컬 표준 입력으로 받은 요청과 게임 화면에서 검토한 내용이 일치하는지 확인하기 위한 것입니다.
+
+### 실행과 검사 범위
+
+- 경로는 로컬 절대 경로로 검사합니다. Windows 재분석 지점, 하드링크 파일, 개인 공책과 숨김·민감 파일, 중첩 저장소는 제외합니다. 프로젝트 안에 따로 지정한 지시서 폴더는 스캔하지 않습니다. 프로젝트 내부의 CLI는 로그인 확인 전부터 차단합니다. 기존 소스는 파일당 128KiB 이하 UTF-8로 제한합니다. 최대 5천 항목에서 64개 소스를 선정하며 실제 요청 시 필요한 파일이 빠질 수 있습니다. 비밀을 담은 요청은 입력하지 마세요.
+- 구현 요청은 해당 Git 프로젝트에서 현재 CLI를 읽기 전용으로 실행합니다. 모델에는 승인한 지시서와 명시된 대상·참조의 코드만 제공합니다. CLI는 교체할 원문과 새 내용의 JSON을 반환합니다. 실행 파일이 바뀌거나 제안이 승인 범위를 벗어나면 멈춥니다. 코드 검토와 별도 프로젝트 테스트는 여전히 필요합니다.
+- 지시서 문자열을 셸로 전달하지 않습니다. `python -m unittest discover -s tests -v` 또는 `node --preserve-symlinks --preserve-symlinks-main --test --test-isolation=none`을 선별된 소스와 제안 변경의 복사본에서 실행합니다. [Windows AppContainer](https://learn.microsoft.com/en-us/windows/win32/secauthz/appcontainer-isolation)에 별도 네트워크 기능을 부여하지 않고 하위 프로세스 생성을 제한합니다. 패키지 설치·사용자 환경·프로젝트 훅에 의존하는 테스트는 실패할 수 있습니다. 실행 불가, 테스트 0건, 건너뜀, 오류, 시간 초과가 확인되면 변경과 지급을 중단합니다.
+- 테스트를 찾지 못한 프로젝트는 임시 Git 인덱스에서 `git diff --check`만 수행합니다. 공백 검사 성공과 실제 테스트 통과는 구분합니다. 표시한 검사에 성공하고 파일을 적용한 경우에만 공용 지갑에 코인과 XP를 한 번 지급합니다. 프로세스 강제 종료로 `executing_spec` 상태가 남으면 자동으로 재실행하지 않습니다. 그때는 프로젝트 변경 내역을 먼저 확인합니다.
+
+### 실제 Windows 검증
+
+로그인한 Codex, Git, Python, pywin32, Pillow가 필요합니다. 아래 검사는 테스트용 새 Git 저장소와 별도 공책만 사용합니다. `--execute`를 생략하면 작성과 저장 단계까지만 확인합니다. 실행 전 에디터용 서비스 또는 Windows 플레이어를 다시 빌드하세요.
+
+```powershell
+python -X utf8 unity/Tools/Smoke-SpecForge.py --editor "$editor" --out "$qa/editor" --execute
+python -X utf8 unity/Tools/Smoke-SpecForge.py --player "$player" --out "$qa/player" --language both --execute
+```
 
 ## Buddy Work
 

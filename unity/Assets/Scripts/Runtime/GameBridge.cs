@@ -17,6 +17,8 @@ namespace NoteBuddy.UnityGame
         public string itemId, day, turnId, speaker;
         public string workId, mode, rating, jobId, feedback, resident;
         public string workspacePath, specSavePath, specId, specMarkdown;
+        public string approvalId, resolvedCli;
+        public bool approved;
         public int cellX, cellZ, rotation, revision;
         public int stage;
         public float x, z;
@@ -65,6 +67,7 @@ namespace NoteBuddy.UnityGame
         public HousingState housing;
         public BuddyWorkState work;
         public ProjectSpec spec;
+        public SpecApproval approval;
         public string folder;
         public bool awardedNow;
         public int awardedCoins, awardedXp;
@@ -143,7 +146,8 @@ namespace NoteBuddy.UnityGame
             request.language = GameLanguage.Code;
             var json = JsonUtility.ToJson(request);
             int timeout = request.op == "analyze" || request.op == "refresh-design" || request.op == "chat" ||
-                (request.op == "work" && (request.action == "run" || request.action == "generate_spec")) ? 360000 : 90000;
+                (request.op == "work" && (request.action == "run" || request.action == "generate_spec" ||
+                    request.action == "execute_spec")) ? 360000 : 90000;
             var result = await Task.Run(() => Invoke(json, timeout));
             SaveDataGuard.CheckOpenedNotebook(request.op, result);
             if (result.ok && !string.IsNullOrEmpty(result.phase))

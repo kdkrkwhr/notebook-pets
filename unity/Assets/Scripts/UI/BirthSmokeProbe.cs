@@ -31,6 +31,9 @@ namespace NoteBuddy.UnityGame
             public string settingsStatus, settingsProvider, settingsPath, settingsModel;
             public int projectLength, savePathLength, specInputLength;
             public string specState, specNotice;
+            public string workPose;
+            public bool workArrived, workWalkable;
+            public float workSeconds;
             public bool projectConfigured, specVerified;
             public float specScroll;
             public string interaction, interactionError, line, input;
@@ -120,6 +123,8 @@ namespace NoteBuddy.UnityGame
                         projectLength = projectPath.Length, savePathLength = specPath.Length, specInputLength = specInput.Length,
                         projectConfigured = !string.IsNullOrEmpty(settings.workspacePath), specScroll = specRightScroll.y,
                         specState = pendingWork?.action ?? projectSpec?.state ?? "",
+                        workPose = world ? world.WorkPose : "", workSeconds = world ? world.WorkSeconds : 0,
+                        workArrived = world && world.WorkArrived, workWalkable = world && world.WorkWalkable,
                         specVerified = projectSpec?.verifyPassed == true,
                         specNotice = projectSettingsOpen && settingsOpen ? projectNotice : specNotice,
                         name = phase == "born" ? record.name : chosenName, species = phase == "born" ? record.species : Species[speciesIndex],

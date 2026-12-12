@@ -27,6 +27,7 @@ def main():
         cmd += ['--add-data', f'{repo / "unity/Assets/Resources/ModularBuddyCatalog.json"}:.',
                 '--add-data', f'{here / "catalog_ko.json"}:.',
                 '--add-data', f'{here / "catalog_en.json"}:.',
+                '--add-data', f'{here / "SpecForge-LICENSE.txt"}:.',
                 '--add-data', f'{repo / "unity/Assets/Resources/Hideout/HousingGrid.json"}:.']
         subprocess.run([*cmd, str(here / 'buddy_service.py')], check=True, cwd=scratch)
         shutil.copytree(dist / 'BuddyService', output, dirs_exist_ok=True)

@@ -73,6 +73,37 @@ class SpecFixture(unittest.TestCase):
 
 
 class SpecForgeTests(SpecFixture):
+    def test_save_parent_does_not_exclude_project_but_nested_spec_folder_is_private(self):
+        parent = self.base / 'projects'
+        parent.mkdir()
+        self.root = self.root.rename(parent / 'example')
+        self.call(dict(self.folders, workspacePath=str(self.root), specSavePath=str(parent)))
+        spec = self.generate()
+        self.assertTrue(spec['verifyPassed'], spec['verifyWarnings'])
+        saved = Path(self.call(self.save_request(spec))['spec']['savedPath'])
+        self.assertEqual(saved.parent, parent)
+        self.assertEqual(saved.read_bytes(), SPEC.encode())
+        reserved = self.root / 'writing'
+        reserved.mkdir()
+        (reserved / 'earlier.py').write_text('def never_index_writing_marker(): pass', 'utf-8')
+        self.call(dict(self.folders, workspacePath=str(self.root), specSavePath=str(reserved)))
+        self.answer = SPEC.replace('tests/test_add.py', 'writing/new.py')
+        denied = self.generate(requestId='reserved')
+        self.assertFalse(denied['verifyPassed'])
+        self.assertNotIn('never_index_writing_marker', self.calls[-1][1])
+
+    def test_planner_rejects_a_cli_from_the_scanned_project_before_login(self):
+        self.call(self.folders)
+        local = self.root / 'codex.exe'
+        local.write_bytes(b'not an executable')
+        for index, command in enumerate(([str(local)], [sys.executable, str(local)])):
+            with self.subTest(command=command), patch.object(vision_cli, 'command', return_value=command), \
+                    patch.object(vision_cli, 'signed_in', side_effect=vision_cli.CliUnavailable('blocked')) as login:
+                with self.assertRaises(ValueError):
+                    service.handle(self.store, dict(self.task, requestId='login-' + str(index)))
+                login.assert_not_called()
+        self.assertEqual(self.call(dict(op='load'))['work']['coins'], 0)
+
     def test_settings_roundtrip_and_explicit_save_only(self):
         custom = self.base / '기록' / 'specs'
         self.call(dict(self.folders, specSavePath=str(custom)))
@@ -172,6 +203,66 @@ class SpecForgeTests(SpecFixture):
         self.assertEqual(result['referenceFiles'], ['tests/test_zero.py'])
         self.assertNotIn('tests/test_zero.py', result['targetFiles'])
 
+    def test_existing_qualified_symbols_are_references_and_decimals_are_not_paths(self):
+        self.call(self.folders)
+        (self.root / 'tests/test_zero.py').write_text('class SumTest:\n    def test_sum(self): pass\n')
+        self.answer = SPEC.replace('2. Check', '2. Keep `SumTest.test_sum` and `calc.add`. Check `-1.25` and')
+        result = self.generate()
+        self.assertTrue(result['verifyPassed'], result['verifyWarnings'])
+        self.assertEqual(result['referenceFiles'], ['tests/test_zero.py'])
+        self.answer = self.answer.replace('SumTest.test_sum', 'SumTest.test_missing')
+        self.assertFalse(self.generate(requestId='unresolved')['verifyPassed'])
+
+    def test_plain_path_references_nested_repositories_and_private_files(self):
+        self.call(self.folders)
+        (self.root / 'examples').mkdir()
+        (self.root / 'examples/.git').mkdir()
+        for name, contents in (('database.py', 'DATABASE_URL = "postgres://PRIVATE_TEXT"'),
+                               ('diary.py', 'class DiaryEntry: pass'),
+                               ('keys.py', 'class SessionKeys: pass'),
+                               ('sample.py', 'token = "PRIVATE_TEXT"')):
+            (self.root / name).write_text(contents, 'utf-8')
+        self.answer = SPEC.replace('2. Check', '2. Read tests/test_zero.py and check')
+        spec = self.generate()
+        self.assertTrue(spec['verifyPassed'], spec['verifyWarnings'])
+        self.assertEqual(spec['referenceFiles'], ['tests/test_zero.py'])
+        for name in ('sample.py', 'database.py', 'diary.py', 'keys.py'):
+            self.assertNotIn(name, self.calls[0][1])
+        for i, bad in enumerate(('outside.py', '../private.py', r'D:\other\test.js', '.env',
+                                 'https://example.invalid/setup.py', '[file](out.txt)')):
+            with self.subTest(name=bad):
+                self.answer = SPEC.replace('2. Check', f'2. Modify {bad} and check')
+                self.assertFalse(self.generate(requestId='bad-path-' + str(i))['verifyPassed'])
+        self.answer = SPEC.replace('tests/test_add.py', 'examples/test_add.py')
+        self.assertFalse(self.generate(requestId='nested')['verifyPassed'])
+
+    def test_private_input_or_model_output_is_not_submitted_or_saved(self):
+        self.call(self.folders)
+        secret = 'api_key="pretend-credential"'
+        with self.assertRaises(ValueError):
+            self.generate(message='Fix this ' + secret)
+        self.assertFalse(self.calls)
+        self.answer = SPEC + '\n' + secret
+        with self.assertRaises(ValueError):
+            self.generate(requestId='model-return')
+        self.assertNotIn(secret, str(self.call(dict(self.task, action='spec_status'))))
+
+    def test_all_discovered_tests_must_fit_into_the_snapshot(self):
+        self.call(self.folders)
+        for n in range(65):
+            (self.root / f'tests/test_{n}.py').write_text('import unittest\n')
+        spec = self.generate()
+        self.assertFalse(spec['verifyPassed'])
+        self.assertIn('tests', ' '.join(spec['verifyWarnings']).lower())
+
+    def test_hard_linked_sources_are_out_of_scope(self):
+        self.call(self.folders)
+        other = self.base / 'outside.py'
+        other.hardlink_to(self.root / 'calc.py')
+        self.assertFalse(self.generate()['verifyPassed'])
+        self.assertNotIn('calc.py', self.calls[0][1])
+        self.assertTrue(other.read_bytes())
+
     def test_junctions_and_changed_approval_cannot_redirect_save(self):
         other = self.base / 'unrelated'
         other.mkdir()
@@ -221,7 +312,8 @@ class SpecForgeTests(SpecFixture):
 
     def test_generation_runner_is_tool_free_in_a_disposable_directory(self):
         fixture = self.base / 'provider.py'
-        fixture.write_text("""import json, pathlib, sys
+        fixture.write_text("""import json, os, pathlib, sys
+assert not {'GIT_DIR', 'NODE_OPTIONS', 'NODE_PATH'}.intersection(os.environ)
 a = sys.argv[1:]
 if '--help' in a:
     print('--safe-mode --restricted --strict-mcp-config --permission-prompts --setting-sources '
@@ -244,7 +336,8 @@ else:
         assert a[a.index('--tools') + 1] == '' and '--strict-mcp-config' in a
         print(json.dumps(dict(type='result', result='Review only')))
 """, 'utf-8')
-        with patch.object(vision_cli, 'command', return_value=[sys.executable, str(fixture)]):
+        with patch.object(vision_cli, 'command', return_value=[sys.executable, str(fixture)]), \
+                patch.dict(os.environ, GIT_DIR='outside', NODE_OPTIONS='--version', NODE_PATH='outside'):
             for provider in ('claude', 'codex'):
                 with self.subTest(provider=provider):
                     self.assertEqual(vision_cli.perform_work(provider, 'Fix add.', '', '', 'spec'), 'Review only')

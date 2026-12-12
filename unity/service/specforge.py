@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 
 from buddy_locale import language, spec_text
-from spec_paths import (EXCLUDED, SECRET_NAME, SOURCE_EXT, digest, invalid_text, ordinary,
+from spec_paths import (EXCLUDED, SECRET_CONTENT, SECRET_NAME, SOURCE_EXT, digest, invalid_text, ordinary,
                         source, target)
 
 LANGUAGES = {'.py': 'Python', '.pyi': 'Python', '.js': 'JavaScript', '.mjs': 'JavaScript',
@@ -22,9 +22,14 @@ SYMBOL = re.compile(r'(?m)^[ \t]*(?:(?:public|private|protected|internal|export|
 SECTIONS = {'Objective': '목표', 'Files': '대상 파일', 'Steps': '단계', 'Verification': '검증'}
 FILE_LINE = re.compile(r'- \[(EDIT|NEW)\] `([^`]+)`(?: :: `([^\W\d]\w*)`)?')
 REFERENCE = re.compile(r'`([^`\n]+)`')
+FILE_SUFFIXES = sorted(ext[1:] for ext in SOURCE_EXT | {'.md', '.txt', '.rst', '.json', '.yaml', '.yml', '.toml'})
+PLAIN_FILE = re.compile(r'(?<![\w./\\-])((?:[a-z]:)?[\w./\\-]+\.(?:' + '|'.join(FILE_SUFFIXES)
+                        + r'))(?![a-z0-9_-])', re.I)
 PYTHON_TEST = 'python -m unittest discover -s tests -v'
-NODE_TEST = 'node --test'
+NODE_TEST = 'node --preserve-symlinks --preserve-symlinks-main --test --test-isolation=none'
 DIFF_CHECK = 'git diff --check'
+PY_TEST_PATH = re.compile(r'^tests/(?:[^/]+/)*test[^/]*\.py$')
+NODE_TEST_PATH = re.compile(r'(?:^|/)(?:test/.*|test(?:-[^/]*)?|[^/]*[._-]test)\.[cm]?js$')
 
 
 def symbols(data):
@@ -32,10 +37,29 @@ def symbols(data):
                               if (a or b) not in ('if', 'while', 'for', 'switch', 'return')))
 
 
+def symbol_file(token, context):
+    """Resolve an unambiguous module.member or Type.member without importing project code."""
+    if not re.fullmatch(r'[^\W\d]\w*(?:\.[^\W\d]\w*)+', token) or PLAIN_FILE.fullmatch(token):
+        return None
+    parts = token.split('.')
+    matches = []
+    for entry in context['files']:
+        path = Path(entry['path'])
+        prefix = list(path.with_suffix('').parts)
+        for start in range(len(parts)):
+            if start and parts[:start] != prefix[-start:]:
+                continue
+            if all(name in entry['symbols'] for name in parts[start:]):
+                matches.append(entry['path'])
+                break
+    return matches[0] if len(matches) == 1 else None
+
+
 def scan_context(root, message, save):
     """Breadth first, bounded before reading. Never send source, prose, paths above root or Git history."""
     queue = deque([root])
     candidates, languages = [], set()
+    tests = {PYTHON_TEST: set(), NODE_TEST: set()}
     terms = set(re.findall(r'\w{2,}', message.lower()))
     visited = 0
     while queue and visited < 5000:
@@ -50,6 +74,11 @@ def scan_context(root, message, save):
                 if visited > 5000:
                     break
                 name = path.name.lower()
+                rel = path.relative_to(root).as_posix()
+                if PY_TEST_PATH.search(rel):
+                    tests[PYTHON_TEST].add(rel)
+                if NODE_TEST_PATH.search(rel):
+                    tests[NODE_TEST].add(rel)
                 if name.startswith('.') or name in EXCLUDED or SECRET_NAME.search(name):
                     continue
                 try:
@@ -58,18 +87,19 @@ def scan_context(root, message, save):
                         if len(queue) < 500:
                             queue.append(path)
                     elif path.suffix.lower() in SOURCE_EXT:
-                        rel = path.relative_to(root).as_posix()
                         target(root, rel)
                         ext = path.suffix.lower()
                         languages.add(LANGUAGES.get(ext, ext[1:]))
-                        rank = (not any(term in rel.lower() for term in terms), rel.count('/'), rel)
+                        rank = (not any(term in rel.lower() for term in terms),
+                                not any(rel in suite for suite in tests.values()), rel.count('/'), rel)
                         candidates.append((rank, path))
                 except (OSError, ValueError, RuntimeError):
                     continue
         except (OSError, ValueError):
             continue
     files = []
-    for (_, _, rel), path in sorted(candidates)[:128]:
+    for rank, path in sorted(candidates)[:128]:
+        rel = rank[-1]
         try:
             data = source(path)
         except (OSError, ValueError):
@@ -79,16 +109,14 @@ def scan_context(root, message, save):
             break
     if not files:
         raise ValueError(spec_text('source'))
-    commands = []
-    if 'Python' in languages and any(r[0][2].startswith('tests/') and r[0][2].endswith('.py') for r in candidates):
-        commands.append(PYTHON_TEST)
-    if 'JavaScript' in languages and any(re.search(r'(^|/)(test[s]?/|.*\.test\.)', r[0][2]) for r in candidates):
-        commands.append(NODE_TEST)
+    indexed = {entry['path'] for entry in files}
+    commands = [cmd for cmd, names in tests.items() if names]
+    missing = [cmd for cmd in commands if tests[cmd] - indexed or visited > 5000]
     if 'C#' in languages and (root / 'ProjectSettings/ProjectVersion.txt').is_file():
         languages.add('Unity')
     if not commands:
         commands.append(DIFF_CHECK)
-    return dict(projectTypes=sorted(languages), files=files, verification=commands)
+    return dict(projectTypes=sorted(languages), files=files, verification=commands, incomplete=missing)
 
 
 def prompt(context, message):
@@ -101,6 +129,8 @@ def prompt(context, message):
             'Use only listed relative source paths for EDIT and only absent files with existing parents for NEW. '
             'If naming an existing symbol after :: use its exact spelling from project data. '
             'Use one verification command verbatim from the list, plus a measurable checkbox criterion. '
+            'Write file references as exact listed relative paths in backticks. Avoid dotted test names, '
+            'module prefixes and directory names in backticks. Never guess source code or unseen tests. '
             'No placeholders or links. Do not request access to secrets, notebooks or unrelated files.\n'
             f'# Short title\n## {headings[0]}\nShort objective\n## {headings[1]}\n'
             '- [EDIT] `existing.py` :: `existing_symbol`\n- [NEW] `new.py`\n'
@@ -115,6 +145,8 @@ def verify_spec(markdown, root, context, save):
     if (not isinstance(markdown, str) or not markdown.strip() or len(markdown) > 12000
             or invalid_text(markdown) or any(len(line) > 1500 for line in markdown.splitlines())):
         raise ValueError(spec_text('size'))
+    if SECRET_CONTENT.search(markdown):
+        raise ValueError(spec_text('sensitive'))
     lines = markdown.splitlines()
     title = lines[0][2:].strip() if lines[0].startswith('# ') else ''
     section = None
@@ -149,7 +181,7 @@ def verify_spec(markdown, root, context, save):
             new.append(name)
         try:
             path = target(root, name, new=create)
-            if save != root and path.is_relative_to(save):
+            if root in save.parents and path.is_relative_to(save):
                 raise ValueError
             if create:
                 if symbol:
@@ -168,12 +200,20 @@ def verify_spec(markdown, root, context, save):
         warnings.append('files')
     checks = sections.get('Verification', [])
     commands = [line[3:-1] for line in checks if line.startswith('- `') and line.endswith('`')]
+    if any(command in context.get('incomplete', ()) for command in commands):
+        warnings.append('incomplete_tests')
     if (len(commands) != 1 or commands[0] not in context['verification']
             or not any(re.match(r'- \[ \] \S.{3,}', line) for line in checks)
             or len(checks) != len(commands) + sum(line.startswith('- [ ] ') for line in checks)):
         warnings.append('verification')
     references = {}
-    for token in REFERENCE.findall(markdown):
+    prose = REFERENCE.sub('', markdown)
+    if re.search(r'https?://|\]\(|(?:^|\s)\.env\b|(?:^|\s)\.\.[/\\]', prose, re.I):
+        warnings.append('reference')
+    for token in REFERENCE.findall(markdown) + PLAIN_FILE.findall(prose):
+        if re.fullmatch(r'[-+]?\d+(?:\.\d+)+', token):
+            continue
+        token = symbol_file(token, context) or token
         if token in files or token in commands:
             continue
         if '/' in token or '\\' in token or re.search(r'\.\w+$', token) or token.startswith('.'):

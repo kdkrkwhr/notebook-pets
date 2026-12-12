@@ -426,7 +426,7 @@ namespace NoteBuddy.UnityGame
             foreach (var joint in joints.Values)
             {
                 float pitch = joint.Leg ? -.42f*joint.Diagonal*wave*effort : 0;
-                if (joint.Arm) pitch = Mathf.Lerp(.035f*Mathf.Sin(idle),.20f*wave,effort)*joint.Side;
+                if (joint.Arm) pitch = Mathf.Lerp(.035f*Mathf.Sin(idle),.20f*wave,effort)*joint.Side + Animator.WorkReach;
                 float roll = 0;
                 if (joint.Crest) roll = Mathf.Lerp(.035f*Mathf.Sin(idle-.7f),.085f*Mathf.Sin(angle-.7f),effort);
                 if (Segments.SegmentCount == 0 && joint.Tail) roll = Mathf.Lerp(.065f*Mathf.Sin(idle-.4f),.13f*Mathf.Sin(angle-.4f),effort);

@@ -644,11 +644,13 @@ def _handle(store, req, infer, chat, work, *, lab):
                                            lambda: ai_settings(db))
         if op == 'work':
             from vision_cli import perform_work
-            lock = store_lock(store / 'work', timeout=2) if req.get('action') in ('run', 'generate_spec') else nullcontext()
+            lock = (store_lock(store / 'work', timeout=2)
+                    if req.get('action') in ('run', 'generate_spec', 'execute_spec') else nullcontext())
             with lock:
-                if req.get('action') in ('generate_spec', 'save_spec', 'spec_status', 'open_spec_folder'):
+                if req.get('action') in ('generate_spec', 'save_spec', 'spec_status', 'open_spec_folder',
+                                          'prepare_spec', 'cancel_spec', 'execute_spec'):
                     return buddy_specs.interact(db, req, store.resolve(), lambda: interaction_core(db, req),
-                                                game_context(), lambda: ai_settings(db), work or perform_work)
+                                                game_context(), lambda: ai_settings(db), work)
                 return buddy_work.interact(db, req, lambda: interaction_core(db, req), game_context(),
                                            lambda: ai_settings(db), work or perform_work)
         if op == 'set-ai':

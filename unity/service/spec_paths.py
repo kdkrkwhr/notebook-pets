@@ -11,15 +11,16 @@ from buddy_locale import spec_text
 
 EXCLUDED = frozenset('node_modules obj bin build builds dist target library temp logs artifacts packages-cache '
                      'venv __pycache__ coverage vendor backups save-guard state notebook notebooks notes '
-                     'credentials secrets private'.split())
+                     'credentials secrets private diary diaries journals'.split())
 PROTECTED = frozenset('package-lock.json yarn.lock pnpm-lock.yaml poetry.lock uv.lock pipfile.lock cargo.lock '
                       'go.sum agents.md claude.md gemini.md'.split())
 SECRET_NAME = re.compile(r'(?:credential|secret|password|passwd|(?:^|[-._])(?:keys?|tokens?|auth|access|'
-                         r'accounts?|id_rsa|id_ed25519|notes?|notebook|local|config\.local)(?:[-._]|$)|'
+                         r'accounts?|id_rsa|id_ed25519|notes?|notebook|diary|journal|local|config\.local)(?:[-._]|$)|'
                          r'buddy-unity|service[-_]?account|api[-_]?key)', re.I)
-SECRET_CONTENT = re.compile(r'-----BEGIN [^-\n]*PRIVATE KEY|(?:api[_-]?key|secret|password|passwd|'
-                            r'access[_-]?token|auth[_-]?token)\s*[:=]\s*["\x27]?\S{4}|'
-                            r'\b(?:sk-|gh[pousr]_|AKIA)[\w-]{12,}', re.I)
+SECRET_CONTENT = re.compile(r'-----BEGIN [^-\n]*PRIVATE KEY|(?:api[_-]?key|secret|password|passwd|token|'
+                            r'database[_-]?url|connection[_-]?string|private[_-]?key)["\x27]?\s*[:=]\s*["\x27]?\S{4}|'
+                            r'\b(?:sk-|gh[pousr]_|github_pat_|AKIA|xox[baprs]-)[\w-]{12,}|'
+                            r'\b(?:postgres(?:ql)?|mongodb(?:\+srv)?|mysql|redis)://[^/\s]+@', re.I)
 RESERVED = re.compile(r'^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)(?:\.|$)', re.I)
 SOURCE_EXT = frozenset('.py .pyi .js .jsx .mjs .cjs .ts .tsx .cs .c .cpp .h .hpp .java .kt .go .rs .rb '
                        '.swift .php .gd .lua .html .css .scss .vue .svelte .dart .sql .sh .ps1 .scala'.split())
@@ -65,6 +66,7 @@ def folder(raw, store, *, save=False):
         raise ValueError(error)
     current = Path(path.anchor)
     try:
+        ordinary(current, directory=True)
         for name in path.parts[1:]:
             component(name)
             if name.lower() in ('.git', '.ssh', '.aws', '.codex', '.claude', 'save-guard'):
@@ -93,6 +95,8 @@ def target(root, name, *, new=False):
         path /= part
         if path != root / name:
             ordinary(path, directory=True)
+            if os.path.lexists(path / '.git') or os.path.lexists(path / 'buddy-unity-v1.sqlite3'):
+                raise ValueError(spec_text('unsafe'))
     if path.suffix.lower() not in SOURCE_EXT | {'.md', '.rst'}:
         raise ValueError(spec_text('files'))
     info = ordinary(path, optional=new)

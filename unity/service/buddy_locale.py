@@ -44,6 +44,21 @@ SPEC_MESSAGES = {
     'placeholder': ('미완성 표시나 모호한 지시가 남아 있어요.', 'Resolve placeholders or vague instructions.'),
     'size': ('지시서가 비어 있거나 너무 길거나 읽을 수 없는 문자가 있어요.', 'The spec is empty, too long or contains invisible characters.'),
     'source': ('읽을 수 있는 프로젝트 소스 파일을 찾지 못했어요.', 'No readable project source files were found.'),
+    'approval': ('실행 확인이 만료되었거나 일치하지 않아요. 다시 검토해 주세요.', 'Approval expired or did not match. Review the spec again.'),
+    'review': ('검증 경고를 해결한 지시서만 실행할 수 있어요.', 'Resolve verification warnings before running this spec.'),
+    'repository': ('Git 프로젝트의 최상위 폴더를 선택해 주세요.', 'Select the root folder of a Git project.'),
+    'configuration': ('프로젝트 안에 CLI 실행 설정이 있어요. 안전을 위해 저장만 할 수 있어요.', 'Project CLI configuration was found. Only saving is available.'),
+    'cli': ('선택한 CLI의 설치 경로와 로그인 상태를 확인해 주세요.', 'Check the selected CLI installation and sign-in.'),
+    'timeout': ('CLI 응답 시간이 지났어요. 다시 실행하지 않았어요.', 'The CLI timed out. It was not run again.'),
+    'execution': ('CLI 작업을 완료하지 못했어요. 자동으로 재실행하지 않아요.', 'The CLI failed to finish. It will not be run again automatically.'),
+    'edits': ('제안이 승인 범위에 맞지 않거나 적용할 변경이 없어요.', 'The proposal was outside the approved scope or contained no applicable changes.'),
+    'check': ('검사가 실패했거나 끝나지 않아 변경을 적용하지 않았어요.', 'Checks failed or did not finish. No changes were applied.'),
+    'check_missing': ('격리 검사 환경을 준비할 수 없어 변경을 적용하지 않았어요.', 'The isolated check could not start. No changes were applied.'),
+    'check_timeout': ('검사 시간이 지나 변경을 적용하지 않았어요.', 'The check timed out. No changes were applied.'),
+    'apply': ('파일 변경을 완료하지 못했어요. 프로젝트의 변경 내역을 확인해 주세요.', 'Could not finish applying changes. Inspect your project diff.'),
+    'scope': ('대상 소스가 너무 많아요. 범위를 줄여 다시 작성해 주세요.', 'Too much source was selected. Draft a smaller task.'),
+    'sensitive': ('비밀값으로 보이는 내용이 있어 중단했어요. 민감한 정보를 빼고 요청해 주세요.', 'Potential secret detected. Remove sensitive values before continuing.'),
+    'incomplete_tests': ('격리된 복사본에 발견한 테스트를 모두 담을 수 없어 실행을 보류했어요.', 'Some discovered tests could not be included in the isolated snapshot.'),
 }
 
 

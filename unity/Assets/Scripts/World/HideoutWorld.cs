@@ -331,7 +331,9 @@ namespace NoteBuddy.UnityGame
             float width = outside ? Mathf.Lerp(8.9f,7.2f,villageMix) : 5.96f;
             float size = Mathf.Max(outside ? Mathf.Lerp(6.65f,5.6f,villageMix) : 4.75f,width/Mathf.Max(.25f,view.aspect))/zoom;
             float shotTurn = 0, shotLift = 0;
-            if (speakingSite && outside)
+            if (workProps != null)
+                FrameSpecWork(ref focus, ref size, ref shotTurn, ref shotLift);
+            else if (speakingSite && outside)
             {
                 var between = speakingSite.Feet - pet.transform.localPosition;
                 focus = pet.transform.localPosition + between*.5f + Vector3.up*Mathf.Max(1.15f, pet.BodyHeight*.55f);
@@ -815,6 +817,7 @@ namespace NoteBuddy.UnityGame
             AnimateHousing(Mathf.Min(Time.deltaTime, .1f));
             if (UpdatePhotoCapture()) return;
             if (evolution != null) { AdvanceEvolution(); return; }
+            if (WorkPose.Length > 0) { StepSpecWork(Mathf.Min(Time.unscaledDeltaTime, .1f)); return; }
             float dt = Mathf.Min(Time.deltaTime,.12f);
             juice.Advance(dt); chatCloseup=Mathf.Max(0,chatCloseup-dt);
             bool available = !HousingEditing && !ActivityBlocked && !InteractionBusy && (CanUseMovementKeys?.Invoke() ?? true);
@@ -952,7 +955,7 @@ namespace NoteBuddy.UnityGame
 
         private void SavePosition()
         {
-            if (desktop || !dirty || Zone == null) return;
+            if (desktop || !dirty || Zone == null || WorkPose.Length > 0) return;
             dirty = false;
             checkpointTime = Time.unscaledTime;
             save?.Invoke(Zone,location.x,location.y);
@@ -983,6 +986,7 @@ namespace NoteBuddy.UnityGame
 
         private void OnDestroy()
         {
+            workProps?.Dispose();
             DisposeHousing();
             if (desktopPaperPaint) Destroy(desktopPaperPaint);
             if (desktopPaperMesh) Destroy(desktopPaperMesh);

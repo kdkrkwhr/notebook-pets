@@ -54,11 +54,12 @@ namespace NoteBuddy.UnityGame
         private Vector2 gazeVelocity, tilt, tiltVelocity;
         internal Vector2 Gaze { get; private set; }
         private Reaction reaction;
-        private ReactionPose reactionPose, previousReactionPose;
+        private ReactionPose reactionPose, previousReactionPose, workPose;
 
         public float FacingYaw { get; private set; }
         public float HeightAboveGround { get; private set; }
         public float StridePhase { get; private set; }
+        internal float WorkReach { get; private set; }
 
         // The visual pivots at the feet. The actor itself remains on its route.
         public void Bind(Transform visual, bool floating, bool slime)
@@ -92,7 +93,8 @@ namespace NoteBuddy.UnityGame
             reaction = Reaction.None;
             stillTime = reactionTime = 0f;
             Gaze = gazeVelocity = tilt = tiltVelocity = Vector2.zero;
-            previousReactionPose = reactionPose = default;
+            previousReactionPose = reactionPose = workPose = default;
+            WorkReach = 0;
             ApplyPose();
         }
 
@@ -131,7 +133,7 @@ namespace NoteBuddy.UnityGame
             breathPhase = Mathf.Repeat(breathPhase + dt * idleTempo * breathsPerSecond, 1f);
             idleBobPhase = Mathf.Repeat(idleBobPhase + dt * idleTempo * idleBobsPerSecond, 1f);
             AdvanceReaction(dt);
-            LookAround(dt, speed < .01f && reaction == Reaction.None);
+            LookAround(dt, speed < .01f && reaction == Reaction.None && workPose.Pitch == 0);
             ApplyPose();
         }
 
@@ -168,17 +170,33 @@ namespace NoteBuddy.UnityGame
             float contact = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, arc * 3f));
             float pushOff = Mathf.Sin(2f * Mathf.PI * StridePhase) * (1f-arc);
             float stretch = 1f + breath + (apexStretch*arc - landingSquash*contact + .095f*pushOff) * movement
-                + reactionPose.Stretch;
+                + reactionPose.Stretch + workPose.Stretch;
             stretch = Mathf.Max(.1f, stretch);
             float lateral = 1f / Mathf.Sqrt(stretch);
             visual.localPosition = restPosition + Vector3.up * HeightAboveGround;
             visual.localScale = Vector3.Scale(restScale, new Vector3(lateral, stretch, lateral));
             // Single-piece figures have no separate neck. Tip the whole visual, never the route or segment rig.
             visual.localRotation = heading * Quaternion.Euler(
-                reactionPose.Pitch - forwardLean * movement + 4f * tilt.y,
-                reactionPose.Yaw - 7f * tilt.x,
-                bank + reactionPose.Roll + tilt.x * (3f + 4f * tilt.y)) * restRotation;
+                reactionPose.Pitch + workPose.Pitch - forwardLean * movement + 4f * tilt.y,
+                reactionPose.Yaw + workPose.Yaw - 7f * tilt.x,
+                bank + reactionPose.Roll + workPose.Roll + tilt.x * (3f + 4f * tilt.y)) * restRotation;
         }
+
+        internal void WorkAtTable(bool building, float seconds)
+        {
+            float weight = Mathf.SmoothStep(0,1,seconds*4);
+            float beat = building ? Mathf.Pow(.5f-.5f*Mathf.Cos(10*seconds),3) : Mathf.Sin(18*seconds);
+            float sway = Mathf.Sin((building ? 5 : 3.5f)*seconds);
+            WorkReach = weight * (building ? .48f-.3f*beat : .37f+.08f*beat);
+            workPose = new ReactionPose {
+                Pitch = weight * (building ? -6-10*beat : -11-2*beat),
+                Roll = weight * (building ? 6*sway : 3*sway+beat),
+                Yaw = weight * (building ? 7*sway : 4*sway),
+                Stretch = weight * (building ? -.08f*beat : -.016f*beat)
+            };
+        }
+
+        internal void LeaveTable() { workPose = default; WorkReach = 0; }
 
         internal void Face(Vector3 direction, float dt)
         {

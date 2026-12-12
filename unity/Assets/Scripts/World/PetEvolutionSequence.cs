@@ -28,7 +28,7 @@ namespace NoteBuddy.UnityGame
         {
             if (activityPaused == paused) return;
             activityPaused = paused;
-            if (!paused) return;
+            if (!paused) { EndSpecWork(); return; }
             EndManualMovement();
             touch.Clear();
             idleSeconds = 0f;

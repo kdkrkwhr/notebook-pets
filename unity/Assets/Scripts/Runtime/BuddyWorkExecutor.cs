@@ -5,6 +5,8 @@ using UnityEngine;
 namespace NoteBuddy.UnityGame
 {
     [Serializable] public sealed class VillageCommission { public string id, title, brief; }
+    [Serializable] public sealed class SpecApproval { public string approvalId, resolvedCli; }
+    [Serializable] public sealed class SpecChange { public string path; public int added, deleted; public bool isNew; }
 
     [Serializable]
     public sealed class ProjectSpec
@@ -13,6 +15,10 @@ namespace NoteBuddy.UnityGame
         public string workspacePath, specSavePath, provider, model;
         public string[] targetFiles, newFiles, referenceFiles, verifyWarnings;
         public bool verifyPassed;
+        public bool testsRan, testsPassed, testTimedOut;
+        public int testExitCode, rewardCoins, rewardXp;
+        public string issue;
+        public SpecChange[] changes;
     }
 
     [Serializable]
@@ -27,6 +33,7 @@ namespace NoteBuddy.UnityGame
     {
         private GameRequest pendingWork, retryWork;
         private ProjectSpec projectSpec;
+        private SpecApproval specApproval;
         private bool specOpen, composingSpec;
         private string specInput = "", specNotice = "";
         private Vector2 specLeftScroll, specRightScroll;
@@ -89,6 +96,7 @@ namespace NoteBuddy.UnityGame
         {
             ShowAdventurePanel("work");
             specOpen = false;
+            specApproval = null;
             composeWork = false;
             workScroll = Vector2.zero;
             if (pendingWork != null) return;
@@ -113,7 +121,17 @@ namespace NoteBuddy.UnityGame
                 request.workspacePath = projectSpec.workspacePath;
                 request.specSavePath = projectSpec.specSavePath;
                 request.specMarkdown = projectSpec.specMarkdown;
+                request.provider = projectSpec.provider;
+                request.model = projectSpec.model;
+                if (action == "execute_spec" || action == "cancel_spec")
+                {
+                    if (specApproval == null || !projectSpec.verifyPassed || projectSpec.state != "spec_ready") return;
+                    request.approvalId = specApproval.approvalId;
+                    request.resolvedCli = specApproval.resolvedCli;
+                    request.approved = action == "execute_spec";
+                }
             }
+            specApproval = null;
             if (action == "generate_spec" || action == "spec_status")
                 specLeftScroll = specRightScroll = Vector2.zero;
             GUI.FocusControl(null);
@@ -123,17 +141,53 @@ namespace NoteBuddy.UnityGame
             _ = RunSpecRequest(request);
         }
 
+        private void SyncSpecResult(GameReply reply)
+        {
+            if (reply.work != null) record.work = reply.work;
+            if (reply.housing != null) record.housing = reply.housing;
+            if (reply.care != null) record.care = reply.care;
+            if (reply.adventure != null) SyncAdventureView(reply.adventure);
+            else if (reply.work != null) SyncWallet(reply.work.coins);
+        }
+
         private async Task RunSpecRequest(GameRequest request)
         {
             try
             {
                 await Task.Yield();
+                if (!this || pendingWork != request) return;
+                if (world && (request.action == "generate_spec" || request.action == "execute_spec"))
+                    world.BeginSpecWork(request.action == "generate_spec" ? "generating_spec" : "executing_spec");
                 var reply = await GameBridge.CallAsync(request);
                 if (!this || pendingWork != request || record?.draftId != request.draftId || notebookId != request.notebookId) return;
                 if (!reply.ok || reply.spec == null)
                     throw new InvalidOperationException(reply.error ?? GameLanguage.Text("지시서를 읽지 못했어요.","Could not read the spec."));
+                if (request.action == "prepare_spec")
+                {
+                    if (string.IsNullOrEmpty(reply.approval?.approvalId) || string.IsNullOrEmpty(reply.approval.resolvedCli) ||
+                        !reply.spec.verifyPassed || request.specId != reply.spec.specId ||
+                        request.specMarkdown != reply.spec.specMarkdown || request.workspacePath != reply.spec.workspacePath ||
+                        request.specSavePath != reply.spec.specSavePath || request.provider != reply.spec.provider ||
+                        request.model != reply.spec.model)
+                        throw new InvalidOperationException(GameLanguage.Text("지시서를 다시 확인해 주세요.", "Review the spec again."));
+                    specApproval = reply.approval;
+                    specLeftScroll = specRightScroll = Vector2.zero;
+                }
                 projectSpec = reply.spec;
                 composingSpec = string.IsNullOrEmpty(projectSpec.specMarkdown);
+                if (request.action == "execute_spec" || request.action == "spec_status") SyncSpecResult(reply);
+                if (request.action == "generate_spec" || request.action == "execute_spec")
+                {
+                    specLeftScroll = specRightScroll = Vector2.zero;
+                    if (world && (projectSpec.state == "spec_ready" || projectSpec.state == "execution_done"))
+                    {
+                        world.PresentSpecWhenReady(projectSpec.state, reply.awardedNow);
+                        double limit = Time.realtimeSinceStartupAsDouble + 12;
+                        while (this && world && pendingWork == request && !world.SpecPresented &&
+                               Time.realtimeSinceStartupAsDouble < limit) await Task.Yield();
+                    }
+                    else if (world) world.EndSpecWork();
+                }
                 if (request.action == "open_spec_folder")
                 {
                     if (string.IsNullOrEmpty(reply.folder) || reply.folder != projectSpec.specSavePath ||
@@ -150,8 +204,23 @@ namespace NoteBuddy.UnityGame
             {
                 if (this && pendingWork == request)
                 {
+                    if (world) world.EndSpecWork();
                     specNotice = error.Message;
                     if (request.action == "generate_spec" || request.action == "spec_status") composingSpec = true;
+                    if (request.action == "execute_spec")
+                    {
+                        // Recover a lost response by reading the receipt only, never by replaying a dispatch.
+                        var status = new GameRequest { op = "work", action = "spec_status",
+                            notebookId = request.notebookId, draftId = request.draftId };
+                        var saved = await GameBridge.CallAsync(status);
+                        if (!this || pendingWork != request || record?.draftId != request.draftId || notebookId != request.notebookId) return;
+                        if (saved.ok && saved.spec?.specId == request.specId)
+                        {
+                            projectSpec = saved.spec;
+                            SyncSpecResult(saved);
+                            if (projectSpec.state == "execution_done" || projectSpec.state == "execution_failed") specNotice = "";
+                        }
+                    }
                 }
             }
             finally { if (pendingWork == request) pendingWork = null; }
@@ -256,6 +325,7 @@ namespace NoteBuddy.UnityGame
         private void ClearWorkView()
         {
             specOpen = composingSpec = false;
+            specApproval = null;
             projectSpec = null;
             specInput = specNotice = "";
             pendingWork = retryWork = null;

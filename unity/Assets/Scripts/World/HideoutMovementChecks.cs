@@ -192,7 +192,32 @@ namespace NoteBuddy.UnityGame
             world.CanUseMovementKeys = () => false;
             Require(!world.StepManualMovement(Vector2.right, dt, out _) && world.CurrentPosition == old &&
                 world.ManualSpeed == 0f, "UI focus stops held input immediately");
+            world.SetActivityPaused(true);
+            world.BeginSpecWork("generating_spec");
+            for (int frame = 0; frame < 420 && !world.WorkArrived; frame++) world.StepSpecWork(dt);
+            Require(world.WorkArrived && world.WorkWalkable && Vector2.Distance(old,world.CurrentPosition) > 1f,
+                "Writing station must be reachable");
+            world.PresentSpecWhenReady("spec_ready", false);
+            for (int frame = 0; frame < 540 && !world.SpecPresented; frame++) world.StepSpecWork(dt);
+            Require(world.SpecPresented && world.WorkWalkable, "Completed book must reach the camera");
+            world.BeginSpecWork("executing_spec");
+            for (int frame = 0; frame < 420 && !world.WorkArrived; frame++) world.StepSpecWork(dt);
+            Require(world.WorkArrived && world.WorkWalkable && world.CurrentPosition.x > 1f, "Workbench approach");
+            world.SetActivityPaused(false);
+            Require(world.CurrentPosition == old && saved == old && world.WorkPose == "", "Temporary work position leaked into the save");
             UnityEngine.Object.Destroy(world.gameObject);
+            var room = new HideoutPaths(false);
+            var blocked = new Vector2(.30f,-1.34f);
+            room.SetFurniture(new[] { new Vector4(-.1f,.6f,-1.66f,-.97f) });
+            var detour = HideoutWorld.StationRoute(room,room.Spawn,blocked);
+            Require(detour != null && detour.Count > 0 && !room.Walkable(blocked), "Blocked work station needs an alternate route");
+            var last = room.Spawn;
+            foreach (var step in detour)
+            {
+                Require(room.Visible(last,step), "Work route crossed furniture");
+                last = step;
+            }
+            Require(Vector2.Distance(last,blocked) < 1f, "Alternate work station lost sight of the desk");
         }
     }
 }

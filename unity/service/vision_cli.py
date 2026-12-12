@@ -15,6 +15,8 @@ import tempfile
 
 from appearance import MAX_REPLY
 
+SPEC_TIMEOUT = 150
+
 
 class CliUnavailable(ValueError):
     """Preflight failed before any model process started."""
@@ -28,7 +30,11 @@ class SignInRequired(CliUnavailable):
     pass
 
 
-def command(provider, executable=''):
+class SpecTimeout(ValueError):
+    pass
+
+
+def command(provider, executable='', *, spec=False):
     found = executable or shutil.which(provider)
     if not found and provider == 'claude':
         native = Path.home() / '.local/bin' / ('claude.exe' if os.name == 'nt' else 'claude')
@@ -39,6 +45,8 @@ def command(provider, executable=''):
     path = Path(found).resolve()
     if not path.is_file():
         raise MissingCli('설정한 CLI 실행 파일을 찾을 수 없어요.')
+    if spec and (path.stem.lower() != provider or path.suffix.lower() not in ('', '.exe', '.cmd', '.bat', '.ps1')):
+        raise MissingCli('CLI')
     if path.suffix.lower() not in ('.cmd', '.bat', '.ps1'):
         return [str(path)]
     js = {'claude': '@anthropic-ai/claude-code/cli.js', 'codex': '@openai/codex/bin/codex.js'}
@@ -46,6 +54,15 @@ def command(provider, executable=''):
     node = shutil.which('node')
     if not node or not entry.is_file():
         raise ValueError(f'{provider} 공식 CLI와 Node.js 설치를 확인해 주세요.')
+    if spec and provider == 'codex' and os.name == 'nt':
+        # Pin the installed npm package's native executable when available. No shell or package runner.
+        import platform
+        arch = {'AMD64': ('x64', 'x86_64'), 'ARM64': ('arm64', 'aarch64')}.get(platform.machine().upper())
+        if arch:
+            native = (entry.parents[1] / 'node_modules/@openai' / f'codex-win32-{arch[0]}' / 'vendor'
+                      / f'{arch[1]}-pc-windows-msvc/bin/codex.exe')
+            if native.is_file():
+                return [str(native.resolve())]
     return [node, str(entry)]
 
 
@@ -56,9 +73,9 @@ def environment():
             and k not in ('CLAUDECODE', 'CODEX_API_KEY')}
 
 
-def signed_in(provider, cmd, work):
+def signed_in(provider, cmd, work, *, env=None):
     opts = dict(capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=8,
-                cwd=work, env=environment(), stdin=subprocess.DEVNULL)
+                cwd=work, env=environment() if env is None else env, stdin=subprocess.DEVNULL)
     if os.name == 'nt':
         opts['creationflags'] = subprocess.CREATE_NO_WINDOW
     if provider == 'claude':
@@ -105,21 +122,38 @@ def perform_work(provider, prompt, executable, model, mode):
     return request(provider, prompt, executable, model, work_mode=mode)
 
 
-def request(provider, prompt, executable, model, png=None, *, work_mode=None):
+def request(provider, prompt, executable, model, png=None, *, work_mode=None, workspace=None,
+            source_root=None, before_launch=None):
     if provider not in ('claude', 'codex'):
         raise ValueError('사용할 CLI를 선택해 주세요.')
     task = '작업' if work_mode else '그림 분석' if png is not None else '대화'
     effort = 'high' if work_mode == 'thorough' else 'low'
     is_spec = work_mode == 'spec'
+    if workspace is not None and (not is_spec or before_launch is None):
+        raise ValueError('Missing project review.')
+    env = environment()
+    if is_spec:
+        from buddy_locale import spec_text
+        # Apply the same environment policy to discovery probes, Git and inference.
+        env = {k: v for k, v in env.items() if not k.upper().startswith(('GIT_', 'NODE_OPTIONS', 'NODE_PATH'))}
     with tempfile.TemporaryDirectory(prefix='buddy-cli-') as directory:
         work = Path(directory)
         try:
-            cmd = command(provider, executable)
-            signed_in(provider, cmd, work)
+            cmd = command(provider, executable, spec=True) if is_spec else command(provider, executable)
+            # Even --help and login checks must never run a project-supplied launcher.
+            project = workspace or source_root
+            if is_spec and project and any(Path(arg).resolve(strict=True).is_relative_to(project) for arg in cmd):
+                raise CliUnavailable(spec_text('cli'))
+            signed_in(provider, cmd, work, env=env)
         except ValueError as exc:
+            if is_spec:
+                raise CliUnavailable(spec_text('cli')) from exc
             raise CliUnavailable(str(exc)) from exc
         except (OSError, subprocess.TimeoutExpired) as exc:
+            if is_spec:
+                raise CliUnavailable(spec_text('cli')) from exc
             raise CliUnavailable('CLI 설치 경로와 로그인 상태를 확인해 주세요.') from exc
+        cwd = workspace or work
         output = work / 'reply.txt'
         if provider == 'claude':
             args = [*cmd, '--print', '--safe-mode', '--restricted', '--setting-sources', '',
@@ -145,20 +179,19 @@ def request(provider, prompt, executable, model, png=None, *, work_mode=None):
                        + '\n').encode('utf-8')
         else:
             args = [*cmd, '--no-daemon', 'exec', '--ignore-user-config', '--ephemeral',
-                    '--sandbox', 'read-only', '--json', '--output-last-message', str(output), '-C', str(work),
+                    '--sandbox', 'read-only', '--json', '--output-last-message', str(output), '-C', str(cwd),
                     '-c', 'web_search="disabled"', '-c', 'project_doc_max_bytes=0',
                     '-c', 'features.skip_host_skill_discovery=true', '-c', f'model_reasoning_effort="{effort}"']
-            if is_spec:
+            if is_spec and workspace is None:
                 # A disposable repo keeps Git checks enabled without exposing project files to the planner.
                 try:
                     subprocess.run(['git', 'init', '--quiet', '--template='], cwd=work, stdin=subprocess.DEVNULL,
-                                   env={k: v for k, v in environment().items() if not k.startswith('GIT_')},
+                                   env=env,
                                    capture_output=True, timeout=8, check=True,
                                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
                 except (OSError, subprocess.SubprocessError) as exc:
-                    from buddy_locale import spec_text
                     raise CliUnavailable(spec_text('git')) from exc
-            else:
+            elif not is_spec:
                 args += ['--ignore-rules', '--skip-git-repo-check', '-c', 'approval_policy="never"']
             for feature in ('shell_tool', 'unified_exec', 'shell_snapshot', 'apps', 'hooks', 'plugins',
                             'remote_plugin', 'multi_agent', 'view_image', 'browser_use',
@@ -175,14 +208,16 @@ def request(provider, prompt, executable, model, png=None, *, work_mode=None):
             # Put options before the Codex stdin marker, or after Claude's options.
             offset = len(args) - 1 if provider == 'codex' else len(args)
             args[offset:offset] = ['--model', model]
-        opts = dict(cwd=work, env=environment(), stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        opts = dict(cwd=cwd, env=env, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
         if os.name == 'nt':
             opts['creationflags'] = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
         else:
             opts['start_new_session'] = True
+        if before_launch:
+            before_launch(cmd)
         with tempfile.TemporaryFile() as events, subprocess.Popen(args, stdout=events, **opts) as proc:
             try:
-                proc.communicate(request, timeout=150 if work_mode else 75 if png is not None else 35)
+                proc.communicate(request, timeout=SPEC_TIMEOUT if is_spec else 150 if work_mode else 75 if png is not None else 35)
             except subprocess.TimeoutExpired as exc:
                 if os.name == 'nt':
                     subprocess.run(['taskkill', '/PID', str(proc.pid), '/T', '/F'],
@@ -190,8 +225,12 @@ def request(provider, prompt, executable, model, png=None, *, work_mode=None):
                 else:
                     os.killpg(proc.pid, signal.SIGKILL)
                 proc.communicate()
+                if is_spec:
+                    raise SpecTimeout(spec_text('timeout')) from exc
                 raise ValueError(f'{task} 시간이 초과되었습니다. 자동 재요청은 하지 않았습니다.') from exc
             if proc.returncode:
+                if is_spec:
+                    raise ValueError(spec_text('execution' if workspace else 'failed'))
                 raise ValueError(f'{provider} {task}에 실패했습니다. 로그인 및 사용량을 확인해 주세요.')
             if provider == 'claude':
                 # The official event stream includes the request echo. Check the total
@@ -212,4 +251,6 @@ def request(provider, prompt, executable, model, png=None, *, work_mode=None):
                         return event['result']
             elif output.is_file() and output.stat().st_size <= MAX_REPLY * 4:
                 return output.read_text('utf-8')
+    if is_spec:
+        raise ValueError(spec_text('execution' if workspace else 'failed'))
     raise ValueError(f'CLI의 {task} 결과를 읽을 수 없습니다. 자동 재요청은 하지 않았습니다.')
