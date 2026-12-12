@@ -434,17 +434,18 @@ namespace NoteBuddy.UnityGame
                     var dish=food.transform.position+Vector3.up*.23f;
                     effects.Emit(PetCareEffects.Symbol.Crumb,dish,view,-.08f);
                     effects.Emit(PetCareEffects.Symbol.Crumb,dish,view,.08f);
-                    effects.Emit(PetCareEffects.Symbol.Heart,BubbleAnchorPosition,view);
+                    effects.Emit(PetCareEffects.Symbol.Spark, BubbleAnchorPosition, view, .2f);
                 }
             }
             if (performTime >= nextSymbol)
             {
                 var symbol = PetCareEffects.Symbol.Heart;
                 if (careAction == "sleep") symbol = PetCareEffects.Symbol.Sleep;
-                else if (careAction == "play" || (food && symbolsEmitted % 2 == 1)) symbol = PetCareEffects.Symbol.Note;
+                else if (careAction == "play" || food) symbol = PetCareEffects.Symbol.Note;
                 effects.Emit(symbol, BubbleAnchorPosition, view);
-                nextSymbol = performTime + .48f;
                 symbolsEmitted++;
+                // A short trail of three ascending Zs, followed by a breath.
+                nextSymbol = performTime + (careAction == "sleep" ? (symbolsEmitted % 3 == 0 ? .78f : .32f) : .48f);
             }
             if (performTime >= performDuration)
             {

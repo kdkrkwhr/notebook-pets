@@ -13,6 +13,7 @@ namespace NoteBuddy.UnityGame
         private GameObject scene;
         private DungeonGenerator3D dungeon;
         private DungeonBattleEffects effects;
+        private PetCareEffects reactions;
         private Camera view;
         private RecipeBuddy buddy;
         private DungeonEnemyActor actor;
@@ -61,6 +62,8 @@ namespace NoteBuddy.UnityGame
                 followDirection = Vector3.forward;
                 buddy.Animator.ResetFacing(180f);
                 effects = DungeonBattleEffects.Create(scene.transform, Layer);
+                reactions = new GameObject("Battle expressions") { layer = Layer }.AddComponent<PetCareEffects>();
+                reactions.transform.SetParent(scene.transform, false);
                 Phase = "event";
                 PlayerHp = EnemyHp = 0f;
                 FrameCamera(1f, true);
@@ -160,6 +163,7 @@ namespace NoteBuddy.UnityGame
             float dt = realDt * PlaybackSpeed;
             if (actor && actor.gameObject.activeSelf) actor.Step(dt);
             dungeon.StepEffects(dt);
+            reactions.Step(dt, view);
             effects.BeginFrame(view);
             if (Phase == "travel") StepTravel(dt);
             else if (run != null) StepResult(dt);
@@ -257,6 +261,9 @@ namespace NoteBuddy.UnityGame
                 if (turn.damage>0f && !turn.dodged && fightTime-dt<incomingHit && fightTime>=incomingHit)
                 {
                     heroFlash = InteractionJuiceController.HitDuration;
+                    var head = buddy.transform.position + Vector3.up * (buddy.BodyHeight + buddy.Animator.HeightAboveGround);
+                    reactions.Emit(PetCareEffects.Symbol.Star, head, view);
+                    reactions.Emit(PetCareEffects.Symbol.Sweat, head, view, 0, .07f);
                     if (actor && actor.Guardian) impactHold = .065f;
                 }
             }
@@ -403,6 +410,7 @@ namespace NoteBuddy.UnityGame
         private void ResetEnemy()
         {
             impactHold = heroFlash = enemyFlash = shake = 0f;
+            if (reactions) reactions.Clear();
             if (buddy) EncounterStyle.Flash(buddy.transform,0f);
             if (!actor) return;
             enemy.position = enemyRest;

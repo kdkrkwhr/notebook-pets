@@ -220,9 +220,11 @@ namespace NoteBuddy.UnityGame
                         "Missing visible farewell at " + site.Role);
                     if (site.Role==VillageRole.Mayor)
                     {
-                        var coins=world.GetComponentsInChildren<MeshFilter>().Where(m=>m.name=="Coin").ToArray();
-                        Require(coins.Length==3 && coins.All(m=>m.transform.position.y>world.BuddyAnchor.position.y &&
-                            m.transform.localScale.x>.1f && OnScreen(world.ViewCamera.WorldToViewportPoint(m.transform.position))),
+                        var coins = world.GetComponentsInChildren<ParticleSystem>().Single(p => p.name == "Coin");
+                        var visible = new ParticleSystem.Particle[3];
+                        Require(coins.particleCount == 3 && coins.GetParticles(visible) == 3 &&
+                            visible.All(m => m.position.y > world.BuddyAnchor.position.y && m.startSize > .1f &&
+                                OnScreen(world.ViewCamera.WorldToViewportPoint(m.position))),
                             "Gold coins did not appear above the buddy after closing Oliver's panel.");
                         if (!string.IsNullOrEmpty(folder)) Capture(world.ViewCamera, Path.Combine(folder,"oliver-tip.png"));
                         world.TalkToNearest();

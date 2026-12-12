@@ -7,85 +7,170 @@ namespace NoteBuddy.UnityGame
     // World-space silhouettes stay legible when the camera orbits or zooms.
     internal sealed class PetCareEffects : MonoBehaviour
     {
-        internal enum Symbol { Heart, Note, Sleep, Spark, Alert, Crumb, Coin, Question }
+        internal enum Symbol { Heart, Note, Sleep, Spark, Alert, Crumb, Coin, Question, Star, Sweat, Dot }
+
+        private const int Capacity = 12;
+        private const float Lifetime = 1.12f;
 
         private struct Mote
         {
-            public Transform Shape;
             public Vector3 Origin;
             public float Age, Side;
-            public Symbol Kind;
         }
-        private readonly Dictionary<Symbol,Mesh> meshes = new Dictionary<Symbol,Mesh>();
-        private readonly List<Mote> motes = new List<Mote>();
-        private Material paint;
-        private int count;
 
-        public void Emit(Symbol symbol, Vector3 anchor, Camera camera, float scatter=0, float delay=0)
+        // One draw batch per silhouette. Simulated explicitly so pausing, fast-forward
+        // and ending a replay also pause, advance and clear its feedback.
+        private sealed class Batch
         {
-            if (symbol != Symbol.Coin && symbol != Symbol.Crumb)
-                foreach (var existing in motes)
-                    if (existing.Kind == symbol && existing.Age < .18f && (existing.Origin-anchor).sqrMagnitude < .04f) return;
-            if (!paint) paint = Scenery.Paint();
-            if (!meshes.TryGetValue(symbol, out var mesh)) meshes.Add(symbol, mesh = MakeSymbol(symbol));
-            var shape = new GameObject(symbol.ToString()).transform;
-            shape.SetParent(transform, false);
-            shape.gameObject.layer = gameObject.layer;
-            shape.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = shape.gameObject.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = paint;
+            public ParticleSystem System;
+            public Mesh Mesh;
+            public int Count;
+            public readonly Mote[] Motes = new Mote[Capacity];
+            public readonly ParticleSystem.Particle[] Particles = new ParticleSystem.Particle[Capacity];
+        }
+
+        private readonly Dictionary<Symbol, Batch> batches = new Dictionary<Symbol, Batch>();
+        private Material paint;
+        private int sequence;
+
+        internal int ActiveCount(Symbol symbol) => batches.TryGetValue(symbol, out var batch) ? batch.Count : 0;
+
+        private Batch Pool(Symbol kind, Material overlay = null)
+        {
+            if (batches.TryGetValue(kind, out var existing)) return existing;
+            var go = new GameObject(kind.ToString()) { layer = gameObject.layer };
+            go.transform.SetParent(transform, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.scalingMode = ParticleSystemScalingMode.Local;
+            main.maxParticles = Capacity;
+            main.startSpeed = 0;
+            main.startRotation3D = true;
+            var emission = ps.emission;
+            emission.enabled = false;
+            var shape = ps.shape;
+            shape.enabled = false;
+            var batch = new Batch { System = ps, Mesh = MakeSymbol(kind) };
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.renderMode = ParticleSystemRenderMode.Mesh;
+            renderer.alignment = ParticleSystemRenderSpace.World;
+            // Painted already decodes sRGB. The mesh stream must be packed RGBA8 for CPU particles.
+            renderer.applyActiveColorSpace = overlay != null;
+            renderer.mesh = batch.Mesh;
+            if (!overlay && !paint) paint = Scenery.Paint();
+            renderer.sharedMaterial = overlay ? overlay : paint;
+            if (overlay) renderer.sortingOrder = 101;
             renderer.receiveShadows = false;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
-            var mote = new Mote { Origin = anchor + camera.transform.right*scatter, Shape = shape, Age = -delay,
-                Kind = symbol, Side = count++ % 2 == 0 ? 1f : -1f };
-            Draw(mote, camera);
-            motes.Add(mote);
+            ps.Play(false);
+            ps.Pause(false);
+            batches.Add(kind, batch);
+            return batch;
+        }
+
+        public void Emit(Symbol symbol, Vector3 anchor, Camera camera, float scatter = 0, float delay = 0)
+        {
+            var batch = Pool(symbol);
+            if (batch.Count == Capacity) return;
+            Vector3 origin = anchor + camera.transform.right * scatter;
+            if (symbol != Symbol.Coin && symbol != Symbol.Crumb)
+                for (int i = 0; i < batch.Count; i++)
+                {
+                    var earlier = batch.Motes[i];
+                    if (earlier.Age < .18f && (earlier.Origin - origin).sqrMagnitude < .04f) return;
+                }
+            batch.Motes[batch.Count++] = new Mote {
+                Origin = origin, Age = -delay, Side = sequence++ % 2 == 0 ? 1f : -1f
+            };
+            Render(batch, symbol, 0f, camera.transform);
         }
 
         public void Step(float dt, Camera camera)
         {
-            for (int i = motes.Count - 1; i >= 0; i--)
-            {
-                var mote = motes[i];
-                mote.Age += dt;
-                if (mote.Age >= 1.12f)
-                {
-                    Destroy(mote.Shape.gameObject);
-                    motes.RemoveAt(i);
-                    continue;
-                }
-                Draw(mote, camera);
-                motes[i] = mote;
-            }
+            foreach (var pair in batches)
+                if (pair.Value.Count > 0 && pair.Key != Symbol.Dot)
+                    Render(pair.Value, pair.Key, dt, camera.transform);
         }
 
-        private static void Draw(Mote mote, Camera camera)
+        private static void Render(Batch batch, Symbol kind, float dt, Transform view)
         {
-            if (mote.Age < 0) { mote.Shape.localScale = Vector3.zero; return; }
-            float t = mote.Age / 1.12f;
-            if (mote.Kind == Symbol.Coin)
+            int visible = 0;
+            for (int i = batch.Count - 1; i >= 0; i--)
             {
-                float arc = 1f - (1f-t)*(1f-t);
-                mote.Shape.position = mote.Origin + Vector3.up*(.12f + 1.15f*arc)
-                    - camera.transform.forward*.25f;
-                mote.Shape.rotation = camera.transform.rotation * Quaternion.Euler(0, t*310f, mote.Side*9f);
-                mote.Shape.localScale = Vector3.one * (.42f * Mathf.SmoothStep(.35f, 1f, t*6f)
-                    * (1f-Mathf.SmoothStep(0f, 1f, (t-.7f)/.3f)));
-                return;
+                var mote = batch.Motes[i];
+                mote.Age += dt;
+                if (mote.Age >= Lifetime)
+                {
+                    batch.Motes[i] = batch.Motes[--batch.Count];
+                    continue;
+                }
+                batch.Motes[i] = mote;
+                if (mote.Age < 0) continue;
+                float t = mote.Age / Lifetime;
+                float rise = 1f - (1f-t)*(1f-t);
+                float side = mote.Side;
+                float width = .38f;
+                float x = side * (.29f + .28f*t + .06f*Mathf.Sin(t*7f));
+                float y = .1f + .87f*t;
+                float yaw = side * Mathf.Lerp(22f, -12f, t);
+                float roll = side * (12f - 24f*t);
+                switch (kind)
+                {
+                    case Symbol.Coin:
+                        x = 0; y = .12f + 1.15f * rise; yaw = t*310f; roll = side*9f; width = .42f;
+                        break;
+                    case Symbol.Sleep:
+                        x = .2f + .48f*t + .075f*Mathf.Sin(t*8f);
+                        y = .08f + t; width = .17f + .27f*t; roll = 14f * Mathf.Sin(t*5f);
+                        break;
+                    case Symbol.Crumb:
+                        x = side * .18f * rise; y = .38f * Mathf.Sin(t*Mathf.PI); width = .26f;
+                        break;
+                    case Symbol.Star:
+                    case Symbol.Sweat:
+                        x = (kind == Symbol.Star ? -1 : 1) * (.19f + .47f*rise);
+                        y = .21f + .45f*rise - .68f*t*t;
+                        roll = kind == Symbol.Star ? t*220f : -25f; width = kind == Symbol.Star ? .36f : .27f;
+                        break;
+                }
+                var position = mote.Origin + view.right*x + Vector3.up*y - view.forward*.22f;
+                float size = width * Mathf.SmoothStep(.35f, 1f, t*6f) * (1f - Mathf.SmoothStep(0, 1, (t-.73f)/.27f));
+                batch.Particles[visible++] = Particle(position, view.rotation * Quaternion.Euler(0, yaw, roll), size, Color.white);
             }
-            var right = camera.transform.right;
-            mote.Shape.position = mote.Origin + right * (mote.Side * (.29f + .28f*t + .06f*Mathf.Sin(t*7f)))
-                + Vector3.up * (.10f + .87f*t) - camera.transform.forward * .18f;
-            mote.Shape.rotation = camera.transform.rotation * Quaternion.Euler(0, mote.Side * Mathf.Lerp(22f,-12f,t), mote.Side * (12f - 24f*t));
-            float scale = .38f * Mathf.Lerp(.42f, 1f, Mathf.SmoothStep(0, 1, t * 6f));
-            mote.Shape.localScale = Vector3.one * (scale * (1f - Mathf.SmoothStep(0, 1, (t - .75f) * 4f)));
+            batch.System.SetParticles(batch.Particles, visible);
+        }
+
+        private static ParticleSystem.Particle Particle(Vector3 position, Quaternion rotation, float size, Color color) =>
+            new ParticleSystem.Particle {
+                position = position, rotation3D = rotation.eulerAngles, startColor = color,
+                startLifetime = Lifetime, remainingLifetime = Lifetime, startSize = size
+            };
+
+        internal void ThinkingDots(Camera view, Vector3 center, float unit, float elapsed, Material paper, Color ink)
+        {
+            var batch = Pool(Symbol.Dot, paper);
+            batch.Count = 3;
+            for (int i = 0; i < batch.Count; i++)
+            {
+                float hop = Mathf.Max(0f, Mathf.Sin((elapsed * 1.35f - i * .16f) * 2f * Mathf.PI));
+                var offset = new Vector3((i - 1) * 11f, -1.5f + 4f * hop, -1f) * unit;
+                batch.Particles[i] = Particle(center + view.transform.rotation * offset,
+                    view.transform.rotation, (5.2f + 1.5f * hop) * unit, ink);
+            }
+            batch.System.SetParticles(batch.Particles, batch.Count);
         }
 
         public void Clear()
         {
-            foreach (var mote in motes)
-                if (mote.Shape) { mote.Shape.gameObject.SetActive(false); Destroy(mote.Shape.gameObject); }
-            motes.Clear();
+            foreach (var batch in batches.Values)
+            {
+                batch.Count = 0;
+                if (batch.System) batch.System.Clear(false);
+            }
         }
 
         private static Mesh MakeSymbol(Symbol kind)
@@ -140,6 +225,21 @@ namespace NoteBuddy.UnityGame
                 Face(new Vector2(-.10f,.52f), new Vector2(.34f,.31f), new Vector2(.32f,.08f));
                 Face(new Vector2(.32f,.08f), new Vector2(-.10f,.32f), new Vector2(-.10f,.52f));
             }
+            else if (kind == Symbol.Star || kind == Symbol.Sweat || kind == Symbol.Dot)
+            {
+                color = kind == Symbol.Star ? new Color(1f, .8f, .16f)
+                    : kind == Symbol.Sweat ? new Color(.3f, .79f, 1f) : Color.white;
+                int sides = kind == Symbol.Star ? 10 : 20;
+                Vector2 Point(int index)
+                {
+                    float a = index * 2f * Mathf.PI / sides;
+                    float radius = kind == Symbol.Star && index % 2 == 1 ? .24f : .5f;
+                    if (kind == Symbol.Sweat)
+                        return new Vector2(.35f * Mathf.Sin(a) * (1f - .58f * Mathf.Cos(a)), .55f * Mathf.Cos(a));
+                    return new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * radius;
+                }
+                for (int i = 0; i < sides; i++) Face(Vector2.zero, Point(i), Point(i+1));
+            }
             else if(kind==Symbol.Spark)
             {
                 color=new Color(1,.84f,.33f);
@@ -192,9 +292,9 @@ namespace NoteBuddy.UnityGame
             var mesh = new Mesh { name = kind.ToString() };
             mesh.SetVertices(vertices);
             mesh.SetTriangles(triangles, 0);
-            var colors = new Color[vertices.Count];
+            var colors = new Color32[vertices.Count];
             for (int i = 0; i < colors.Length; i++) colors[i] = i < frontCount ? color : Color.Lerp(color, Color.black, .32f);
-            mesh.colors = colors;
+            mesh.colors32 = colors;
             mesh.RecalculateNormals();
             return mesh;
         }
@@ -230,7 +330,8 @@ namespace NoteBuddy.UnityGame
         private void OnDestroy()
         {
             if (paint) Destroy(paint);
-            foreach (var mesh in meshes.Values) Destroy(mesh);
+            foreach (var batch in batches.Values) if (batch.Mesh) Destroy(batch.Mesh);
+            batches.Clear();
         }
     }
 }

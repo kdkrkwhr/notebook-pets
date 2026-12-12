@@ -49,6 +49,9 @@ namespace NoteBuddy.UnityGame
         private Quaternion restRotation, heading;
         private bool floating, slime;
         private float breathPhase, idleBobPhase, movement, bank, reactionTime, careDuration;
+        private float stillTime;
+        private Vector2 gazeVelocity, tilt, tiltVelocity;
+        internal Vector2 Gaze { get; private set; }
         private Reaction reaction;
         private ReactionPose reactionPose, previousReactionPose;
 
@@ -86,7 +89,8 @@ namespace NoteBuddy.UnityGame
             heading = Quaternion.AngleAxis(FacingYaw, Vector3.up);
             StridePhase = breathPhase = idleBobPhase = movement = bank = 0f;
             reaction = Reaction.None;
-            reactionTime = 0f;
+            stillTime = reactionTime = 0f;
+            Gaze = gazeVelocity = tilt = tiltVelocity = Vector2.zero;
             previousReactionPose = reactionPose = default;
             ApplyPose();
         }
@@ -115,7 +119,21 @@ namespace NoteBuddy.UnityGame
             breathPhase = Mathf.Repeat(breathPhase + dt * breathsPerSecond, 1f);
             idleBobPhase = Mathf.Repeat(idleBobPhase + dt * idleBobsPerSecond, 1f);
             AdvanceReaction(dt);
+            LookAround(dt, speed < .01f && reaction == Reaction.None);
             ApplyPose();
+        }
+
+        private void LookAround(float dt, bool idle)
+        {
+            // The eyes lead the head. Keep the first pose neutral for previews and restored saves.
+            stillTime = idle ? Mathf.Repeat(stillTime + dt, 13.8f) : 0f;
+            Vector2 target = Vector2.zero;
+            if (stillTime >= 1.75f && stillTime < 3.2f) target = new Vector2(.88f, .38f);
+            else if (stillTime >= 3.2f && stillTime < 3.85f) target = new Vector2(.52f, -.22f);
+            else if (stillTime >= 6.6f && stillTime < 8.6f) target = new Vector2(-.95f, .58f);
+            else if (stillTime >= 11.4f && stillTime < 12.5f) target = new Vector2(.24f, .86f);
+            Gaze = Vector2.SmoothDamp(Gaze, target, ref gazeVelocity, .09f, 14f, dt);
+            tilt = Vector2.SmoothDamp(tilt, Gaze, ref tiltVelocity, idle ? .32f : .11f, 7f, dt);
         }
 
         private void ApplyPose()
@@ -123,7 +141,8 @@ namespace NoteBuddy.UnityGame
             if (!visual) { HeightAboveGround = 0f; return; }
 
             float idle = 1f - movement;
-            float breath = Mathf.Sin(2f * Mathf.PI * breathPhase) * breathingStretch * idle;
+            float cycle = 2f * Mathf.PI * breathPhase;
+            float breath = (Mathf.Sin(cycle) + .16f * Mathf.Sin(cycle * 2f)) * breathingStretch * idle;
             float idleBob = 0f;
             if (enableIdleBobbing && floating)
                 idleBob = Mathf.Sin(2f * Mathf.PI * idleBobPhase) * idleBobHeight;
@@ -133,17 +152,20 @@ namespace NoteBuddy.UnityGame
             // One arc per travelled stride, with compression at contact and stretch at the apex.
             float arc = Mathf.Abs(Mathf.Sin(Mathf.PI * StridePhase));
             HeightAboveGround = Mathf.Max(0f, (floating ? floatHeight : 0f) + idleBob * idle
-                + arc * hopHeight * movement + reactionPose.Height);
+                + arc * hopHeight * movement * (1f + .21f * movement) + reactionPose.Height);
             float contact = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, arc * 3f));
             float pushOff = Mathf.Sin(2f * Mathf.PI * StridePhase) * (1f-arc);
-            float stretch = 1f + breath + (apexStretch*arc - landingSquash*contact + .065f*pushOff) * movement
+            float stretch = 1f + breath + (apexStretch*arc - landingSquash*contact + .095f*pushOff) * movement
                 + reactionPose.Stretch;
             stretch = Mathf.Max(.1f, stretch);
             float lateral = 1f / Mathf.Sqrt(stretch);
             visual.localPosition = restPosition + Vector3.up * HeightAboveGround;
             visual.localScale = Vector3.Scale(restScale, new Vector3(lateral, stretch, lateral));
-            visual.localRotation = heading * Quaternion.Euler(reactionPose.Pitch - forwardLean * movement, reactionPose.Yaw, bank + reactionPose.Roll)
-                * restRotation;
+            // Single-piece figures have no separate neck. Tip the whole visual, never the route or segment rig.
+            visual.localRotation = heading * Quaternion.Euler(
+                reactionPose.Pitch - forwardLean * movement + 4f * tilt.y,
+                reactionPose.Yaw - 7f * tilt.x,
+                bank + reactionPose.Roll + tilt.x * (3f + 4f * tilt.y)) * restRotation;
         }
 
         internal void Face(Vector3 direction, float dt)
@@ -241,9 +263,10 @@ namespace NoteBuddy.UnityGame
                     pose.Roll = 17f*envelope;
                     break;
                 case Reaction.Nuzzle:
-                    float press = .5f - .5f*Mathf.Cos(t*4f*Mathf.PI);
-                    pose.Stretch = (-.06f - .13f*press + .035f*Mathf.Sin(6f*Mathf.PI*t))*envelope;
-                    pose.Height = .035f*(1f-press)*envelope;
+                    float release = Mathf.Max(0f, reactionTime - .115f);
+                    float spring = -Mathf.Cos(release * 19f) * Mathf.Exp(-4.3f * release);
+                    pose.Stretch = (.235f * spring - .024f) * envelope;
+                    pose.Height = .13f * Mathf.Max(0, spring) * envelope;
                     pose.Roll = (9f + 9f*Mathf.Sin(t*3*Mathf.PI))*envelope;
                     pose.Pitch = 8f*envelope;
                     break;

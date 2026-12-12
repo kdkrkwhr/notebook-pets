@@ -20,12 +20,19 @@ namespace NoteBuddy.UnityGame
         }
 
         private readonly List<Eye> eyes = new List<Eye>();
+        private readonly List<(Transform part, Vector3 origin, Vector3 across)> pupils =
+            new List<(Transform, Vector3, Vector3)>();
+        private PetProceduralAnimator animator;
+        private Vector2 lastGaze;
         private float elapsed, nextBlink;
 
         public void Bind(Transform visual)
         {
             ApplyOpening(1f);
             eyes.Clear();
+            Look(Vector2.zero);
+            pupils.Clear();
+            animator = GetComponent<PetProceduralAnimator>();
             if (!visual) return;
 
             var candidates = new HashSet<Transform>();
@@ -49,6 +56,17 @@ namespace NoteBuddy.UnityGame
                     Part = part, OpenScale = part.localScale, OpenPosition = part.localPosition,
                     CenterOffset = part.localRotation * Vector3.up * (centerY * part.localScale.y)
                 });
+                // Keep the painted highlights on the iris as the whole eye closes.
+                if (part.name != "Eye L" && part.name != "Eye R") continue;
+                float side = part.name == "Eye L" ? -1f : 1f;
+                var across = new Vector3(.008f, 0f, side * .004f);
+                foreach (Transform layer in part)
+                {
+                    var name = layer.name;
+                    if (name.EndsWith(" iris") || name.EndsWith(" pupil") ||
+                        name.EndsWith(" catchlight") || name.EndsWith(" spark"))
+                        pupils.Add((layer, layer.localPosition, across));
+                }
             }
             ScheduleBlink();
         }
@@ -66,6 +84,20 @@ namespace NoteBuddy.UnityGame
             float minimum = Mathf.Max(.02f, blinkInterval.x);
             nextBlink = UnityEngine.Random.Range(minimum, Mathf.Max(minimum, blinkInterval.y));
             elapsed = 0f;
+        }
+
+        private void Look(Vector2 gaze)
+        {
+            if (lastGaze == gaze) return;
+            lastGaze = gaze;
+            foreach (var eye in pupils)
+                if (eye.part)
+                    eye.part.localPosition = eye.origin + eye.across * gaze.x + Vector3.up * (.004f * gaze.y);
+        }
+
+        private void LateUpdate()
+        {
+            if (animator) Look(animator.Gaze);
         }
 
         private void Update()
@@ -101,6 +133,7 @@ namespace NoteBuddy.UnityGame
 
         private void OnDisable()
         {
+            Look(Vector2.zero);
             ApplyOpening(1f);
             if (eyes.Count > 0) ScheduleBlink();
         }

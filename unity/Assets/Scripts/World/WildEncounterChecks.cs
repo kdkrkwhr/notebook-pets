@@ -100,7 +100,7 @@ namespace NoteBuddy.UnityGame
                 Require(restored.ChoiceId==walk.choiceId,"Pending encounter changed on reopening.");
                 restored.Resolve(new WildOutcome {choiceId=walk.choiceId,outcome="greet"});
                 restored.Animate(.36f);
-                Require(restored.GetComponentInChildren<PetCareEffects>().transform.childCount==2,"Greeting should show two hearts.");
+                Require(restored.GetComponentInChildren<PetCareEffects>().ActiveCount(PetCareEffects.Symbol.Heart)==2,"Greeting should show two hearts.");
                 Capture(restored.View,Path.Combine(output,"walk-greeting.png"),1280,720);
                 restored.Animate(1);
                 Require(!restored.Playing,"Greeting did not finish.");

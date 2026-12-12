@@ -39,6 +39,20 @@ namespace NoteBuddy.UnityGame
                 {
                     var pose = root.AddComponent<PetProceduralAnimator>();
                     pose.Bind(visual,false,false);
+                    for (int i=0; i<155; i++) pose.Step(1f/60,Vector3.zero,2f,1f);
+                    Require(pose.Gaze.x > .8f && Quaternion.Angle(visual.localRotation, Quaternion.identity) > 4f &&
+                        pose.FacingYaw == 0, "The eyes and head should explore without steering the route");
+                    pose.PlayCare("pet", 1f);
+                    float pressed = 1f, rebound = 1f;
+                    for (int i=0; i<70; i++)
+                    {
+                        pose.Step(1f/60, Vector3.zero, 2f, 1f);
+                        pressed = Mathf.Min(pressed, visual.localScale.y);
+                        if (i >= 11) rebound = Mathf.Max(rebound, visual.localScale.y);
+                    }
+                    Require(pressed < .86f && rebound > 1.04f && pose.Gaze.sqrMagnitude < .0001f,
+                        "Petting should interrupt the gaze, compress and rebound");
+                    pose.ResetFacing(0f);
                     pose.PlayHappyBounce();
                     float low = 1f, high = 1f, top = 0f;
                     for(int i=0;i<80;i++)
@@ -62,8 +76,27 @@ namespace NoteBuddy.UnityGame
                         emitter.Emit(kind,Vector3.zero,camera);
                         emitter.Emit(kind,Vector3.zero,camera);
                     }
-                    var icons=emitter.GetComponentsInChildren<MeshFilter>();
-                    Require(icons.Length==4 && System.Array.TrueForAll(icons, i=>i.sharedMesh.bounds.size.z>.1f),"Emotion depth or repeated feedback");
+                    var icons = emitter.GetComponentsInChildren<ParticleSystemRenderer>();
+                    Require(icons.Length == 4 && Array.TrueForAll(icons, i => i.mesh.bounds.size.z > .1f &&
+                        i.GetComponent<ParticleSystem>().particleCount == 1), "Emotion depth or repeated feedback");
+                    emitter.Step(1.3f, camera);
+                    Require(Array.TrueForAll(icons, i => i.GetComponent<ParticleSystem>().particleCount == 0),
+                        "Expired emotions remain on screen");
+                    emitter.Emit(PetCareEffects.Symbol.Heart, Vector3.zero, camera);
+                    Require(emitter.transform.childCount == 4 && emitter.ActiveCount(PetCareEffects.Symbol.Heart) == 1,
+                        "An expired batch was not reused");
+                    emitter.Clear();
+                    Require(emitter.ActiveCount(PetCareEffects.Symbol.Heart) == 0, "Clear must cancel every active heart");
+                    var bubble = emitter.gameObject.AddComponent<PetSpeechBubbleUI>();
+                    bubble.Bind(camera, () => Vector3.forward * 3f);
+                    bubble.Thinking();
+                    var dots = bubble.GetComponentInChildren<Canvas>().GetComponentInChildren<ParticleSystem>();
+                    Require(dots && dots.particleCount == 3, "Thinking dots did not appear");
+                    bubble.SetPhotoHidden(true);
+                    Require(dots.particleCount == 0, "The photo would include thought dots");
+                    bubble.SetPhotoHidden(false);
+                    bubble.Say("Hello!");
+                    Require(dots.particleCount == 0, "The answer should replace the dots");
                 }
                 finally { UnityEngine.Object.DestroyImmediate(emitter.gameObject); }
                 CheckSurfaces();

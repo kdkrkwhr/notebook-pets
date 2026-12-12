@@ -170,8 +170,8 @@ namespace NoteBuddy.UnityGame
             if(result.outcome=="greet")
             {
                 buddy.Animator.PlayHappyBounce(); buddy.Segments.Greet();
-                emotions.Emit(PetCareEffects.Symbol.Heart,buddy.transform.position+Vector3.up*buddy.FaceHeight,view);
-                emotions.Emit(PetCareEffects.Symbol.Heart,wild.transform.position+Vector3.up*wild.Height*.76f,view);
+                emotions.Emit(PetCareEffects.Symbol.Heart, buddy.transform.position + Vector3.up * buddy.BodyHeight, view, .22f);
+                emotions.Emit(PetCareEffects.Symbol.Heart, wild.transform.position + Vector3.up * wild.Height * .84f, view, -.23f);
             }
             if(result.maxHp>0) { buddyLabel.SetHealth(1); wildLabel.SetHealth(1); }
         }

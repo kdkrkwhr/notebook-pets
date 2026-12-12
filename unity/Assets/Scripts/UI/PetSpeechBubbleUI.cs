@@ -19,6 +19,7 @@ namespace NoteBuddy.UnityGame
         private Text label;
         private Font ownedFont;
         private bool thinking;
+        private PetCareEffects dots;
         private string message = "", page = "";
         // Element offsets refer to the source. Page offsets refer to the wrapped text on screen.
         private int[] elements = Array.Empty<int>(), pageOffsets = Array.Empty<int>();
@@ -42,7 +43,12 @@ namespace NoteBuddy.UnityGame
         {
             if (hidden == photoHidden) return;
             photoHidden = hidden;
-            if (hidden) photoStarted = Time.unscaledTime;
+            if (hidden)
+            {
+                photoStarted = Time.unscaledTime;
+                // Mesh particles are independent of Canvas.enabled.
+                if (dots) dots.Clear();
+            }
             else
             {
                 float elapsed = Time.unscaledTime - photoStarted;
@@ -94,6 +100,7 @@ namespace NoteBuddy.UnityGame
         private void HideCanvas()
         {
             if (canvas && canvas.gameObject.activeSelf) canvas.gameObject.SetActive(false);
+            if (dots) dots.Clear();
             ScreenBounds = default;
         }
 
@@ -153,9 +160,7 @@ namespace NoteBuddy.UnityGame
             int lines = Mathf.Clamp(Mathf.FloorToInt((viewport.height / scale * .52f - 2 * PaddingY) / 26), 1, 4);
             if (thinking)
             {
-                int dots = 1 + Mathf.FloorToInt((Time.unscaledTime - pageSince) * 3) % 3;
-                label.alignment = TextAnchor.MiddleCenter;
-                label.text = dots == 1 ? "·" : dots == 2 ? "··" : "···";
+                label.text = "";
                 cardSize = new Vector2(58, 42);
             }
             else
@@ -247,6 +252,11 @@ namespace NoteBuddy.UnityGame
             rect.localScale = Vector3.one * worldUnit;
             rect.sizeDelta = cardSize;
             paper.SetTail((anchor.x - center.x) / scale, above);
+            if (thinking)
+            {
+                if (!dots) dots = canvas.gameObject.AddComponent<PetCareEffects>();
+                dots.ThinkingDots(view, world, worldUnit, Time.unscaledTime - pageSince, paper.defaultMaterial, BookInk.Forest);
+            }
         }
 
         private void OnDisable() => Dismiss();
