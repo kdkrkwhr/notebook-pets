@@ -212,6 +212,14 @@ def player_check(player, output, language, execute, reopens):
             self.pointer(state, x, y + box['h']*.8, [(0x202, 0)])
             self.observe(lambda s: s['specScroll'] > 0, 'long spec scroll', 5)
             self.capture('scroll-' + language)
+            # A draft left in the input field must not capture typing on the spread.
+            self.press('spec.new')
+            self.field('spec.input', 'Draft', 'specInputLength')
+            self.press('spec.resume')
+            self.control('spec.pages')
+            resumed = self.observe(lambda s: not s['textFocused'] and s['imeMode'] == 'Off',
+                                   'release the hidden draft field', 5)
+            assert resumed['specScroll'] > 0 and self.read_record()[1] == record
             self.press('spec.save')
             self.control('spec.folder')
             file = Path(self.read_record()[1]['savedPath'])
@@ -229,10 +237,16 @@ def player_check(player, output, language, execute, reopens):
                 self.control('spec.confirm')
                 self.label('spec.confirm', language)
                 self.capture('approval-' + language)
-                assert self.read_record()[1]['state'] == 'spec_ready'
+                prepared = self.read_record()[1]
+                assert prepared['state'] == 'spec_ready' and 'approval' in prepared
                 self.press('spec.cancel')
-                self.observe(lambda s: s['specState'] == 'spec_ready', 'cancelled approval')
-                self.control('spec.execute')
+                # Approval also shows spec_ready. During cancellation the review controls
+                # return before the service commits. Require both in the same frame.
+                cancelled = self.observe(lambda s: s['specState'] == 'spec_ready' and
+                                         any(c['id'] == 'spec.execute' for c in s['controls']),
+                                         'cancelled approval')
+                assert not cancelled['specNotice'] and cancelled['imeMode'] == 'Off'
+                assert not cancelled['textFocused'] and not any(c['id'] == 'spec.confirm' for c in cancelled['controls'])
                 assert 'approval' not in self.read_record()[1]
                 assert not subprocess.check_output(['git', 'status', '--porcelain'], cwd=root)
                 self.press('spec.execute')

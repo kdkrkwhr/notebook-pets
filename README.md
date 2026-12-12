@@ -47,6 +47,8 @@ Hold **WASD** or the **arrow keys** to steer, or click the ground to walk to a s
 
 [Compare the development build at noon and at night](unity/Captures/workshop-light/README.md#english) · [Watch Sprout write and fit a gear](unity/Captures/work-motion/README.md#english)
 
+[Open Sprout’s project notebook and compare review and approval screens](unity/Captures/spec-book/README.md#english)
+
 Use the care buttons to feed your buddy, give a snack, play or put it to bed. Click or rub its body to pet it. Send a message to see a reply in a speech bubble above your buddy. In Basic Mode, replies use the current state of your notebook.
 
 Choose **Desktop** to bring your buddy onto the Windows desktop. Drag to move it. Right-click for food, a snack, chat or **Return Home** to return to the same spot in the cottage.

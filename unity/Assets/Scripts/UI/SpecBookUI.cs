@@ -6,15 +6,15 @@ namespace NoteBuddy.UnityGame
 {
     public sealed partial class BirthScreen
     {
-        private static Color SpecPaper => Color.Lerp(new Color32(255,247,222,255),Paper,.072f);
+        private static readonly Color SpecPaper = new Color32(252,245,220,255);
         private static readonly Color SpecInk = new Color32(58,48,40,255);
         private static readonly Color SpecMuted = new Color32(112,93,75,255);
         private static readonly Color SpecGreen = new Color32(38,102,79,255);
         private static readonly Color SpecRust = new Color32(156,57,37,255);
         private static readonly Color SpecRule = new Color32(196,166,121,255);
         private string measuredMarkdown;
-        private string[] specLines;
-        private float[] specLineY;
+        private SpecRow[] specRows;
+        private float specFullHeight;
         private float measuredWidth;
         private int measuredFont;
 
@@ -43,8 +43,11 @@ namespace NoteBuddy.UnityGame
 
             bool stacked = vw < 730;
             float width = Mathf.Min(vw-32, 1030);
-            float height = Mathf.Min(vh-124, 580);
-            var spread = new Rect((vw-width)/2, (vh-height-78)/2, width, height);
+            // The stacked layout needs two lines for the approval notice.
+            // Reserve them before opening the spread so its controls don't jump.
+            float extra = stacked ? 17 : 0;
+            float height = Mathf.Min(vh-124-extra, 580);
+            var spread = new Rect((vw-width)/2, (vh-height-78-extra)/2, width, height);
             var left = new Rect(spread.x, spread.y, stacked ? width : width*.46f, stacked ? height*.43f : height);
             var right = stacked ? new Rect(left.x, left.yMax, width, height-left.height) :
                 new Rect(left.xMax,left.y,width-left.width,height);
@@ -52,55 +55,25 @@ namespace NoteBuddy.UnityGame
             DrawBinding(spread, left, right, stacked);
             DrawSpecOverview(Inset(left, stacked ? 13 : 26), stacked);
             DrawSpecPages(Inset(right, stacked ? 13 : 26), stacked);
-            DrawSpecActions(new Rect(spread.x,spread.yMax+15,spread.width,74), busy);
-        }
-
-        private void DrawBinding(Rect spread, Rect left, Rect right, bool stacked)
-        {
-            var shadow = new Rect(spread.x-7,spread.y+5,spread.width+15,spread.height+12);
-            Fill(shadow, new Color(0,.015f,.01f,.36f), 18);
-            Frame(Inset(spread,-9),Hud.Edge,new Color32(126,75,44,255),17,2);
-            Frame(Inset(spread,-5),SpecRule,new Color32(101,54,31,255),14,1);
-            for (int i=3; i>0; i--)
-            {
-                var sheet = new Rect(spread.x-i,spread.y+i*2,spread.width+2*i,spread.height);
-                Frame(sheet, SpecRule, SpecPaper, 12);
-            }
-            Frame(left,SpecRule,SpecPaper,10);
-            Frame(right,SpecRule,SpecPaper,10);
-            for (int i=18; i>=1; i--)
-            {
-                var fold = stacked ? new Rect(left.x+2,left.yMax-i,left.width-4,2*i) :
-                    new Rect(left.xMax-i,left.y+2,2*i,left.height-4);
-                Fill(fold,new Color(.34f,.15f,.02f,.022f));
-            }
-            for (int i=1; i<=6; i++)
-            {
-                float x = stacked ? left.x+left.width*i/7 : left.xMax;
-                float y = stacked ? left.yMax : left.y+left.height*i/7;
-                float dx = stacked ? 0 : 7, dy = stacked ? 7 : 0;
-                Dot(x-dx,y-dy,2.8f,SpecMuted);
-                Dot(x+dx,y+dy,2.8f,SpecMuted);
-                Stroke(x-dx,y-dy,x+dx,y+dy,SpecInk,3);
-                Stroke(x-dx,y-dy-1,x+dx,y+dy-1,SpecRule,2);
-            }
-            float tab = right.xMax-48, end = right.y+(stacked ? 17 : 32);
-            Fill(new Rect(tab,right.y-5,19,end-right.y+5),SpecRust,1);
-            for(int i=0;i<8;i++)
-            {
-                Fill(new Rect(tab,end+i,9-i,1.1f),SpecRust);
-                Fill(new Rect(tab+10+i,end+i,9-i,1.1f),SpecRust);
-            }
-            Dot(tab+9.5f,right.y+6,2.5f,SpecPaper);
+            DrawSpecActions(new Rect(spread.x,spread.yMax+15,spread.width,74+extra), busy);
         }
 
         private void DrawSpecOverview(Rect area, bool stacked)
         {
             var spec = projectSpec;
-            Mark(area.x+2,area.y+3,1.3f,SpecGreen);
-            ink.Text(new Rect(area.x+30,area.y,area.width-34,24),"S P E C F O R G E    /    01",12,SpecGreen,true,sansOnly:true);
-            var stamp = new Rect(area.x,area.yMax-(stacked ? 33 : 54),area.width,stacked ? 33 : 54);
-            var viewport = new Rect(area.x,area.y+27,area.width,stamp.y-area.y-35);
+            bool approving = specApproval != null;
+            bool saved = !string.IsNullOrEmpty(spec.savedPath);
+            Mark(area.x+2,area.y+3,1.28f,SpecGreen);
+            ink.HudText(new Rect(area.x+30,area.y,area.width-170,23),"SPEC FORGE    /    01",13,SpecGreen);
+            string status = approving ? GameLanguage.Text("승인 대기","Approval required") :
+                !spec.verifyPassed ? GameLanguage.Text("검토 필요","Needs review") :
+                spec.state != "spec_ready" ? GameLanguage.Text("실행 기록","Run record") :
+                saved ? GameLanguage.Text("저장됨","Saved") : GameLanguage.Text("검토 중","For review");
+            ink.HudText(new Rect(area.xMax-139,area.y,139,23),status,13,
+                approving || !spec.verifyPassed ? SpecRust : SpecGreen,true,TextAnchor.MiddleRight);
+            Fill(new Rect(area.x,area.y+27,area.width,1),SpecRule);
+            var stamp = new Rect(area.x,area.yMax-(stacked ? 33 : 53),area.width,stacked ? 33 : 53);
+            var viewport = new Rect(area.x,area.y+35,area.width,stamp.y-area.y-43);
             float width = viewport.width-19;
             float Overview(bool paint)
             {
@@ -108,20 +81,36 @@ namespace NoteBuddy.UnityGame
                 void LineOfText(string text, int size, Color color, bool bold = false, float gap = 4)
                 {
                     var style = ink.Style(size,bold,anchor:TextAnchor.UpperLeft,wrap:true,sansOnly:true);
-                    float h = style.CalcHeight(new GUIContent(text),width)+2;
+                    buttonCaption.text = text;
+                    float h = style.CalcHeight(buttonCaption,width)+2;
                     if (paint) ink.Text(new Rect(0,y,width,h),text,size,color,bold,anchor:TextAnchor.UpperLeft,wrap:true,sansOnly:true);
                     y += h+gap;
                 }
+                void FileRow(string label, string path, Color tone)
+                {
+                    const int tab = 75;
+                    var style = ink.Style(14,false,anchor:TextAnchor.UpperLeft,wrap:true,sansOnly:true);
+                    buttonCaption.text = path;
+                    float h = Mathf.Max(24,style.CalcHeight(buttonCaption,width-tab)+4);
+                    if (paint)
+                    {
+                        var chip = new Rect(0,y,tab-8,23);
+                        Fill(chip,Color.Lerp(SpecPaper,tone,.1f),4);
+                        ink.Text(chip,label,13,tone,true,anchor:TextAnchor.MiddleCenter,sansOnly:true);
+                        ink.Text(new Rect(tab,y+1,width-tab,h),path,14,SpecInk,
+                            anchor:TextAnchor.UpperLeft,wrap:true,sansOnly:true);
+                    }
+                    y += h+5;
+                }
                 bool report = spec.state == "execution_done" || spec.state == "execution_failed";
-                bool review = specApproval != null;
-                if (review)
+                if (approving)
                 {
                     LineOfText(GameLanguage.Text("실행 전 확인","Review before running"),21,SpecRust,true,7);
+                    var provider = AiLabel(spec.provider)+(string.IsNullOrEmpty(spec.model) ? "" : "  ·  "+spec.model);
+                    LineOfText(GameLanguage.Text("대상 프로젝트","Target project")+"   ·   "+provider,14,SpecGreen,true);
+                    LineOfText(DisplaySpecPath(spec.workspacePath),14,SpecInk,true,9);
                     LineOfText(GameLanguage.Text("지시서 원문과 아래 대상·참조 파일의 코드를 선택한 AI에 보냅니다. 격리 검사 후 표시된 대상만 변경합니다.",
                         "Your AI receives this spec and the listed source files. Only the targets below can change, after isolated checks."),14,SpecInk,gap:9);
-                    LineOfText(GameLanguage.Text("대상 프로젝트","Target project"),13,SpecGreen,true);
-                    LineOfText(DisplaySpecPath(spec.workspacePath),14,SpecInk,true);
-                    LineOfText(AiLabel(spec.provider)+(string.IsNullOrEmpty(spec.model) ? "" : "  ·  "+spec.model),15,SpecGreen,true);
                     LineOfText(DisplaySpecPath(specApproval.resolvedCli),13,SpecInk);
                     LineOfText(spec.testCommand,14,SpecInk,true,gap:13);
                 }
@@ -151,23 +140,24 @@ namespace NoteBuddy.UnityGame
                 else if (spec.state == "executing_spec")
                     LineOfText(GameLanguage.Text("실행 기록을 확인 중이에요. 다시 실행하지 않아요. 잠시 후 공책을 다시 열어 주세요.",
                         "This run has no confirmed result yet. Reopen the notebook later. It will not run twice."),15,SpecRust,true,10);
-                if (!review)
+                if (!approving)
                 {
-                    LineOfText(spec.title,stacked || report ? 17 : 23,SpecInk,true,7);
-                    LineOfText(spec.summary,15,SpecInk,gap:15);
+                    LineOfText(spec.title,stacked || report ? 19 : 25,SpecInk,true,7);
+                    LineOfText(spec.summary,16,SpecInk,gap:17);
                 }
                 if (paint) Fill(new Rect(0,y-7,width,1),SpecRule);
                 LineOfText(GameLanguage.Text("대상 파일","Target files"),15,SpecGreen,true,6);
                 foreach (var file in spec.targetFiles ?? Array.Empty<string>())
                 {
                     bool add = Array.IndexOf(spec.newFiles ?? Array.Empty<string>(),file) >= 0;
-                    LineOfText((add ? GameLanguage.Text("＋ 새 파일  ","+ New  ") : GameLanguage.Text("· 수정  ","· Edit  "))+file,14,SpecInk);
+                    FileRow(add ? GameLanguage.Text("새 파일","New") : GameLanguage.Text("수정","Edit"),
+                        file,add ? SpecGreen : SpecRust);
                 }
                 foreach (var file in spec.referenceFiles ?? Array.Empty<string>())
-                    LineOfText(GameLanguage.Text("· 참조만  ","· Read only  ")+file,14,SpecMuted);
+                    FileRow(GameLanguage.Text("참조만","Read only"),file,SpecMuted);
                 foreach (var warning in spec.verifyWarnings ?? Array.Empty<string>())
                     LineOfText("!  "+warning,14,SpecRust,true);
-                if (review) return y;
+                if (approving) return y;
                 y += 10;
                 if (paint) Fill(new Rect(0,y-7,width,1),SpecRule);
                 LineOfText(GameLanguage.Text("대상 프로젝트","Project"),13,SpecGreen,true);
@@ -179,11 +169,12 @@ namespace NoteBuddy.UnityGame
                 return y;
             }
             Register("spec.overview", viewport);
-            float height = Overview(false);
+            float height = Overview(false)+8;
             specLeftScroll = GUI.BeginScrollView(viewport,specLeftScroll,new Rect(0,0,width,Mathf.Max(height,viewport.height)));
             Overview(true);
             GUI.EndScrollView();
 
+            DrawSpecScroll(viewport,height,specLeftScroll.y);
             Color seal = spec.verifyPassed ? SpecGreen : SpecRust;
             Frame(stamp,seal,Color.Lerp(SpecPaper,seal,.06f),7,1.5f);
             Frame(Inset(stamp,4),Color.Lerp(SpecPaper,seal,.55f),Color.Lerp(SpecPaper,seal,.06f),4);
@@ -208,79 +199,164 @@ namespace NoteBuddy.UnityGame
                 ink.Text(new Rect(stamp.xMax-113,stamp.y,98,stamp.height),"verify_spec",13,seal,anchor:TextAnchor.MiddleRight);
         }
 
+        private struct SpecRow
+        {
+            public string Prefix, Text;
+            public int Size;
+            public bool Heading;
+            public float Y, Height, RuleStart;
+        }
+
+        // Preserve the reviewed source, including Markdown punctuation. Only
+        // separate a leading list number for a hanging indent. Never use rich text.
+        private void MeasureSpecRows(string body, float width, int size)
+        {
+            if (measuredMarkdown == body && measuredWidth == width && measuredFont == size) return;
+            measuredMarkdown = body;
+            measuredWidth = width;
+            measuredFont = size;
+            var lines = body.Split('\n');
+            specRows = new SpecRow[lines.Length];
+            float y = 0;
+            bool code = false;
+            for (int i=0; i<lines.Length; ++i)
+            {
+                string raw = lines[i];
+                if (raw.StartsWith("```",StringComparison.Ordinal) || raw.StartsWith("~~~",StringComparison.Ordinal))
+                    code = !code;
+                bool title = !code && raw.StartsWith("# ",StringComparison.Ordinal);
+                bool heading = title || (!code && raw.StartsWith("##",StringComparison.Ordinal));
+                int dot = raw.IndexOf(". ",StringComparison.Ordinal);
+                bool number = !code && (dot == 1 || dot == 2) && char.IsDigit(raw[0]) && (dot == 1 || char.IsDigit(raw[1]));
+                var row = new SpecRow {
+                    Prefix = number ? raw.Substring(0,dot+2) : null,
+                    Text = number ? raw.Substring(dot+2) : raw,
+                    Size = title ? size+5 : heading ? size+1 : size,
+                    Heading = heading,
+                    Y = y + (heading && i>0 ? 6 : 0)
+                };
+                float inset = number ? 30 : 0;
+                var style = ink.Style(row.Size,heading,anchor:TextAnchor.UpperLeft,wrap:true,sansOnly:true);
+                buttonCaption.text = row.Text;
+                row.Height = raw.Length == 0 ? 5 : style.CalcHeight(buttonCaption,width-inset)+2;
+                if (heading && !title) row.RuleStart = style.CalcSize(buttonCaption).x+12;
+                if (number) row.Height = Mathf.Max(row.Height,24);
+                specRows[i] = row;
+                y = row.Y+row.Height+(number ? 9 : heading ? 6 : 3);
+            }
+            specFullHeight = y+12;
+        }
+
         private void DrawSpecPages(Rect area, bool stacked)
         {
-            ink.Text(new Rect(area.x,area.y,area.width-43,25),GameLanguage.Text("02    /    지시서 원문","02    /    Full specification"),15,SpecGreen,true,sansOnly:true);
-            Fill(new Rect(area.x,area.y+31,area.width,1),SpecRule);
             var page = new Rect(area.x,area.y+41,area.width,area.height-41);
             Register("spec.pages",page);
             float width = page.width-20;
-            int size = stacked ? 14 : 16;
-            string body = projectSpec.specMarkdown;
-            if (measuredMarkdown != body || measuredWidth != width || measuredFont != size)
+            MeasureSpecRows(projectSpec.specMarkdown,width,stacked ? 15 : 16);
+            float range = Mathf.Max(0,specFullHeight-page.height);
+            float progress = range > 0 ? Mathf.Clamp01(specRightScroll.y/range) : 1;
+            ink.HudText(new Rect(area.x,area.y,area.width-111,25),
+                GameLanguage.Text("02    /    지시서 원문","02    /    Full specification"),15,SpecGreen);
+            if (range > 0)
+                ink.HudText(new Rect(area.xMax-102,area.y,58,25),Mathf.RoundToInt(progress*100)+"%",14,
+                    SpecGreen,true,TextAnchor.MiddleRight);
+            Fill(new Rect(area.x,area.y+31,area.width,1),SpecRule);
+            if (range > 0)
             {
-                measuredMarkdown = body;
-                measuredWidth = width;
-                measuredFont = size;
-                specLines = body.Split('\n');
-                specLineY = new float[specLines.Length+1];
-                for (int i=0; i<specLines.Length; i++)
-                {
-                    bool heading = specLines[i].StartsWith("#",StringComparison.Ordinal);
-                    var style = ink.Style(size,heading,anchor:TextAnchor.UpperLeft,wrap:true,sansOnly:true);
-                    float h = string.IsNullOrEmpty(specLines[i]) ? 7 : style.CalcHeight(new GUIContent(specLines[i]),width)+4;
-                    specLineY[i+1] = specLineY[i]+h+(heading && i>0 ? 8 : 0);
-                }
+                Fill(new Rect(area.x,area.y+30,area.width*progress,2.5f),SpecGreen);
+                Dot(area.x+area.width*progress,area.y+31,3,SpecGreen);
             }
-            float full = specLineY[specLines.Length]+12;
-            specRightScroll = GUI.BeginScrollView(page,specRightScroll,new Rect(0,0,width,Mathf.Max(page.height,full)));
-            // Preserve every character of the reviewed text, even Markdown punctuation. Never parse rich text.
-            for (int i=0; i<specLines.Length && specLineY[i]<specRightScroll.y+page.height; i++)
+            specRightScroll = GUI.BeginScrollView(page,specRightScroll,
+                new Rect(0,0,width,Mathf.Max(page.height,specFullHeight)));
+            for (int i=0; i<specRows.Length; i++)
             {
-                if (specLineY[i+1] < specRightScroll.y) continue;
-                bool heading = specLines[i].StartsWith("#",StringComparison.Ordinal);
-                float y = specLineY[i]+(heading && i>0 ? 8 : 0);
-                ink.Text(new Rect(0,y,width,specLineY[i+1]-y),specLines[i],size,heading ? SpecGreen : SpecInk,heading,
+                var row = specRows[i];
+                if (row.Y >= specRightScroll.y+page.height) break;
+                if (row.Y+row.Height < specRightScroll.y) continue;
+                var line = new Rect(0,row.Y,width,row.Height);
+                if (row.Prefix != null)
+                {
+                    Dot(13,row.Y+12,12,SpecGreen);
+                    ink.Text(new Rect(1,row.Y,28,23),row.Prefix,13,BookIvory,true,
+                        anchor:TextAnchor.MiddleCenter,sansOnly:true);
+                    line.xMin += 30;
+                }
+                else if (row.RuleStart > 0 && row.RuleStart < width)
+                    Fill(new Rect(row.RuleStart,line.center.y,width-row.RuleStart,1),SpecRule);
+                ink.Text(line,row.Text,row.Size,row.Heading ? SpecGreen : SpecInk,row.Heading,
                     anchor:TextAnchor.UpperLeft,wrap:true,sansOnly:true);
             }
             GUI.EndScrollView();
+            DrawSpecScroll(page,specFullHeight,specRightScroll.y);
+        }
+
+        // Only shorten the footer copy. The complete path is always on page one.
+        private string SpecSaveCaption(Rect note, string path)
+        {
+            var style = ink.Style(26,anchor:TextAnchor.MiddleCenter,wrap:true,sansOnly:true);
+            bool Fits(string text)
+            {
+                buttonCaption.text = text;
+                return style.CalcHeight(buttonCaption,note.width*2) <= note.height*2;
+            }
+            string full = DisplaySpecPath(path);
+            if (Fits(full)) return full;
+            int leaf = full.LastIndexOf('/');
+            if (leaf > 0)
+            {
+                int folder = full.LastIndexOf('/',leaf-1);
+                if (folder > 0)
+                {
+                    string tail = "…"+full.Substring(folder);
+                    if (Fits(tail)) return tail;
+                }
+                string name = "…"+full.Substring(leaf);
+                if (Fits(name)) return name;
+            }
+            return GameLanguage.Text("전체 저장 경로는 첫 페이지에 있어요.","See the first page for the full save path.");
         }
 
         private void DrawSpecActions(Rect bar, bool busy)
         {
-            Frame(bar,Hud.Edge,Paper,9,2);
+            Frame(bar,new Color32(55,31,23,255),BookLeather,10,2);
+            Frame(Inset(bar,3),new Color32(167,108,61,255),new Color32(97,57,38,255),8);
             float x = bar.x+11, y = bar.y+9, width = bar.width-22;
+            var note = new Rect(x,y+37,width,bar.height-51);
             bool saved = !string.IsNullOrEmpty(projectSpec.savedPath);
             if (specApproval != null)
             {
                 float half = (width-8)/2;
-                if (Action("spec.cancel",new Rect(x,y,half,35),GameLanguage.Text("취소","Cancel"),!busy))
+                if (Action("spec.cancel",new Rect(x,y,half,35),GameLanguage.Text("취소","Cancel"),!busy,bookKey:true))
                 { specLeftScroll = Vector2.zero; StartSpecRequest("cancel_spec"); }
                 if (Action("spec.confirm",new Rect(x+half+8,y,half,35),
-                    GameLanguage.Text("변경 승인 및 실행","Approve changes and run"),!busy,primary:true))
+                    GameLanguage.Text("변경 승인 및 실행","Approve changes and run"),!busy,primary:true,bookKey:true))
                     StartSpecRequest("execute_spec");
-                ink.Text(new Rect(x,y+37,width,23),GameLanguage.Text("승인한 파일의 실제 내용이 바뀝니다. 원문과 경로를 확인해 주세요.",
-                    "This will change project files. Check the exact spec and paths before approving."),13,
-                    NotebookTheme.Current.DangerInk,true,anchor:TextAnchor.MiddleCenter);
+                string warning = GameLanguage.Text("승인한 파일의 실제 내용이 바뀝니다.","This will change project files.")
+                    + (note.height > 23 ? "\n" : " ")
+                    + GameLanguage.Text("원문과 경로를 확인해 주세요.","Check the exact spec and paths before approving.");
+                ink.HudText(note,warning,13,
+                    new Color32(255,222,168,255),true,anchor:TextAnchor.MiddleCenter,wrap:true);
                 return;
             }
             bool ready = projectSpec.state == "spec_ready";
             int slots = ready ? 4 : 3;
             float button = (width-8*(slots-1))/slots;
-            if (Action("spec.new",new Rect(x,y,button,35),GameLanguage.Text("새 지시서","New draft"),!busy))
+            if (Action("spec.new",new Rect(x,y,button,35),GameLanguage.Text("새 지시서","New draft"),!busy,bookKey:true))
             { composingSpec = true; specNotice = specInput = ""; }
             if (Action(saved ? "spec.folder" : "spec.save",new Rect(x+button+8,y,button,35),
-                saved ? GameLanguage.Text("폴더 열기","Open folder") : GameLanguage.Text("저장","Save"),!busy,primary:!saved))
+                saved ? GameLanguage.Text("폴더 열기","Open folder") : GameLanguage.Text("저장","Save"),!busy,primary:!saved,bookKey:true))
                 StartSpecRequest(saved ? "open_spec_folder" : "save_spec");
             if (ready && Action("spec.execute",new Rect(x+2*(button+8),y,button,35),
-                GameLanguage.Text("바로 실행","Execute now"),!busy && projectSpec.verifyPassed,primary:saved))
+                GameLanguage.Text("바로 실행","Execute now"),!busy && projectSpec.verifyPassed,primary:saved,bookKey:true))
                 StartSpecRequest("prepare_spec");
-            if (Action("spec.close",new Rect(x+(slots-1)*(button+8),y,button,35),GameLanguage.Text("닫기","Close"),!busy))
+            if (Action("spec.close",new Rect(x+(slots-1)*(button+8),y,button,35),GameLanguage.Text("닫기","Close"),!busy,bookKey:true))
                 CloseAdventure();
-            string hint = busy ? GameLanguage.Text("내용을 확인하고 있어요…","Checking the details…") :
-                DisplaySpecPath(saved ? projectSpec.savedPath : projectSpec.specSavePath);
-            ink.Text(new Rect(x,y+37,width,24),string.IsNullOrEmpty(specNotice) ? hint : specNotice,13,
-                string.IsNullOrEmpty(specNotice) ? Dim : NotebookTheme.Current.DangerInk,anchor:TextAnchor.MiddleCenter);
+            if (Event.current.type != EventType.Repaint) return;
+            bool notice = !string.IsNullOrEmpty(specNotice);
+            string hint = notice ? specNotice : busy ? GameLanguage.Text("내용을 확인하고 있어요…","Checking the details…") :
+                SpecSaveCaption(note,saved ? projectSpec.savedPath : projectSpec.specSavePath);
+            ink.HudText(note,hint,13,notice ? (Color)new Color32(255,213,155,255) : BookIvory,
+                notice,TextAnchor.MiddleCenter,wrap:true);
         }
 
         private void DrawSpecRequest(bool busy)
@@ -293,7 +369,7 @@ namespace NoteBuddy.UnityGame
             Mark(x,y+5,1.7f,Green);
             ink.Text(new Rect(x+34,y,line-114,35),GameLanguage.Text("개발 지시서","Project spec"),23,Ink,true,true);
             if (Action("spec.back",new Rect(box.xMax-98,y,74,32),GameLanguage.Text("뒤로","Back"),!busy))
-            { specOpen = false; return; }
+            { GUI.FocusControl(null); specOpen = false; return; }
             string project = settings.workspacePath;
             bool ready = !BasicMode && !string.IsNullOrEmpty(project);
             string prompt = BasicMode ? GameLanguage.Text("설정에서 AI를 연결해 주세요.","Connect an AI in Settings.") :
@@ -316,7 +392,10 @@ namespace NoteBuddy.UnityGame
                 14,string.IsNullOrEmpty(specNotice) ? Dim : NotebookTheme.Current.DangerInk,wrap:true);
             bool canResume = !string.IsNullOrEmpty(projectSpec?.specMarkdown);
             if (canResume && Action("spec.resume",new Rect(x,box.yMax-65,126,40),GameLanguage.Text("이전 지시서","Last spec"),!busy))
+            {
+                GUI.FocusControl(null);
                 composingSpec = false;
+            }
             float offset = canResume ? 136 : 0;
             if (Action("spec.generate",new Rect(x+offset,box.yMax-65,line-offset,40),
                 GameLanguage.Text("지시서 작성","Draft spec"),ready && !busy && !string.IsNullOrWhiteSpace(specInput),primary:true))

@@ -100,6 +100,7 @@ namespace NoteBuddy.UnityGame
             CloseAlbumPreview();
             CloseCatalogPreview();
             ink?.Dispose();
+            if (specPaperStock) Destroy(specPaperStock);
             page?.Dispose();
             CloseBirthPreview();
             if (original != null) Destroy(original);
@@ -468,20 +469,25 @@ namespace NoteBuddy.UnityGame
 
         partial void ObserveButtonLabel(string id, string label);
 
-        private bool Action(string id, Rect r, string label, bool available = true, bool selected = false, bool primary = false)
+        private bool Action(string id, Rect r, string label, bool available = true, bool selected = false,
+                            bool primary = false, bool bookKey = false)
         {
             Register(id, r);
             ObserveButtonLabel(id, label);
             bool enabled = GUI.enabled && available;
             bool hover = enabled && r.Contains(Event.current.mousePosition);
             using var motion = motions.Button(id, r, enabled);
-            var theme = NotebookTheme.Current;
-            Color background = selected ? Mint : hover ? theme.Hover : Snow;
-            if (primary && enabled) background = hover ? theme.ActionHover : theme.Action;
-            Color edge = selected || hover ? Green : Line;
-            Frame(r, edge, background, 4, selected || primary ? 1.5f : 1);
-            Color foreground = primary && enabled ? theme.ActionInk : enabled ? Ink : Dim;
-            DrawActionLabel(r, label, primary ? 16 : 14, foreground, selected || primary);
+            if (bookKey) DrawSpecKey(id, r, label, enabled, hover, primary);
+            else
+            {
+                var theme = NotebookTheme.Current;
+                Color background = selected ? Mint : hover ? theme.Hover : Snow;
+                if (primary && enabled) background = hover ? theme.ActionHover : theme.Action;
+                Color edge = selected || hover ? Green : Line;
+                Frame(r, edge, background, 4, selected || primary ? 1.5f : 1);
+                Color foreground = primary && enabled ? theme.ActionInk : enabled ? Ink : Dim;
+                DrawActionLabel(r, label, primary ? 16 : 14, foreground, selected || primary);
+            }
             bool before = GUI.enabled;
             GUI.enabled = enabled;
             GUI.SetNextControlName(id);

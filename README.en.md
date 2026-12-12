@@ -10,6 +10,8 @@ Draw or upload a picture and raise your buddy in a 3D cottage or on your Windows
 
 [Watch Sprout follow the pencil and fit a gear at the bench](unity/Captures/work-motion/README.md#english)
 
+[See the project notebook in a small window and at 1080p](unity/Captures/spec-book/README.md#english)
+
 ![Home and care controls in English in the Windows game](unity/Captures/diorama/home-en.png)
 
 Press **H** to frame a photo in the cottage, yard or village and **F9** to save it. The development build adds **Q/E** to tilt the lens and **R** to level it. Use the gear at the right of the toolbar to change the language, configure your AI or reset a notebook. [See the English settings screen](unity/Captures/diorama/settings-en.png)
