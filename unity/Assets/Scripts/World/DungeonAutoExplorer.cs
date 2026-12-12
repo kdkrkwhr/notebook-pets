@@ -29,6 +29,7 @@ namespace NoteBuddy.UnityGame
         private float elapsed, shake, heroFlash, enemyFlash, impactHold;
         private bool hopped;
         public bool Paused { get; set; }
+        internal float HeaderInset { get; set; }
         public int PlaybackSpeed { get => playbackSpeed; set => playbackSpeed = value >= 3 ? 3 : 1; }
         public string Phase { get; private set; } = "event";
         public float PlayerHp { get; private set; }
@@ -83,6 +84,9 @@ namespace NoteBuddy.UnityGame
                 case "icekingdom": return new Color32(35, 62, 88, 255);
                 case "dreamforest": return new Color32(38, 60, 70, 255);
                 case "sunkenpalace": return new Color32(19, 57, 73, 255);
+                case "forestruins": return new Color32(62, 95, 81, 255);
+                case "abandonedlab": return new Color32(21, 28, 56, 255);
+                case "dragonnest": return new Color32(31, 23, 58, 255);
                 default: return new Color32(52, 43, 43, 255);
             }
         }
@@ -181,8 +185,24 @@ namespace NoteBuddy.UnityGame
             }
             effects.EndFrame();
             FrameCamera(dt);
-            if(actor && actor.gameObject.activeSelf) actor.Hud.Face(view);
+            if (actor && actor.gameObject.activeSelf) FrameNameplate();
             damageNumbers.Step(dt, view);
+        }
+
+        private void FrameNameplate()
+        {
+            actor.Hud.Face(view);
+            if (Phase == "travel" || HeaderInset <= 0 || !actor.Hud.gameObject.activeSelf) return;
+            // Keep the full world-space plate below the playback controls without changing its size or FOV.
+            var plate = (RectTransform)actor.Hud.transform;
+            var camera = view.transform;
+            var top = camera.InverseTransformPoint(plate.TransformPoint(0, plate.rect.yMax, 0));
+            if (top.z <= 0) return;
+            float angle = Mathf.Atan2(top.y, top.z);
+            float limit = Mathf.Atan((1 - 2 * HeaderInset) * Mathf.Tan(.5f * view.fieldOfView * Mathf.Deg2Rad));
+            if (angle <= limit) return;
+            camera.Rotate((limit - angle) * Mathf.Rad2Deg, 0, 0);
+            actor.Hud.Face(view);
         }
 
         private void StepTravel(float dt)
@@ -228,6 +248,7 @@ namespace NoteBuddy.UnityGame
             if (fightTime < 0f)
             {
                 float p = elapsed / intro;
+                if (actor) buddy.Animator.Face(enemyRest - heroRest, dt);
                 buddy.Pose(dt, Vector3.zero);
                 if (run.trapDamage > 0f)
                 {
@@ -379,7 +400,8 @@ namespace NoteBuddy.UnityGame
         private void FrameCamera(float dt, bool instant = false)
         {
             var hero = buddy.transform.position;
-            bool staging = run != null || Phase == "result" || Phase == "reward";
+            bool reading = HeaderInset > 0 && Phase == "event" && run == null && actor && actor.Guardian;
+            bool staging = run != null || Phase == "result" || Phase == "reward" || reading;
             var focus = hero + Vector3.up * .78f;
             Vector3 offset;
             if (staging)
@@ -389,6 +411,12 @@ namespace NoteBuddy.UnityGame
                 focus = center + new Vector3(.10f,Mathf.Max(.89f,height*.48f),actor && actor.Guardian ? 1.02f : .65f);
                 if (Phase == "reward") focus += new Vector3(.32f, -.10f, .08f);
                 offset = new Vector3(3.9f,2.25f,-3.2f) * Mathf.Max(1f,(height+.70f)/2.65f);
+                // The choice card covers the lower quarter. Compose a two-shot, then move in on commitment.
+                if (reading)
+                {
+                    focus.y -= Mathf.Max(.43f, height * .22f);
+                    offset *= 1.28f;
+                }
             }
             else
             {

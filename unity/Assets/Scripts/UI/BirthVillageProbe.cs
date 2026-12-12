@@ -19,8 +19,8 @@ namespace NoteBuddy.UnityGame
             {
                 GameLanguage.SetEnglish(Array.IndexOf(Environment.GetCommandLineArgs(), "-notebuddy-check-en") >= 0);
                 await ProbeUntil(()=>phase=="born" && !IsBusy);
-                if(!GameBridge.Laboratory || record.housing.items.Length!=52 || record.adventure.wardrobe.items.Length!=24 ||
-                    record.adventure.dungeons.Length!=5) throw new InvalidOperationException("Incomplete village services.");
+                if(!GameBridge.Laboratory || record.housing.items.Length!=52 || record.adventure.wardrobe.items.Length!=36 ||
+                    record.adventure.dungeons.Length!=8) throw new InvalidOperationException("Incomplete village services.");
                 var cases=new[]{VillageRole.Carpenter,VillageRole.Tailor,VillageRole.Captain,VillageRole.Mayor,VillageRole.Board,VillageRole.Portal};
                 var panels=new[]{"","catalog","growth","work","routine","dungeons"};
                 for(int i=0;i<cases.Length;i++)

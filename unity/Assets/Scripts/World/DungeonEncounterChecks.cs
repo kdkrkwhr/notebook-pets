@@ -37,7 +37,8 @@ namespace NoteBuddy.UnityGame
                 string folder = Environment.GetEnvironmentVariable("NOTEBUDDY_DUNGEON_CAPTURES");
                 if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
                 CheckAll(folder);
-                Debug.Log("Dungeon encounter checks passed: ten region models, actual HP, flashes, pause, skip, 3x and rewards.");
+                if (!string.IsNullOrEmpty(folder)) ExpeditionIcons.Capture(folder);
+                Debug.Log("Dungeon encounter checks passed: 16 models, eight outfits, actual HP, flashes, pause, skip, 3x and rewards.");
                 EditorApplication.Exit(0);
             }
             catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
@@ -55,7 +56,15 @@ namespace NoteBuddy.UnityGame
             var root = new GameObject("Dungeon encounter checks");
             var explorer = root.AddComponent<DungeonAutoExplorer>();
             int stage = 1;
-            foreach(string region in new[]{"hellgate","icekingdom","dreamforest","sunkenpalace","clockworkcity"})
+            var data = File.ReadAllText(Path.Combine(Application.dataPath,"..","service","catalog_en.json"));
+            var catalog = JsonUtility.FromJson<WardrobeState>(data).items;
+            Require(catalog.Length == 36, "Incomplete wearable catalog");
+            Require(EquipmentModels.ExpeditionItems.Distinct().Count() == 12 &&
+                    catalog.Skip(24).Select(item => item.id).OrderBy(id => id)
+                        .SequenceEqual(EquipmentModels.ExpeditionItems.OrderBy(id => id)),
+                    "The expedition atlas does not cover the new catalog entries");
+            foreach(string region in new[]{"hellgate","icekingdom","dreamforest","sunkenpalace","clockworkcity",
+                                           "forestruins","abandonedlab","dragonnest"})
             {
                 explorer.Open(Recipe,"dragon",stage,"fire",region,3,"catalog",0);
                 var dungeon = root.GetComponentInChildren<DungeonGenerator3D>();
@@ -146,9 +155,61 @@ namespace NoteBuddy.UnityGame
                         "Wrong final state at "+target.name);
                     if(boss) Debug.Log($"{region}: visible guardian / buddy height = {ratio:F3}, {target.name}");
                 }
+                var set = catalog.Where(item => item.region == region).ToArray();
+                Require(set.Length == 4 && set.All(item => EquipmentModels.Slot(item.id) == item.slot),
+                        "Catalog and sockets disagree for " + region);
+                var outfit = set.Select(item => item.id).ToArray();
+                Require(buddy.Equipment.Apply(outfit, buddy.gameObject.layer), "No equipment attached for " + region);
+                foreach (var item in set)
+                {
+                    var renderer = buddy.GetComponentsInChildren<MeshRenderer>().SingleOrDefault(r => r.name == item.id);
+                    Require(renderer && renderer.transform.parent.name.Equals(item.slot + "Socket", StringComparison.OrdinalIgnoreCase)
+                            && renderer.GetComponent<MeshFilter>().sharedMesh.vertexCount > 60 && renderer.bounds.size.y > .01f,
+                            "Missing regional wearable " + item.id);
+                }
+                Require(!buddy.Equipment.Apply(outfit, buddy.gameObject.layer), "Same outfit was recreated for " + region);
+                buddy.Equipment.Apply(Array.Empty<string>(), buddy.gameObject.layer);
+                Require(!buddy.GetComponentsInChildren<MeshRenderer>().Any(r => outfit.Contains(r.name)),
+                        "Unequipped meshes remain visible in " + region);
                 stage=stage%4+1;
             }
+            CheckGuardianFraming(root, explorer);
             UnityEngine.Object.Destroy(root);
+        }
+
+        private static void CheckGuardianFraming(GameObject root, DungeonAutoExplorer explorer)
+        {
+            foreach (float aspect in new[] { 1.6f, 16f / 9f, .7f })
+            {
+                explorer.Open(Recipe, "dragon", 1, "fire", "dragonnest", 5, "framing", 4);
+                var view = root.GetComponentInChildren<Camera>();
+                var buddy = root.GetComponentInChildren<RecipeBuddy>();
+                var stage = root.GetComponentInChildren<DungeonGenerator3D>();
+                view.aspect = aspect;
+                explorer.PlaybackSpeed = 1;
+                explorer.HeaderInset = aspect < 1 ? .145f : .105f;
+                explorer.Travel(4, null, "trial");
+                explorer.Skip();
+                // A real player reads the choice card before committing. The buddy turns to face them.
+                for (int i = 0; i < 55; ++i) explorer.Advance(.02f);
+                var guardian = stage.RoomEnemy(4);
+                var plate = (RectTransform)guardian.GetComponent<DungeonEnemyActor>().Hud.transform;
+                float choiceTop = view.WorldToViewportPoint(plate.TransformPoint(0, plate.rect.yMax, 0)).y;
+                Require(choiceTop <= 1f - explorer.HeaderInset + .001f,
+                    $"Guardian name behind choice controls at {aspect}: {choiceTop:F3}");
+                float feet = view.WorldToViewportPoint(buddy.transform.position).y;
+                Require(feet >= .26f, $"Buddy behind bottom choice card at {aspect}: {feet:F3}");
+                Debug.Log($"Guardian choice {aspect:F3} : name top={choiceTop:F3}, feet={feet:F3}");
+                explorer.Resolve(new DungeonRun { roomIndex = 4, roomKind = "boss", maxHp = 80, startHp = 80,
+                    maxEnemyHp = 50, turns = new[] { new DungeonTurn { round = 1, hp = 70, enemyHp = 40 } } }, null);
+                for (int i = 0; i < 40; ++i) explorer.Advance(.02f);
+                float top = view.WorldToViewportPoint(plate.TransformPoint(0, plate.rect.yMax, 0)).y;
+                Vector3 heading = Quaternion.Euler(0, buddy.Animator.FacingYaw, 0) * Vector3.back;
+                Vector3 direction = Vector3.ProjectOnPlane(guardian.position - buddy.transform.position, Vector3.up);
+                float facing = Vector3.Dot(heading, direction.normalized);
+                Require(top <= 1f - explorer.HeaderInset + .001f && facing > .98f,
+                    $"Guardian framing at {aspect}: name top={top:F3}, facing={facing:F3}");
+            }
         }
 
         private static void Capture(Camera camera,string path)

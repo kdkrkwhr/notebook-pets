@@ -61,9 +61,9 @@ Press **H** in the room, yard or village to hide the interface and focus the len
 
 [Photo example, rendering settings and Windows checks](unity/ART-AND-HUD.md)
 
-Open the **Adventure Journal** in the cottage to preview and equip 24 accessories, continue a three-chapter walking story, or claim attendance and daily quest rewards. [Equipment and routine guide in Korean](unity/README.md#아이템-도감과-오늘의-일과)
+Open the **Adventure Journal** in the cottage to preview and equip 36 accessories, continue a three-chapter walking story, or claim attendance and daily quest rewards. [Equipment and routine guide in Korean](unity/README.md#아이템-도감과-오늘의-일과)
 
-Open the journal in the cottage to train, take walks and choose among three evolution routes when eligible. Inspect past forms in the 3D growth album. Walks can reveal one of five dungeons with room choices, guardian combat and regional collectibles. The separate **NoteBuddy - Growth and Dungeon Lab** Start menu shortcut opens a disposable gameplay profile for immediate evolution and dungeon entry.
+Open the journal in the cottage to train, take walks and choose among three evolution routes when eligible. Inspect past forms in the 3D growth album. Walks can reveal eight dungeons. Try the Forest Ruins first, explore the Abandoned Lab or take a trained buddy to the rare Ancient Dragon’s Nest. Defeat a guardian, open **View new item** and select **Equip** to wear your reward. The separate **NoteBuddy - Growth and Dungeon Lab** Start menu shortcut opens a disposable gameplay profile for immediate evolution and dungeon entry.
 
 ## Build from source
 

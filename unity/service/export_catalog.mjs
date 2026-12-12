@@ -1,6 +1,7 @@
-// Package the same offline items and journey chapters as the Anna UI.
+// Keep the shared items and journey chapters, then append Atelier's fitted equipment.
 import {readFile, writeFile} from 'node:fs/promises';
 import {items} from '../../anna/bundle/items.mjs';
+import {atelierItems} from './atelier_items.mjs';
 import {chapters, outcomes, settings} from '../../anna/bundle/journey-stories.mjs';
 import {themes} from '../../anna/bundle/themes.mjs';
 
@@ -17,7 +18,7 @@ async function exportJson(path, value) {
 
 for (const [language, index] of [['en', 0], ['ko', 1]]) {
   const catalog = {
-    items: items.map(i => ({
+    items: [...items, ...atelierItems].map(i => ({
       id: i.id, region: i.region, slot: i.slot, name: i.name[index],
       description: i.description[index], rarity: i.rarity, source: i.reward,
     })),

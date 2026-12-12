@@ -67,8 +67,13 @@ def verify(service, player=None):
         request = {'op': 'lab-open', 'sourceStore': str(store)}
         first = call(request, True)
         things = first['adventure']['wardrobe']['items']
-        if len({item['id'] for item in things}) != 24 or not first['adventure']['daily']['tasks']:
+        regions = {entry['id'] for entry in first['adventure']['dungeons']}
+        if (len(regions) != 8 or len(things) != 36 or len({item['id'] for item in things}) != 36
+                or not first['adventure']['daily']['tasks']):
             raise ValueError('Equipment catalog or daily objectives are missing')
+        for region in regions | {'common'}:
+            if {i['slot'] for i in things if i['region'] == region} != {'head', 'neck', 'back', 'aura'}:
+                raise ValueError(f'Incomplete outfit in {region}')
         english = call(dict(request, language='en'), True)
         for key in ('name', 'image', 'draftId', 'notebookId', 'species', 'element', 'recipeJson'):
             if english[key] != first[key]:

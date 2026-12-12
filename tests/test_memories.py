@@ -112,15 +112,17 @@ class MemoryTests(unittest.TestCase):
         self.assertTrue(ordinary.result['dungeon_run']['outcome'] == 'win')
         self.assertFalse(ordinary.result['dungeon_run']['complete'])
         self.assertEqual(ordinary.state.get('milestones'), [self.event(state, 'met', NOW)])
+        recharge = self.context().rules['commands']['walk']['recharge_seconds']
         for index, region in enumerate(engine.dungeons.CATALOG):
-            candidate, arguments = self.dungeon_choice(state, region, NOW+index+1)
-            won = transition(candidate, 'dungeon_safe', self.context(NOW+index+1),
+            at = NOW + index * recharge + 1
+            candidate, arguments = self.dungeon_choice(state, region, at)
+            won = transition(candidate, 'dungeon_safe', self.context(at),
                              arguments=arguments, request_id='win-' + region)
             self.assertTrue(won.result['dungeon_run']['complete'])
-            self.assertIn(self.event(state, 'dungeon', NOW+index+1, region=region),
+            self.assertIn(self.event(state, 'dungeon', at, region=region),
                           won.state.get('milestones', []))
             self.assertEqual(won.state['coins'] - candidate.get('coins', 0), 10)
-            replay = transition(won.state, 'dungeon_safe', self.context(NOW+50),
+            replay = transition(won.state, 'dungeon_safe', self.context(at + 50),
                                 arguments=arguments, request_id='win-' + region)
             self.assertFalse(replay.changed)
             self.assertEqual(replay.state, won.state)
@@ -130,14 +132,14 @@ class MemoryTests(unittest.TestCase):
         self.assertEqual(again.state['milestones'], state['milestones'])
         state = self.ready(again.state)
         for stage in (2, 3, 4):
-            prepared = self.prepare(state)
-            state = transition(prepared, 'evolve', self.context(), arguments=self.evolve_arguments(prepared)).state
+            prepared = self.prepare(state, NOW+86400+stage)
+            state = transition(prepared, 'evolve', self.context(NOW+86400+stage), arguments=self.evolve_arguments(prepared)).state
         state['history'] = []
         state['dungeons']['last_run'] = None
-        saved = transition(state, 'feed', self.context(), request_id='final-feed')
+        saved = transition(state, 'feed', self.context(NOW+86500), request_id='final-feed')
         self.assertTrue(saved.result['ok'])
-        self.assertEqual(len(saved.state['milestones']), 9)
-        self.assertEqual(len({m['id'] for m in saved.state['milestones']}), 9)
+        self.assertEqual(len(saved.state['milestones']), 12)
+        self.assertEqual(len({m['id'] for m in saved.state['milestones']}), 12)
 
     def test_old_evidence_is_derived_without_writes_then_saved_on_success(self):
         old = self.born()

@@ -12,6 +12,10 @@ namespace NoteBuddy.UnityGame
         private Vector2 dungeonScroll;
         private bool restoreCamera;
 
+        // Keep small reward and status lines legible against both paper and selected cards.
+        private static Color JournalNote => Color.Lerp(Dim, Ink, .45f);
+        private static Color JournalReward => Color.Lerp(Green, Ink, .36f);
+
         private static string DungeonName(string key)
         {
             switch (key)
@@ -21,7 +25,21 @@ namespace NoteBuddy.UnityGame
                 case "dreamforest": return GameLanguage.Text("몽환의 숲", "Dream Forest");
                 case "sunkenpalace": return GameLanguage.Text("침몰한 왕궁", "Sunken Palace");
                 case "clockworkcity": return GameLanguage.Text("잊혀진 태엽도시", "Forgotten Clockwork City");
+                case "forestruins": return GameLanguage.Text("숲의 유적", "Forest Ruins");
+                case "abandonedlab": return GameLanguage.Text("버려진 연구소", "Abandoned Lab");
+                case "dragonnest": return GameLanguage.Text("고대 용의 둥지", "Ancient Dragon’s Nest");
                 default: return GameLanguage.Text("던전", "Dungeon");
+            }
+        }
+
+        private static string DungeonDifficulty(string key)
+        {
+            switch (key)
+            {
+                case "forestruins": return GameLanguage.Text("입문", "Beginner");
+                case "abandonedlab": return GameLanguage.Text("중급", "Intermediate");
+                case "dragonnest": return GameLanguage.Text("희귀 · 고난도", "Rare · Hard");
+                default: return "";
             }
         }
 
@@ -33,36 +51,54 @@ namespace NoteBuddy.UnityGame
             var active = state.expedition;
             bool underway = !string.IsNullOrEmpty(active?.id);
             var entries = state.dungeons ?? Array.Empty<DungeonEntry>();
-            float w = area.width - 19, height = 190 + entries.Length * 68;
+            float w = area.width - 19;
+            int columns = w >= 866 ? 2 : 1;
+            float cardWidth = (w - (columns - 1) * 10) / columns;
+            float height = 144 + Mathf.CeilToInt(entries.Length / (float)columns) * 104;
             dungeonScroll = GUI.BeginScrollView(area, dungeonScroll, new Rect(0, 0, w, height));
             registrationOffset = area.position - dungeonScroll;
             ink.Text(new Rect(1, 0, w, 28), GameLanguage.Text($"산책 에너지 {record.care?.energy ?? 0} / {record.care?.energyMax ?? 5}    ·    {state.coins} 코인", $"Walk energy {record.care?.energy ?? 0} / {record.care?.energyMax ?? 5}    ·    {state.coins} coins"), 18, Forest, true);
             ink.Text(new Rect(1, 31, w, 41), GameBridge.Laboratory ? GameLanguage.Text("테스트 입장을 누르면 이 공책으로 원하는 던전을 바로 탐험해요.", "Select Test entry to explore any dungeon in this notebook.") :
-                GameLanguage.Text("산책에서 발견한 입구를 선택하세요. 방에 들어갈 때마다 산책 에너지 1회를 사용해요.", "Choose an entrance you found on a walk. Each room costs 1 walk energy."), 14, Dim, wrap:true);
-            float y = 78;
-            foreach (var entry in entries)
+                GameLanguage.Text("산책에서 발견한 입구를 선택하세요. 방에 들어갈 때마다 산책 에너지 1회를 사용해요.", "Choose an entrance you found on a walk. Each room costs 1 walk energy."), 14, JournalNote, wrap:true);
+            var items = state.wardrobe?.items ?? Array.Empty<CatalogItem>();
+            for (int i = 0; i < entries.Length; ++i)
             {
+                var entry = entries[i];
                 bool current = underway && active.dungeonId == entry.id;
-                var row = new Rect(0, y, w, 60);
-                Frame(row, current ? Green : Line, Paper, 8);
-                ink.Text(new Rect(13, y + 4, w - 136, 28), DungeonName(entry.id), 17, Forest, true);
+                var row = new Rect(i % columns * (cardWidth + 10), 69 + i / columns * 104, cardWidth, 95);
+                Frame(row, current || entry.discovered ? Green : Line, current ? Mint : Paper, 8);
+                var next = Array.Find(items, item => item != null && item.id == entry.nextRewardId);
+                if (next != null) DrawCatalogIcon(new Rect(row.x + 8, row.y + 18, 58, 58), next.id);
+                else Mark(row.x + 26, row.y + 35, 1.5f, Green);
+                float left = row.x + 75, width = row.width - 194;
+                ink.Text(new Rect(left, row.y + 5, width, 28), DungeonName(entry.id), 17, Forest, true);
                 string status = current ? GameLanguage.Text($"{active.roomIndex+1} / {active.roomCount}번째 방 · 탐험 중", $"Exploring room {active.roomIndex+1} of {active.roomCount}") :
-                    entry.cleared ? GameLanguage.Text("오늘 탐험 완료", "Cleared today") : entry.discovered ? GameLanguage.Text($"입구 발견  ·  {entry.roomCount}개의 방  ·  {GrowthElementName(entry.bossElement)} 수호자", $"Discovered  ·  {entry.roomCount} rooms  ·  {GrowthElementName(entry.bossElement)} guardian") : GameLanguage.Text("아직 발견하지 않은 입구", "Undiscovered entrance");
-                ink.Text(new Rect(13, y + 33, w - 136, 22), status, 13, Dim);
+                    entry.cleared ? GameLanguage.Text("오늘 탐험 완료", "Cleared today") :
+                    entry.discovered ? GameLanguage.Text($"입구 발견 · 방 {entry.roomCount}개 · {GrowthElementName(entry.bossElement)} 수호자",
+                        $"Found · {entry.roomCount} rooms · {GrowthElementName(entry.bossElement)} guardian") :
+                    entry.roomCount > 0 ? GameLanguage.Text($"미발견 · 방 {entry.roomCount}개", $"Undiscovered · {entry.roomCount} rooms") :
+                    GameLanguage.Text("아직 발견하지 않은 입구", "Undiscovered entrance");
+                ink.Text(new Rect(left, row.y + 34, width, 23), status, 13, JournalNote);
+                string reward = next != null ? GameLanguage.Text("다음 장비 · ", "Next · ") + next.name :
+                    GameLanguage.Text("장비 모두 수집", "Set complete");
+                ink.Text(new Rect(left, row.y + 59, width, 25), reward, 14, JournalReward, true);
+                string difficulty = DungeonDifficulty(entry.id);
+                float buttonX = row.xMax - 113;
+                if (difficulty.Length > 0)
+                    ink.Text(new Rect(buttonX, row.y + 8, 103, 24), difficulty, 13, Forest, true, anchor:TextAnchor.MiddleCenter);
                 bool lab = GameBridge.Laboratory;
                 bool enabled = !AdventureBusy && (current || lab || (entry.discovered && !underway));
-                if (Action("dungeon.enter."+entry.id, new Rect(w - 113, y + 11, 103, 37),
+                if (Action("dungeon.enter."+entry.id, new Rect(buttonX, row.y + (difficulty.Length > 0 ? 40 : 29), 103, 37),
                     current ? GameLanguage.Text("탐험 계속", "Resume") : lab ? GameLanguage.Text("테스트 입장", "Test entry") : GameLanguage.Text("들어가기", "Enter"), enabled, primary:current || entry.discovered))
                 {
                     if (current && active.phase == "choice") BeginRoom(active);
                     else RunAdventure(current || !lab ? "enter" : "debug-enter", current ? active.choiceId : null, dungeonId:entry.id);
                 }
-                y += 68;
             }
             var last = state.lastRun;
             string note = !string.IsNullOrEmpty(adventureNotice) ? adventureNotice :
                 !string.IsNullOrEmpty(last?.id) ? GameLanguage.Text("최근 기록   ", "Last run   ·   ") + DungeonName(last.dungeonId) + " · " + RunSummary(last) : "";
-            ink.Text(new Rect(2, y+4, w-4, 67), note, 15, Forest, wrap:true);
+            ink.Text(new Rect(2, height - 71, w - 4, 67), note, 15, Forest, wrap:true);
             GUI.EndScrollView();
             registrationOffset = Vector2.zero;
         }
@@ -154,6 +190,7 @@ namespace NoteBuddy.UnityGame
             int room = (run?.roomIndex ?? ex.roomIndex) + 1, count = run?.roomCount ?? ex.roomCount;
             float w = Mathf.Min(vw-22, 780), x = (vw-w)/2;
             bool small = w < 620;
+            explorer.HeaderInset = (small ? 106f : 70f) / vh;
             Frame(new Rect(x, 10, w, small ? 90 : 54), DarkLine, Paper, 9);
             ink.Text(new Rect(x+12, 16, small ? w-24 : w-386, 33), DungeonName(key) + $"    {room} / {count}", 17, Forest, true);
             float bw = Mathf.Min(84, (w-32)/4), bx = small ? x+9 : x+w-4*(bw+5)-4, by = small ? 53 : 19;
@@ -190,8 +227,12 @@ namespace NoteBuddy.UnityGame
             if (offer) { title = ex.eventTitle; detail = ex.eventDetail; }
             if (!string.IsNullOrEmpty(adventureNotice) && (dungeonView=="next" || choosing || retryAdventure != null))
                 detail = adventureNotice;
-            ink.Text(new Rect(left, card.y+8, inside, 31), title, 20, Forest, true);
-            ink.Text(new Rect(left, card.y+39, inside, 53), detail, 15, Dim, wrap:true);
+            bool dropped = dungeonView == "result" && run.complete && !string.IsNullOrEmpty(run.itemId);
+            float inset = dropped ? 78 : 0;
+            if (dropped) DrawCatalogIcon(new Rect(left, card.y + 11, 69, 69), run.itemId);
+            ink.Text(new Rect(left + inset, card.y + 8, inside - inset, 31), title, 20, Forest, true);
+            ink.HudText(new Rect(left + inset, card.y + 39, inside - inset, 53), detail, 15,
+                dropped ? JournalReward : JournalNote, dropped, wrap:true);
             float y = card.yMax-52, half = (inside-8)/2;
             if (choosing)
             {
@@ -202,7 +243,18 @@ namespace NoteBuddy.UnityGame
             }
             else if (dungeonView=="result")
             {
-                if (Action("dungeon.finish",new Rect(left,y,inside,39),GameLanguage.Text("마이홈으로 돌아가기", "Return to My Home"),primary:true)) CloseAdventure();
+                if (dropped && Action("dungeon.item", new Rect(left, y, half, 39),
+                    GameLanguage.Text("획득 장비 보기", "View new item"), primary:true))
+                {
+                    CloseDungeonScene();
+                    ShowAdventurePanel("catalog");
+                    catalogRegion = run.dungeonId;
+                    catalogSmallDetail = true;
+                    SelectCatalogItem(run.itemId);
+                    return;
+                }
+                if (Action("dungeon.finish", new Rect(dropped ? left + half + 8 : left, y, dropped ? half : inside, 39),
+                    GameLanguage.Text("마이홈으로 돌아가기", "Return to My Home"), primary:!dropped)) CloseAdventure();
             }
             else if (Action("dungeon.next",new Rect(left,y,inside,39),AdventureBusy ? GameLanguage.Text("입장 중…", "Entering…") : GameLanguage.Text("다음 방 입장", "Enter next room"),!AdventureBusy && !explorer.Paused))
                 RunAdventure("enter",ex.choiceId,dungeonId:ex.dungeonId);

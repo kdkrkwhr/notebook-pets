@@ -35,7 +35,7 @@ class CollectionRoutineTests(unittest.TestCase):
         self.core(lambda st: st.update(version=4, collectible_discoveries=['gear-goggles']))
         before = self.core()
         book = self.act(born, 'status')['adventure']['wardrobe']
-        self.assertEqual(len(book['items']), 24)
+        self.assertEqual(len(book['items']), 36)
         self.assertEqual({i['id'] for i in book['items'] if i['region'] != 'common'}, collectibles.IDS)
         self.assertEqual([i['id'] for i in book['items'] if i['owned']], ['traveler-hat'])
         self.assertEqual(book['equippedIds'], [])
@@ -76,10 +76,64 @@ class CollectionRoutineTests(unittest.TestCase):
         self.assertEqual(json.loads(self.core())['collectibles'], {'gear-goggles': 1})
         self.assertNotIn('equipment', json.loads(self.core()))
 
+    def test_each_region_has_four_localized_wearables_in_guardian_order(self):
+        ko, en = (buddy_collection.catalog(lang)['items'] for lang in ('ko', 'en'))
+        self.assertEqual(len({item['id'] for item in ko}), 36)
+        self.assertEqual([i['id'] for i in ko], [i['id'] for i in en])
+        for a, b in zip(ko, en):
+            for field in ('id', 'slot', 'source', 'rarity', 'region'):
+                self.assertEqual(a[field], b[field])
+            for field in ('name', 'description'):
+                self.assertRegex(a[field], '[가-힣]')
+                self.assertRegex(b[field], '[a-zA-Z]')
+                self.assertNotRegex(b[field], '[가-힣]')
+        for region, rewards in collectibles.REWARDS.items():
+            entries = {i['id']: i for i in ko if i['region'] == region}
+            self.assertEqual(set(entries), set(rewards))
+            self.assertEqual({i['slot'] for i in entries.values()}, {'head', 'neck', 'back', 'aura'})
+            self.assertEqual([(entries[k]['rarity'], entries[k]['source']) for k in rewards],
+                             [('standard', 'regional')] * 3 + [('rare', 'milestone')])
+
+    def test_new_rewards_survive_concurrent_settlement_and_cross_language_reopen(self):
+        born = self.born()
+        self.core(lambda st: st.update(training_bonus={'atk':5, 'hp':5, 'def':5}))
+        equipped = []
+        for region, first in [('forestruins','acorn-cap'), ('abandonedlab','ion-orbit'),
+                              ('dragonnest','starwing-mantle')]:
+            self.act(born, 'equip', itemId=first, accepted=False)
+            self.core(lambda st: st.update(dungeons=dict(date='2030-01-01', discovered=[region],
+                cleared=[], expires_at={region:self.now+86400}, misses=0), walk_energy=dict(charges=5, updated_at=self.now)))
+            ex = self.act(born, 'enter', dungeonId=region)['adventure']['expedition']
+            for i in range(ex['roomCount']):
+                self.dice.call = 0
+                request = self.request(born, 'safe', dungeonId=region, choiceId=ex['choiceId'])
+                with ThreadPoolExecutor(2) as pool:
+                    a, b = pool.map(lambda _:service.handle(self.real, request), range(2))
+                self.assertEqual(a, b)
+                self.assertTrue(a['accepted'])
+                run = a['adventure']['lastRun']
+                self.assertEqual(run['outcome'], 'win')
+                self.act(born, 'risk', dungeonId=region, choiceId=ex['choiceId'], accepted=False)
+                if i < ex['roomCount'] - 1:
+                    self.assertFalse(run['itemId'])
+                    ex = self.act(born, 'enter', dungeonId=region, choiceId=ex['choiceId'])['adventure']['expedition']
+            self.assertEqual((run['complete'], run['itemId'], run['coins']), (True, first, 10))
+            equipped.append(first)
+            self.act(born, 'equip', itemId=first)
+            before = self.core()
+            replay = service.handle(self.real, dict(request, language='en'))
+            self.assertEqual(self.core(), before)
+            self.assertEqual(replay['adventure']['coins'], 10 * len(equipped))
+            self.assertNotRegex(replay['adventure']['lastRun']['itemName'], '[가-힣]')
+            loaded = self.child(self.real, dict(op='load', language='en'))['adventure']
+            self.assertEqual(set(loaded['wardrobe']['equippedIds']), set(equipped))
+            self.assertEqual(loaded['coins'], 10 * len(equipped))
+            self.assertEqual(json.loads(self.core())['collectibles'], dict.fromkeys(equipped, 1))
+
     def test_all_prices_and_purchases_use_the_housing_wallet_and_skip_owned_guardian_rewards(self):
         born = self.born()
         items = born['adventure']['wardrobe']['items']
-        self.assertEqual(len(items), 24)
+        self.assertEqual(len(items), 36)
         self.assertEqual({i['id'] for i in items if i['owned']}, {'traveler-hat'})
         for item in items:
             self.assertEqual(item['price'], {'standard': 50, 'rare': 150}[item['rarity']])

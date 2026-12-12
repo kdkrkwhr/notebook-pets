@@ -4,7 +4,7 @@ namespace NoteBuddy.UnityGame
 {
     // Authored in attachment-local units. The socket supplies the recipe's actual width,
     // height and depth. Vertex-painted surfaces keep every wearable to one draw call.
-    internal static class EquipmentModels
+    internal static partial class EquipmentModels
     {
         private static Vector3 P(float x, float y, float z) => new Vector3(x, y, z);
         private static Color32 Ink(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
@@ -16,18 +16,22 @@ namespace NoteBuddy.UnityGame
             switch (id)
             {
                 case "traveler-hat": case "ember-horns": case "frost-crown": case "moonflower-crown":
-                case "coral-tiara": case "gear-goggles": return "head";
+                case "coral-tiara": case "gear-goggles":
+                case "acorn-cap": case "prism-goggles": case "astral-diadem": return "head";
                 case "red-scarf": case "sealstone-pendant": case "snowflake-scarf": case "dewdrop-necklace":
-                case "pearl-pendant": case "clockwork-locket": return "neck";
+                case "pearl-pendant": case "clockwork-locket":
+                case "sundial-pendant": case "sample-vial": case "moon-egg-locket": return "neck";
                 case "traveler-cape": case "blazing-cape": case "aurora-cape": case "butterfly-cape":
-                case "tide-cape": case "brass-cape": return "back";
+                case "tide-cape": case "brass-cape":
+                case "owl-mantle": case "circuit-coat": case "starwing-mantle": return "back";
                 case "little-starlight": case "drifting-embers": case "snowfall": case "firefly-orbit":
-                case "bubble-orbit": case "gear-orbit": return "aura";
+                case "bubble-orbit": case "gear-orbit":
+                case "ivy-orbit": case "ion-orbit": case "comet-orbit": return "aura";
                 default: return null;
             }
         }
 
-        internal static Mesh Build(string id)
+        internal static Mesh Build(string id, bool keepReadable = false)
         {
             var g = new DungeonMesh();
             switch (Slot(id))
@@ -38,7 +42,7 @@ namespace NoteBuddy.UnityGame
                 case "aura": Aura(g, id); break;
                 default: throw new System.ArgumentOutOfRangeException(nameof(id));
             }
-            return g.Bake(id);
+            return g.Bake(id, keepReadable);
         }
 
         private static void Orb(DungeonMesh g, Vector3 p, Vector3 size, Color color, int sides = 12)
@@ -139,6 +143,9 @@ namespace NoteBuddy.UnityGame
 
         private static void Head(DungeonMesh g, string id)
         {
+            if (id == "acorn-cap") { AcornCap(g); return; }
+            if (id == "prism-goggles") { PrismGoggles(g); return; }
+            if (id == "astral-diadem") { AstralDiadem(g); return; }
             if (id == "traveler-hat")
             {
                 g.Prism(P(0,.02f,0),1.28f,.06f,1.19f,Ink(0xc4a16c),24,.96f);
@@ -254,6 +261,9 @@ namespace NoteBuddy.UnityGame
             g.Limb(p+Vector3.up*.133f,p+Vector3.up*.046f,.037f,1,chain);
             switch (id)
             {
+                case "sundial-pendant": SunPendant(g,p); break;
+                case "sample-vial": Vial(g,p); break;
+                case "moon-egg-locket": EggLocket(g,p); break;
                 case "sealstone-pendant":
                     g.Gem(p,.25f,.265f,.11f,Ink(0x534956));
                     var a=p+P(-.045f,.093f,-.051f); var b=p+P(.038f,.014f,-.070f);
@@ -316,6 +326,11 @@ namespace NoteBuddy.UnityGame
 
         private static void Cape(DungeonMesh g, string id)
         {
+            if (id == "starwing-mantle" || id == "owl-mantle" || id == "circuit-coat")
+            {
+                ExpeditionMantle(g,id);
+                return;
+            }
             Color outer, lining, band;
             bool butterfly=id=="butterfly-cape";
             switch(id)
@@ -363,6 +378,11 @@ namespace NoteBuddy.UnityGame
 
         private static void Aura(DungeonMesh g, string id)
         {
+            if (id == "ivy-orbit" || id == "ion-orbit" || id == "comet-orbit")
+            {
+                ExpeditionOrbit(g,id);
+                return;
+            }
             int count=id=="snowfall"?6 : id=="drifting-embers" || id=="bubble-orbit" ? 7 : 5;
             for(int i=0;i<count;i++)
             {

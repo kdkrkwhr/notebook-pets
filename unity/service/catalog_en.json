@@ -215,6 +215,114 @@
       "description": "Loose cogs float in a gentle rhythm, as if the old city has found a new heartbeat.",
       "rarity": "rare",
       "source": "milestone"
+    },
+    {
+      "id": "acorn-cap",
+      "region": "forestruins",
+      "slot": "head",
+      "name": "Acorn Cap",
+      "description": "An oak leaf points the way from the brim of a little acorn cap.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "sundial-pendant",
+      "region": "forestruins",
+      "slot": "neck",
+      "name": "Sundial Pendant",
+      "description": "A tiny brass fin casts a shadow across the old stone dial.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "ivy-orbit",
+      "region": "forestruins",
+      "slot": "aura",
+      "name": "Ivy Orbit",
+      "description": "Pairs of ivy leaves trail behind your buddy in a slow circle.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "owl-mantle",
+      "region": "forestruins",
+      "slot": "back",
+      "name": "Owl Mantle",
+      "description": "Two watchful eyes peek out from rows of soft, mossy feathers.",
+      "rarity": "rare",
+      "source": "milestone"
+    },
+    {
+      "id": "ion-orbit",
+      "region": "abandonedlab",
+      "slot": "aura",
+      "name": "Ion Orbit",
+      "description": "Blue ions glide along a tilted ring from the lab’s last experiment.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "sample-vial",
+      "region": "abandonedlab",
+      "slot": "neck",
+      "name": "Sample Vial",
+      "description": "A glass vial holds a drop of turquoise light under a metal cap.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "circuit-coat",
+      "region": "abandonedlab",
+      "slot": "back",
+      "name": "Circuit Coat",
+      "description": "Fine traces branch across the two white tails of a lab coat.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "prism-goggles",
+      "region": "abandonedlab",
+      "slot": "head",
+      "name": "Prism Goggles",
+      "description": "Twin lenses split the lab lights into violet and turquoise.",
+      "rarity": "rare",
+      "source": "milestone"
+    },
+    {
+      "id": "starwing-mantle",
+      "region": "dragonnest",
+      "slot": "back",
+      "name": "Starwing Mantle",
+      "description": "Golden ribs hold open a pair of wings the color of the midnight sky.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "moon-egg-locket",
+      "region": "dragonnest",
+      "slot": "neck",
+      "name": "Moon Egg Locket",
+      "description": "A silver crescent cradles a tiny replica of a dragon egg.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "comet-orbit",
+      "region": "dragonnest",
+      "slot": "aura",
+      "name": "Comet Orbit",
+      "description": "Little comets draw curved tails of starlight around your buddy.",
+      "rarity": "standard",
+      "source": "regional"
+    },
+    {
+      "id": "astral-diadem",
+      "region": "dragonnest",
+      "slot": "head",
+      "name": "Astral Diadem",
+      "description": "The nest’s guiding star rests between two swept golden horns.",
+      "rarity": "rare",
+      "source": "milestone"
     }
   ],
   "stories": {

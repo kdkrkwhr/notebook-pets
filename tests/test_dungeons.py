@@ -1,5 +1,6 @@
 """Dungeon economy, daily boundaries, old saves and durable result replay."""
 import copy
+from collections import Counter
 import random
 import unittest
 from datetime import datetime
@@ -108,6 +109,110 @@ class DungeonTests(unittest.TestCase):
         self.assertEqual({e['id'] for e in engine.execute('123', 'status')['dungeons']['entries']}, set(dungeons.CATALOG))
         self.assertEqual(engine.execute('123', 'explore_sunkenpalace', request_id='sunken')['ok'], True)
         dungeons.validate(engine.load_state('123'))
+
+    def test_legacy_routes_stay_stable_and_new_regions_offer_different_challenges(self):
+        legacy = {
+            'hellgate': [(5, 'fire'), (6, 'thunder')], 'icekingdom': [(3, 'water'), (6, 'water')],
+            'dreamforest': [(3, 'nature'), (4, 'earth')], 'sunkenpalace': [(3, 'water'), (6, 'nature')],
+            'clockworkcity': [(4, 'earth'), (3, 'dark')],
+        }
+        days = ('2026-12-12', '2026-12-13')
+        for key, expected in legacy.items():
+            self.assertEqual([(len(dungeons.room_plan(key, day)), dungeons.boss_element(key, day))
+                              for day in days], expected)
+            for room in dungeons.room_plan(key, days[0]):
+                if room['kind'] != 'rest':
+                    scale = 1 if room['kind'] == 'boss' else .32 + room['index'] * .04
+                    self.assertEqual(dungeons.opponent_scale(key, room), scale)
+        expected = {
+            'forestruins': (['battle', 'rest', 'boss'], .26, .72, {'nature', 'earth'}),
+            'abandonedlab': (['battle', 'rest', 'battle', 'boss'], .32, .96, {'thunder', 'water'}),
+            'dragonnest': (['battle', 'battle', 'rest', 'battle', 'boss'], .40, 1.20, {'fire', 'dark'}),
+        }
+        self.assertEqual(set(dungeons.CATALOG), set(legacy) | set(expected))
+        self.assertEqual(set(collectibles.REWARDS), set(dungeons.CATALOG))
+        for key, (kinds, first, boss, elements) in expected.items():
+            self.assertIn('explore_' + key, engine.PLAYER_COMMANDS)
+            self.assertEqual({dungeons.boss_element(key, day) for day in days}, elements)
+            for day in days:
+                plan = dungeons.room_plan(key, day)
+                self.assertEqual([room['kind'] for room in plan], kinds)
+                self.assertEqual(dungeons.opponent_scale(key, plan[0]), first)
+                self.assertEqual(dungeons.opponent_scale(key, plan[-1]), boss)
+
+    def test_walk_hosts_without_atelier_assets_only_roll_their_five_supported_entrances(self):
+        self.seed()
+        with patch.object(engine.random, 'random', side_effect=[.9, .01]), \
+                patch.object(engine.random, 'randrange', side_effect=lambda count: count-1) as draw:
+            result = engine.execute('123', 'walk')
+        self.assertEqual(result['dungeon_discovered'], 'clockworkcity')
+        draw.assert_called_once_with(5)
+
+    def test_rare_nest_weight_only_affects_eligible_discoveries(self):
+        rng = random.Random(19)
+        rng.random = lambda: .24999
+        counts = Counter()
+        for ticket in range(29):
+            rng.randrange = lambda n: ticket
+            state = {}
+            key = dungeons.discover(state, engine.today(), rng)
+            counts[key] += 1
+            self.assertIsNone(dungeons.discover(state, engine.today(), rng))
+        self.assertEqual(counts, {key: 1 if key == 'dragonnest' else 4 for key in dungeons.CATALOG})
+        rng.randrange = lambda n: n - 1
+        state = {'dungeons': dict(date=engine.today(), discovered=[], expires_at={},
+                                   cleared=[k for k in dungeons.CATALOG if k != 'dragonnest'])}
+        rng.random = lambda: .25
+        self.assertIsNone(dungeons.discover(state, engine.today(), rng))
+        rng.random = lambda: 0
+        self.assertEqual(dungeons.discover(state, engine.today(), rng), 'dragonnest')
+        dungeons.validate(state)
+
+    def test_failed_or_drawn_guardian_fights_do_not_grant_items_or_consume_the_entry(self):
+        for key in ('forestruins', 'abandonedlab', 'dragonnest'):
+            for expected, damage in (('lose', 10000), ('draw', 0)):
+                ex = self.final_stage(key)
+                with patch.object(engine, 'battle_damage', return_value=(0, damage, False, False)):
+                    result = self.choose(ex, request=key + '-' + expected)
+                self.assertEqual((result['outcome'], result['complete'], result['coins_awarded']),
+                                 (expected, False, 0))
+                self.assertNotIn('item_awarded', result)
+                saved = engine.load_state('123')
+                self.assertEqual(collectibles.view(saved), {})
+                self.assertIn(key, saved['dungeons']['discovered'])
+                self.assertNotIn(key, saved['dungeons']['cleared'])
+                self.assertFalse(any(m['kind'] == 'dungeon' for m in saved.get('milestones', [])))
+
+    def test_themed_offers_adjust_the_actual_encounter_and_replay_only_once(self):
+        for key, offers in [('forestruins', {0:'fork', 1:'sanctuary'}),
+                            ('abandonedlab', {0:'thorns', 1:'sanctuary', 2:'altar'}),
+                            ('dragonnest', {2:'sanctuary', 4:'trial'})]:
+            self.opened(training_bonus={'atk':100, 'def':100, 'hp':100})
+            for room in dungeons.room_plan(key, engine.today()):
+                i = room['index']
+                visit = self.enter(key, f'{key}-enter-{i}')
+                if i in offers:
+                    self.assertEqual(visit['event'], offers[i])
+                risk = i in offers and offers[i] in ('trial', 'altar', 'thorns')
+                action = 'risk' if risk else 'safe'
+                with patch.object(engine.random, 'random', return_value=.99):
+                    run = self.choose(visit, action, f'{key}-play-{i}')
+                self.assertEqual(run, self.choose(visit, action, f'{key}-play-{i}'))
+                self.assertEqual(run['complete'], room['kind'] == 'boss')
+                if room['kind'] != 'rest':
+                    scale = dungeons.opponent_scale(key, room)
+                    if risk and visit['event'] == 'trial':
+                        scale *= 1.25
+                        self.assertEqual(run['rare_feed'], 1)
+                    self.assertEqual(run['max_hp_enemy'], round(11 * scale, 2))
+                if risk and visit['event'] == 'thorns':
+                    self.assertEqual((run['route_coins'], run['feed_delta']), (2, 1))
+                if risk and visit['event'] == 'altar':
+                    self.assertGreater(run['trap_damage'], 0)
+                if not run['complete']:
+                    self.assertNotIn('item_awarded', run)
+            self.assertEqual(engine.load_state('123')['collectibles'], {collectibles.REWARDS[key][0]: 1})
+            self.assertEqual(engine.execute('123', 'explore_'+key)['code'], 'dungeon_cleared')
 
     def test_discovery_has_no_guarantee_even_for_legacy_miss_counter(self):
         st = self.seed()

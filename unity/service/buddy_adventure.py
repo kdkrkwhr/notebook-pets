@@ -155,6 +155,21 @@ def run_view(run):
                 maxHp=combat['max_hp_me'], maxEnemyHp=combat['max_hp_enemy'], turns=combat_turns(combat))
 
 
+def room_offer(ex):
+    """Localize a saved encounter without drawing another event or changing its effects."""
+    key, event = ex['dungeon_id'], ex['event']
+    if key == 'abandonedlab' and event == 'thorns':
+        return ('잠긴 표본함', 'Sealed Sample Case',
+                '절반의 확률로 2코인과 사료 1개를 찾아요. 실패하면 방전으로 최대 체력의 15%를 잃어요.',
+                'A 50% chance of 2 coins and 1 feed. Otherwise a discharge costs 15% of max HP.')
+    offer = dungeons.ROOM_EVENTS.get(event, ('', '', '', ''))
+    if key == 'abandonedlab' and event == 'altar':
+        return ('비상 전원', 'Backup Power', *offer[2:])
+    if key == 'dragonnest' and event == 'trial':
+        return ('고룡의 시험', 'Ancient Dragon’s Trial', *offer[2:])
+    return offer
+
+
 def view(core, context, status, recipe):
     result = evolution_view(core, status, context)
     state = status['dungeons']
@@ -162,14 +177,16 @@ def view(core, context, status, recipe):
     raw = core.get('dungeons', {})
     cleared = raw.get('cleared', []) if raw.get('date') == state['date'] else []
     entries = []
-    for key in dungeons.CATALOG:
+    for key, region in dungeons.CATALOG.items():
         entry = discovered.get(key, {})
         entries.append(dict(id=key, discovered=bool(entry), cleared=key in cleared, expiresAt=entry.get('expires_at', 0),
-                            roomCount=entry.get('room_count', 0), bossElement=entry.get('boss_element', '')))
+                            nextRewardId=collectibles.next_reward(core, key) or '',
+                            roomCount=entry.get('room_count', len(region.get('route', ()))),
+                            bossElement=entry.get('boss_element', '')))
     ex = state['expedition']
     expedition = dict(id='')
     if ex:
-        details = dungeons.ROOM_EVENTS.get(ex['event'], ('','','',''))
+        details = room_offer(ex)
         lang = int(language() == 'en')
         expedition = dict(eventTitle=details[lang], eventDetail=details[lang+2], id=ex['id'], dungeonId=ex['dungeon_id'], choiceId=ex['choice_id'], phase=ex['phase'],
                           eventName=ex['event'], roomIndex=ex['index'], roomCount=ex['room_count'],

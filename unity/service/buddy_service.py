@@ -33,6 +33,7 @@ import buddy_specs
 import modular_catalog
 import offline_design
 import art
+import dungeons
 from domain import GameError
 from ports import ExecutionContext
 from runtime import store_lock
@@ -49,7 +50,9 @@ BACKUP_LIMIT = buddy_guard.LIMIT
 
 @lru_cache(maxsize=1)
 def rules():
-    return json.loads((ROOT / 'data/game_data.json').read_text('utf-8'))
+    data = json.loads((ROOT / 'data/game_data.json').read_text('utf-8'))
+    data['dungeon_regions'] = tuple(dungeons.CATALOG)
+    return data
 
 
 @lru_cache(maxsize=1)

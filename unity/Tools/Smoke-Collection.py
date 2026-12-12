@@ -50,7 +50,7 @@ class CollectionSmoke(driver.AdventureSmoke):
     def catalog(self):
         self.journal()
         self.press('growth.catalog')
-        assert self.page('catalog')['catalogCount'] == 24
+        assert self.page('catalog')['catalogCount'] == 36
         visited = set()
         catalog = json.loads((self.service.parent/'BuddyRuntime'/'catalog_ko.json').read_text('utf-8'))['items']
         for region in ('common', *driver.THEMES):
@@ -62,7 +62,8 @@ class CollectionSmoke(driver.AdventureSmoke):
             for item in group:
                 assert self.select_item(item)['equippedItems'] == []
             visited.update(group)
-        assert len(visited) == 24
+        assert len(visited) == 36
+        self.items_previewed = len(visited)
         self.press('catalog.region.icekingdom')
         self.select_item('frost-crown')
         self.capture('catalog-crown')
@@ -145,7 +146,7 @@ class CollectionSmoke(driver.AdventureSmoke):
         self.page('story')
         self.press('story.walk')
         self.observe(lambda v: not v['adventureBusy'] and v['energyCharges'] == 3, 'continue the walk')
-        return {'itemsPreviewed':24, 'outfit':state['equippedItems'], 'storyXp':state['storyXp'],
+        return {'itemsPreviewed':self.items_previewed, 'outfit':state['equippedItems'], 'storyXp':state['storyXp'],
                 'day':state['dailyDate'], 'rewardCoins':s['coins'] - ready['coins']}
 
 

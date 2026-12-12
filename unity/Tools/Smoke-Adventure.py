@@ -1,4 +1,4 @@
-"""Exercise evolution, the album and five dungeon entrances in a new offline Windows lab."""
+"""Exercise evolution, the album and eight dungeon entrances in a new offline Windows lab."""
 import argparse
 import ctypes
 from ctypes import wintypes
@@ -11,7 +11,8 @@ from types import SimpleNamespace
 spec = importlib.util.spec_from_file_location('player_smoke', Path(__file__).with_name('Smoke-Player.py'))
 player_smoke = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(player_smoke)
-THEMES = ('hellgate', 'icekingdom', 'dreamforest', 'sunkenpalace', 'clockworkcity')
+THEMES = ('hellgate', 'icekingdom', 'dreamforest', 'sunkenpalace', 'clockworkcity',
+          'forestruins', 'abandonedlab', 'dragonnest')
 
 
 class AdventureSmoke(player_smoke.Smoke):

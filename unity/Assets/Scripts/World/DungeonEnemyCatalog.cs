@@ -4,7 +4,7 @@ using static NoteBuddy.UnityGame.DungeonGenerator3D;
 namespace NoteBuddy.UnityGame
 {
     // Each room shows the inhabitants of its own region. The service still owns the combatant and its stats.
-    internal sealed class DungeonEnemyCatalog
+    internal sealed partial class DungeonEnemyCatalog
     {
         private readonly string region;
         private readonly Theme theme;
@@ -56,6 +56,30 @@ namespace NoteBuddy.UnityGame
                     }
                     CoralCrab(body,detail); pivot = P(.32f,.29f,-.14f); part = "Coral pincer";
                     return GameLanguage.Text("산호 게","Coral Crab");
+                case "forestruins":
+                    if (guardian)
+                    {
+                        StoneOwl(body,detail); pivot=P(0,1.04f,.06f); part="Carved flight feathers";
+                        return GameLanguage.Text("유적의 돌부엉이","Stone Owl");
+                    }
+                    MossSnail(body,detail); pivot=P(0,.49f,-.37f); part="Curious feelers";
+                    return GameLanguage.Text("이끼달팽이","Moss Snail");
+                case "abandonedlab":
+                    if (guardian)
+                    {
+                        PrismWatcher(body,detail); pivot=P(0,1.15f,-.02f); part="Prism array";
+                        return GameLanguage.Text("프리즘 관측자","Prism Watcher");
+                    }
+                    CoilJelly(body,detail); pivot=P(0,.56f,0); part="Hanging coils";
+                    return GameLanguage.Text("코일해파리","Coil Jelly");
+                case "dragonnest":
+                    if (guardian)
+                    {
+                        StarDragon(body,detail); pivot=P(0,1.04f,.16f); part="Celestial wings";
+                        return GameLanguage.Text("별을 품은 고룡","Ancient Star Dragon");
+                    }
+                    Hatchling(body,detail); pivot=P(0,.78f,-.09f); part="Cracked eggshell";
+                    return GameLanguage.Text("껍질 쓴 새끼용","Shell Hatchling");
                 default:
                     if (guardian)
                     {
@@ -339,12 +363,13 @@ namespace NoteBuddy.UnityGame
         private PetVisualEnhancer contact;
         private string region;
         private Vector3 rest, detailRest, scale;
-        private float clock;
+        private float clock, facing;
 
         internal void Bind(Transform model, Transform moving, bool guardian, string dungeonId,
                            float buddyHeight, string title, int layer)
         {
             Model=model; detail=moving; Guardian=guardian; region=dungeonId;
+            facing = region == "forestruins" || region == "abandonedlab" || region == "dragonnest" ? -14f : 0f;
             detailRest=detail.localPosition;
             var bounds=model.GetComponent<MeshRenderer>().bounds;
             bounds.Encapsulate(detail.GetComponent<MeshRenderer>().bounds);
@@ -369,9 +394,10 @@ namespace NoteBuddy.UnityGame
             float breath=.018f*wave;
             float lift=Height*(.048f*strike+.08f*dodge);
             if(region=="icekingdom" && !Guardian) lift+=Height*(.045f+.027f*wave);
+            if(region=="abandonedlab") lift+=Height*(.096f+.038f*wave);
             Model.localPosition=rest+Vector3.up*lift;
             Model.localScale=Vector3.Scale(scale,new Vector3(1f-breath*.4f,1f+breath,1f-breath*.4f));
-            Model.localRotation=Quaternion.Euler(wave*2f+strike*18f-recoil*14f,wave*4f-strike*9f,dodge*10f);
+            Model.localRotation=Quaternion.Euler(wave*2f+strike*18f-recoil*14f,facing+wave*4f-strike*9f,dodge*10f);
             contact.SetHeight(lift);
             detail.localPosition=detailRest;
             switch(region)
@@ -393,6 +419,19 @@ namespace NoteBuddy.UnityGame
                 case "hellgate":
                     if(!Guardian) detail.localRotation=Quaternion.Euler(wave*8f,0,wave*14f-strike*24f);
                     break;
+                case "forestruins":
+                    detail.localRotation = Guardian ? Quaternion.Euler(wave*9f-strike*32f,0,0)
+                                                    : Quaternion.Euler(-wave*11f+strike*19f,0,wave*8f);
+                    break;
+                case "abandonedlab":
+                    detail.localRotation = Guardian ? Quaternion.Euler(0,0,clock*27f+strike*33f)
+                                                    : Quaternion.Euler(wave*13f-strike*26f,clock*44f,wave*6f);
+                    break;
+                case "dragonnest":
+                    detail.localRotation = Guardian ? Quaternion.Euler(wave*10f-strike*28f,0,0)
+                                                    : Quaternion.Euler(0,0,wave*6f);
+                    if (!Guardian) detail.localPosition+=Vector3.up*(.026f*wave+.09f*strike);
+                    break;
             }
         }
 
@@ -401,7 +440,7 @@ namespace NoteBuddy.UnityGame
             float fall=Mathf.SmoothStep(0f,1f,Mathf.Clamp01(t/.48f));
             float vanish=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.40f,.69f,t));
             Model.localPosition=rest+Vector3.up*Height*.07f*fall;
-            Model.localRotation=Quaternion.Euler(-12f*fall,0,-76f*fall);
+            Model.localRotation=Quaternion.Euler(-12f*fall,facing,-76f*fall);
             Model.localScale=scale*(1f-vanish);
             Hud.gameObject.SetActive(t<.22f);
             if(t>=.69f) gameObject.SetActive(false);

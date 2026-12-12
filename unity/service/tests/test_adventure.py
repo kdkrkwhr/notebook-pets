@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 from test_buddy_service import SERVICE, drawing, recipe, service
 from ports import ExecutionContext
+import collectibles
 import dungeons
 
 
@@ -51,7 +52,7 @@ class AdventureTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.real = Path(folder.name) / 'notebook'
         self.lab = self.real / 'adventure-lab'
-        self.now = 1893466800  # 2030-01-01 noon in Korea; the five-region scenario fits in one game day.
+        self.now = 1893466800  # 2030-01-01 noon in Korea; the eight-region scenario fits in one game day.
         self.dice = ExpeditionDice()
         context = patch.object(service, 'game_context', side_effect=lambda: ExecutionContext(
             service.rules(), service.templates(), self.now, self.dice, lambda: uuid.uuid4().hex))
@@ -196,15 +197,22 @@ class AdventureTests(unittest.TestCase):
         self.assertEqual(service.handle(restored, dict(op='load'))['adventure']['stage'], 2)
         self.assertEqual(service.handle(self.real, dict(op='load'))['phase'], 'empty')
 
-    def test_normal_walk_to_five_guardians_and_atomic_loot(self):
+    def test_normal_walk_to_eight_guardians_and_atomic_loot(self):
         buddy = self.born()
         keys = list(dungeons.CATALOG)
+        self.assertEqual(len(keys), 8)
         coins = 0
         for i, key in enumerate(keys):
+            if key == 'dragonnest':
+                # This day's fire guardian resists the plant starter. Use actual training actions.
+                self.act(buddy, 'train')
+                self.act(buddy, 'train')
             # Cleared regions are removed from the eligible set. The first remaining key is the next region.
             self.dice.script = [[.8, .3, .1][i % 3], .01]
             choice = self.act(buddy, 'walk')['adventure']
-            self.assertTrue(next(d['discovered'] for d in choice['dungeons'] if d['id'] == key))
+            entry = next(d for d in choice['dungeons'] if d['id'] == key)
+            self.assertTrue(entry['discovered'])
+            self.assertEqual(entry['nextRewardId'], collectibles.REWARDS[key][0])
             pending = choice['walk']
             action = {'wild':'flee', 'story':'leave', 'treasure':'collect'}[pending['kind']]
             self.act(buddy, action, choiceId='stale', accepted=False)
@@ -241,13 +249,35 @@ class AdventureTests(unittest.TestCase):
                     self.now += 301
                     self.act(buddy, 'enter', dungeonId=key, choiceId='stale', accepted=False)
                     visit = self.act(buddy, 'enter', dungeonId=key, choiceId=token)['adventure']['expedition']
-            self.assertTrue(run['itemId'])
+            self.assertEqual(run['itemId'], entry['nextRewardId'])
+            cleared = next(d for d in result['adventure']['dungeons'] if d['id'] == key)
+            self.assertTrue(cleared['cleared'])
+            self.assertEqual(cleared['nextRewardId'], collectibles.REWARDS[key][1])
             self.assertTrue(run['itemName'])
             self.assertEqual(run['itemRarity'], '일반')
             self.assertEqual(result['adventure']['coins'], coins + 10)
             self.assertEqual(self.act(buddy, 'status')['adventure']['lastRun'], run)
             self.act(buddy, 'enter', dungeonId=key, accepted=False)
             self.now += 601
+
+    def test_story_offers_match_saved_choices_in_both_languages(self):
+        buddy = self.open_lab()
+        for region, events in [('abandonedlab', {0:('잠긴 표본함', 'Sealed Sample Case'), 2:('비상 전원', 'Backup Power')}),
+                               ('dragonnest', {4:('고룡의 시험', 'Ancient Dragon’s Trial')})]:
+            ex = self.act(buddy, 'debug-enter', lab=True, dungeonId=region)['adventure']['expedition']
+            for index in range(max(events) + 1):
+                self.assertEqual(ex['roomIndex'], index)
+                for lang, title in zip(('ko','en'), events.get(index, ())):
+                    view = self.act(buddy, 'status', lab=True, language=lang)['adventure']['expedition']
+                    self.assertEqual(view['choiceId'], ex['choiceId'])
+                    self.assertEqual(view['eventTitle'], title)
+                    self.assertTrue(view['eventDetail'])
+                    if lang == 'en':
+                        self.assertNotRegex(view['eventDetail'], '[가-힣]')
+                if index < max(events):
+                    self.dice.call = 0
+                    self.act(buddy, 'safe', lab=True, dungeonId=region, choiceId=ex['choiceId'])
+                    ex = self.act(buddy, 'enter', lab=True, dungeonId=region, choiceId=ex['choiceId'])['adventure']['expedition']
 
     def test_wild_choice_restores_and_replays_engine_results_once(self):
         buddy = self.born()

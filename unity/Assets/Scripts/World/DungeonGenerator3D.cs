@@ -25,7 +25,10 @@ namespace NoteBuddy.UnityGame
             {"icekingdom", new Theme("64899D","375871","A9DEE7","D9F7FF","C4F3FF","9CD5E5")},
             {"dreamforest", new Theme("66816D","384E50","98AF79","DAA7F1","DDDFB5","907EBA")},
             {"sunkenpalace", new Theme("50878A","2B5469","85C9BE","FFC985","9EF5EB","5CAFB8")},
-            {"clockworkcity", new Theme("8B755B","4B4543","D4A453","A3E8F1","FFE2A7","A79781")}
+            {"clockworkcity", new Theme("8B755B","4B4543","D4A453","A3E8F1","FFE2A7","A79781")},
+            {"forestruins", new Theme("A9AD79","516E56","E3D6A7","FFD167","FFF2CE","BDCB82")},
+            {"abandonedlab", new Theme("465976","252E50","87B6C8","66F9D5","D6ECFF","788FD8")},
+            {"dragonnest", new Theme("635281","32254B","C39372","FFCE76","F2DEFF","BF90DC")}
         };
 
         private readonly List<Object> owned = new List<Object>();
@@ -132,7 +135,7 @@ namespace NoteBuddy.UnityGame
                 var room = rooms[i] = Node("방 " + (i+1), scene, centers[i]);
                 bool final = i == roomCount-1;
                 float halfWidth = final ? 4.35f : (float)(3.55 + rng.NextDouble()*.5);
-                BuildRoom(room, halfWidth, rng);
+                BuildRoom(room, halfWidth, rng, final);
                 BuildPassage(i);
                 AddAtmosphere(room, rng);
                 if (final)
@@ -179,9 +182,15 @@ namespace NoteBuddy.UnityGame
             return root;
         }
 
-        private void BuildRoom(Transform room, float w, Random random)
+        private void BuildRoom(Transform room, float w, Random random, bool final)
         {
             var g = new DungeonMesh();
+            if (region == "forestruins" || region == "abandonedlab" || region == "dragonnest")
+            {
+                BuildExpeditionRoom(g, w, final, random);
+                Attach(room, g, paint);
+                return;
+            }
             const float d = 3.35f;
             g.Block(new Vector3(0,-.33f,0), w*2+.24f, .6f, d*2+.24f, theme.wall);
             g.Block(new Vector3(0,-.065f,0), w*2, .13f, d*2, theme.floor);
@@ -301,6 +310,17 @@ namespace NoteBuddy.UnityGame
                         g.Gem(P(s*.31f,.10f,-.04f),.52f,.12f,.63f,theme.light);
                     break;
                 case "sunkenpalace": g.Gem(Vector3.zero,.8f,1,.8f,theme.light); break;
+                case "forestruins":
+                    g.Leaf(P(-.42f,-.22f,0), P(.51f,.32f,0), P(-.13f,.25f,0), P(0,0,-.15f), theme.accent, theme.light);
+                    break;
+                case "abandonedlab":
+                    g.Block(Vector3.zero,.46f,.46f,.46f,theme.accent,30);
+                    g.Block(P(.38f,-.40f,0),.22f,.22f,.22f,theme.light);
+                    break;
+                case "dragonnest":
+                    g.Gem(Vector3.zero,.35f,1.36f,.35f,theme.light);
+                    g.Gem(Vector3.zero,1.12f,.28f,.32f,theme.accent);
+                    break;
                 default: Wheel(g, Vector3.zero, .54f, theme.edge, theme); break;
             }
         }
@@ -319,8 +339,8 @@ namespace NoteBuddy.UnityGame
             Attach(mist,fog,mistPaint);
             mists.Add(mist);
 
-            bool snow = region == "icekingdom";
-            var cloud = Node("공중 입자", room, Vector3.up*(snow ? 2.9f : .25f));
+            bool falling = region == "icekingdom" || region == "forestruins";
+            var cloud = Node("공중 입자", room, Vector3.up*(falling ? 2.9f : .25f));
             var particles = cloud.gameObject.AddComponent<ParticleSystem>();
             particles.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
             particles.useAutoRandomSeed = false;
@@ -328,9 +348,9 @@ namespace NoteBuddy.UnityGame
             var main = particles.main;
             main.playOnAwake = false; main.loop = true; main.simulationSpace = ParticleSystemSimulationSpace.Local;
             main.maxParticles = 45; main.startSpeed = 0; main.startLifetime = new ParticleSystem.MinMaxCurve(2f,4.2f);
-            main.startSize = region == "clockworkcity" ? new ParticleSystem.MinMaxCurve(.13f,.23f) :
+            main.startSize = region == "clockworkcity" || region == "forestruins" ? new ParticleSystem.MinMaxCurve(.13f,.23f) :
                 new ParticleSystem.MinMaxCurve(.055f,region == "dreamforest" ? .15f : .12f);
-            if (region == "clockworkcity")
+            if (region == "clockworkcity" || region == "forestruins")
             {
                 var rotation = particles.rotationOverLifetime;
                 rotation.enabled = true; rotation.separateAxes = true;
@@ -354,9 +374,9 @@ namespace NoteBuddy.UnityGame
             var velocity = particles.velocityOverLifetime;
             velocity.enabled = true; velocity.space = ParticleSystemSimulationSpace.Local;
             velocity.x = new ParticleSystem.MinMaxCurve(-.10f,.18f);
-            velocity.y = snow ? new ParticleSystem.MinMaxCurve(-.95f,-.50f) : new ParticleSystem.MinMaxCurve(.35f,.8f);
+            velocity.y = falling ? new ParticleSystem.MinMaxCurve(-.95f,-.50f) : new ParticleSystem.MinMaxCurve(.35f,.8f);
             velocity.z = new ParticleSystem.MinMaxCurve(-.07f,.1f);
-            var emission = particles.emission; emission.rateOverTime = snow ? 9 : 5;
+            var emission = particles.emission; emission.rateOverTime = region == "icekingdom" ? 9 : 5;
             var renderer = particles.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = ParticleSystemRenderMode.Mesh; renderer.mesh = mote;
             renderer.sharedMaterial = paint; renderer.shadowCastingMode = ShadowCastingMode.Off;

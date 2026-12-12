@@ -14,9 +14,9 @@ These are notebook coordinates `(x, z)` in the existing `yard` zone. Unity uses 
 | Fountain | 17.00, 1.50 | Meet the two roaming pets, rest by the benches |
 | Notice board | 12.55, 3.80 | Open attendance and daily quest rewards |
 | Tori the Carpenter | 14.00, −2.35 | Buy 16 cabin or 36 yard furniture designs, then choose **Place at home** to enter the matching grid |
-| Luna the Tailor | 19.00, −2.35 | Preview, buy and wear any of the 24 accessories |
+| Luna the Tailor | 19.00, −2.35 | Preview, buy and wear any of the 36 accessories |
 | Mayor Oliver | 15.45, 2.80 | Give your buddy written work, rate the result and collect an earned tip |
-| Captain Bram | 25.60, 0.85 | Hear a greeting about your level and equipment, then open walking stories and the five-dungeon map |
+| Captain Bram | 25.60, 0.85 | Hear a greeting about your level and equipment, then open walking stories and the eight-dungeon map |
 | Hilltop portal | 27.70, −0.50 | Select a discovered dungeon or resume an expedition |
 
 The camera follows the buddy as it crosses the arch. The hill rises 1.45 units between x=22 and x=26.5. The fountain and five lanterns brighten between 16:30 and 20:00 local time and fade between 05:00 and 08:00. The same clock sets the light at the cabin window.
@@ -46,6 +46,13 @@ Luna sells common accessories for 50 coins and rare ones for 150. The traveler's
 | Dream Forest | Spore Mushroom | Ancient Forest King | Spore halo, branching antlers and leaves |
 | Sunken Palace | Coral Crab | Deep Crown Keeper | Coral pincers, crown, tentacles and coral armour |
 | Forgotten Clockwork City | Clockwork Bot | Great Clockwork Golem | Rotating cogs and brass plates |
+| Forest Ruins | Moss Snail | Stone Owl | Fallen arches, carved sundial and drifting leaves |
+| Abandoned Lab | Coil Jelly | Prism Watcher | Sample tanks, broken cables and a rotating lens array |
+| Ancient Dragon’s Nest | Shell Hatchling | Ancient Star Dragon | Horn-like basalt ribs, eggs, constellations and gold-edged wings |
+
+The Forest Ruins have three rooms and a spring before the guardian. The four-room Abandoned Lab offers a sealed case and a choice to power up at a health cost. The rare five-room Ancient Dragon’s Nest ends with an optional trial for an extra rare feed. Skipping the trial still lets you earn equipment. The map previews the next unowned item in each set. Choose **View new item** after a victory and **Equip** in the catalog to wear it.
+
+See the complete [Forest Ruins outfit](Captures/equipment-forestruins-en.png), [lab outfit](Captures/equipment-abandonedlab-en.png) and [star dragon outfit](Captures/equipment-dragonnest-en.png) on Sprout in the Windows player.
 
 Ordinary enemies stand close to buddy height. Guardians reach twice the current buddy's height, including grown buddies. The world-space name plate shows the engine's HP. A damaging blow triggers a 0.12-second white flash and recoil. Use **Pause**, **1× / 3×** and **Skip** to control playback. The Python engine settles a room and its rewards once.
 
@@ -68,10 +75,12 @@ To regenerate the figures, run `unity/Tools/World/bake_wild_references.py` with 
 ## Checking a Windows build
 
 1. Start **NoteBuddy Atelier**, cross the bridge and visit all four NPCs, the board and the portal. Return through the cottage door. Quit and reopen in the yard to check the saved position and furniture.
-2. Use the separate **Growth and Dungeon Lab** Start menu shortcut for immediate test entry into all five dungeons. Pick a route and watch a strike, a guardian and the end of the encounter. Compare 1×, 3× and Skip against the resulting notebook entry.
+2. Use the separate **Growth and Dungeon Lab** Start menu shortcut for immediate test entry into all eight dungeons. Pick a route and watch a strike, a guardian and the end of the encounter. Compare 1×, 3× and Skip against the resulting notebook entry.
 3. Walk from the adventure journal until a wild encounter appears. Test greeting, fleeing and battle on separate meetings. In the cottage or village, feed the buddy to see three bites and a celebration. Pet it, or send a chat message through your configured AI.
 4. For unattended checks, start the pinned Unity editor with `-batchmode -force-d3d11 -projectPath unity -executeMethod NoteBuddy.UnityGame.VillageChecks.Run -logFile village.log`. Run `HideoutMovementChecks.Run`, `DungeonEncounterChecks.Run` and `WildEncounterChecks.Run` separately with the same namespace and their own log files. The checks exit after play-mode verification.
 5. Run `python unity/Tools/Smoke-VillageRelease.py --player "unity/Builds/Win64/NoteBuddy Atelier.exe" --out unity/Artifacts/village` on Windows to exercise the player in English and Korean using fresh temporary notebooks.
+6. Run `python unity/Tools/Smoke-Expeditions.py --player "unity/Builds/Win64/NoteBuddy Atelier.exe" --out unity/Artifacts/expeditions` in a fresh output directory. It stages training and a walk through the engine, plays each route in both languages, reopens the player and replays the final request to check for duplicate loot. Add `--previous-player "<isolated 24-item build.exe>"` to check an old outfit and a pending room too. Add `--sets` to earn all twelve pieces through the player in a separate lab and reload after each full set.
+7. Set `NOTEBUDDY_DUNGEON_CAPTURES` to a new folder before the dungeon PlayMode check to export the encounter frames and the transparent `ExpeditionItems.png` sheet. Review it before copying to `Assets/Resources`. The original item sheet stays separate.
 
 ## Implementation
 

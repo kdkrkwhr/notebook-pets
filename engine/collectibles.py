@@ -8,6 +8,9 @@ REWARDS = {
     'dreamforest': ('moonflower-crown', 'dewdrop-necklace', 'butterfly-cape', 'firefly-orbit'),
     'sunkenpalace': ('pearl-pendant', 'tide-cape', 'bubble-orbit', 'coral-tiara'),
     'clockworkcity': ('gear-goggles', 'clockwork-locket', 'brass-cape', 'gear-orbit'),
+    'forestruins': ('acorn-cap', 'sundial-pendant', 'ivy-orbit', 'owl-mantle'),
+    'abandonedlab': ('ion-orbit', 'sample-vial', 'circuit-coat', 'prism-goggles'),
+    'dragonnest': ('starwing-mantle', 'moon-egg-locket', 'comet-orbit', 'astral-diadem'),
 }
 IDS = frozenset(item for region in REWARDS.values() for item in region)
 
@@ -32,11 +35,16 @@ def view(st):
     return copy.deepcopy(st.get('collectibles', {}))
 
 
+def next_reward(st, region):
+    """The map and the award transaction must agree, including items bought from the tailor."""
+    owned = st.get('collectibles', {})
+    return next((key for key in REWARDS[region] if key not in owned), None)
+
+
 def award(st, region):
     """The caller commits ownership, coins and the clear receipt together."""
     validate(st)
-    owned = st.get('collectibles', {})
-    item = next((key for key in REWARDS[region] if key not in owned), None)
+    item = next_reward(st, region)
     if item:
         st.setdefault('collectibles', {})[item] = 1
     return item

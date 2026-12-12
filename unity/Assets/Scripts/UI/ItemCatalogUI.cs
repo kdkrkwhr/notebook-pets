@@ -8,7 +8,8 @@ namespace NoteBuddy.UnityGame
     public sealed partial class BirthScreen
     {
         private static readonly string[] CatalogRegions = {
-            "all", "common", "hellgate", "icekingdom", "dreamforest", "sunkenpalace", "clockworkcity"
+            "all", "common", "hellgate", "icekingdom", "dreamforest", "sunkenpalace", "clockworkcity",
+            "forestruins", "abandonedlab", "dragonnest"
         };
         // The atlas packs the original assets/items-v1 PNGs by filename, eight per row.
         private static readonly string[] CatalogIcons = {
@@ -23,7 +24,7 @@ namespace NoteBuddy.UnityGame
         private float catalogYaw;
         private int catalogDragId;
         private GrowthTurntable catalogTurntable;
-        private Texture2D catalogAtlas;
+        private Texture2D catalogAtlas, expeditionAtlas;
         private WardrobeState catalogPreviewWardrobe;
         private string catalogPreviewItem;
         private string[] catalogPreviewIds;
@@ -69,6 +70,8 @@ namespace NoteBuddy.UnityGame
                     $"Priced at {item.price} coins. You received it as a welcome gift.");
                 case "coins": return GameLanguage.Text($"도감에서 {item.price} 코인으로 살 수 있어요.", $"Buy this item from the catalog for {item.price} coins.");
                 case "regional":
+                    if (item.owned) return GameLanguage.Text($"{region} 수호자 보상 · 루나 상점 {item.price}코인",
+                        $"{region} guardian · {item.price} coins at Luna’s shop");
                     return GameLanguage.Text($"{item.price} 코인으로 구매하거나 {region} 수호자를 물리쳐 받을 수 있어요.",
                         $"Buy for {item.price} coins or earn it by defeating the guardian in {region}.");
                 case "milestone":
@@ -90,22 +93,22 @@ namespace NoteBuddy.UnityGame
                     16, Dim, anchor:TextAnchor.UpperCenter);
                 return;
             }
-            if (!catalogAtlas) catalogAtlas = Resources.Load<Texture2D>("ItemCatalog");
             int ownedCount = 0;
             foreach (var item in items) if (item != null && item.owned) ++ownedCount;
             float x = body.x, y = body.y, w = body.width;
             ink.Text(new Rect(x, y, w - 180, 34), GameLanguage.Text($"보유 {ownedCount} / {items.Length}종", $"Owned {ownedCount} / {items.Length}"), 19, Forest, true);
-            ink.Text(new Rect(body.xMax - 170, y, 170, 34), GameLanguage.Text($"{record.adventure.coins} 코인", $"{record.adventure.coins} coins"), 17, Green, true,
+            ink.Text(new Rect(body.xMax - 170, y, 170, 34), GameLanguage.Text($"{record.adventure.coins} 코인", $"{record.adventure.coins} coins"), 17, JournalReward, true,
                 anchor:TextAnchor.MiddleRight);
             y += 43;
             bool compact = w < 720;
-            int columns = compact ? 4 : CatalogRegions.Length;
+            int columns = compact ? 3 : 5;
             float tab = (w - 5 * (columns - 1)) / columns;
             for (int i = 0; i < CatalogRegions.Length; ++i)
             {
                 string key = CatalogRegions[i];
                 if (Action("catalog.region." + key, new Rect(x + (tab + 5) * (i % columns), y + 38 * (i / columns), tab, 33),
-                    key == "clockworkcity" ? GameLanguage.Text("잊혀진 태엽도시", "Clockwork City") : CatalogRegionName(key),
+                    key == "clockworkcity" ? GameLanguage.Text("잊혀진 태엽도시", "Clockwork City") :
+                    key == "dragonnest" && compact ? GameLanguage.Text("용의 둥지", "Dragon’s Nest") : CatalogRegionName(key),
                     !AdventureBusy, selected:key == catalogRegion))
                 {
                     catalogRegion = key;
@@ -155,6 +158,7 @@ namespace NoteBuddy.UnityGame
             catalogShowWorn = false;
             if (catalogSelected == id) return;
             catalogSelected = id;
+            catalogYaw = EquipmentModels.Slot(id) == "back" ? 180f : 0f;
             catalogPreviewError = null;
             catalogDetailScroll = Vector2.zero;
             adventureNotice = "";
@@ -185,7 +189,7 @@ namespace NoteBuddy.UnityGame
                 string status = item.equipped ? GameLanguage.Text("착용 중", "Equipped") : item.owned ? GameLanguage.Text("보유", "Owned")
                     : GameLanguage.Text($"{item.price} 코인", $"{item.price} coins");
                 ink.Text(new Rect(left, card.y + 42, width, 23), CatalogSlotName(item.slot) + " · " + status,
-                    12, item.owned ? Green : Dim);
+                    12, item.owned ? JournalReward : JournalNote);
                 Register(id, card);
                 GUI.SetNextControlName(id);
                 if (!AdventureBusy && BookButton(card))
@@ -200,18 +204,25 @@ namespace NoteBuddy.UnityGame
 
         private void DrawCatalogIcon(Rect area, string itemId)
         {
+            if (Event.current.type != EventType.Repaint) return;
             int index = Array.IndexOf(CatalogIcons, itemId);
-            if (catalogAtlas && index >= 0 && Event.current.type == EventType.Repaint)
+            if (index >= 0)
             {
+                if (!catalogAtlas) catalogAtlas = Resources.Load<Texture2D>("ItemCatalog");
                 var uv = new Rect((index % 8) / 8f, 1f - (index / 8 + 1) / 4f, 1f / 8, 1f / 4);
-                GUI.DrawTextureWithTexCoords(area, catalogAtlas, uv, true);
+                if (catalogAtlas) GUI.DrawTextureWithTexCoords(area, catalogAtlas, uv, true);
+                return;
             }
+            index = Array.IndexOf(EquipmentModels.ExpeditionItems, itemId);
+            if (index < 0) return;
+            if (!expeditionAtlas) expeditionAtlas = Resources.Load<Texture2D>("ExpeditionItems");
+            var tile = new Rect(index % 4 / 4f, (2 - index / 4) / 3f, .25f, 1f / 3f);
+            if (expeditionAtlas) GUI.DrawTextureWithTexCoords(area, expeditionAtlas, tile, true);
         }
 
         private void DrawCatalogDetail(Rect area, WardrobeState wardrobe, CatalogItem item)
         {
             float inner = area.width - 18, w = inner - 26, x = 13;
-            float previewHeight = Mathf.Clamp(area.height * .41f, 145, 264);
             string rarity = item.rarity == "rare" ? GameLanguage.Text("희귀", "Rare") : item.rarity == "standard" ? GameLanguage.Text("일반", "Standard") : item.rarity;
             string meta = CatalogRegionName(item.region) + " · " + CatalogSlotName(item.slot) + " · " + rarity;
             float descHeight = GrowthTextHeight(item.description, w, 14);
@@ -222,10 +233,15 @@ namespace NoteBuddy.UnityGame
             float noticeHeight = GrowthTextHeight(message, w, 14);
             float titleWidth = w - 117;
             float titleHeight = Mathf.Max(31, GrowthTextHeight(item.name, titleWidth, 21, true));
-            float height = 129 + titleHeight + previewHeight + descHeight + infoHeight + noticeHeight;
+            // Keep the explicit purchase/equip action in reach even with two rows of tabs and long translations.
             var previousOffset = registrationOffset;
-            catalogDetailScroll = GUI.BeginScrollView(area, catalogDetailScroll,
-                new Rect(0, 0, inner, Mathf.Max(height, area.height)), false, false);
+            var contents = area;
+            contents.height = Mathf.Max(48, area.height - 46 - noticeHeight);
+            float textHeight = 82 + titleHeight + descHeight + infoHeight;
+            float previewHeight = Mathf.Clamp(Mathf.Min(area.height * .41f, contents.height - textHeight), 138, 264);
+            float height = textHeight + previewHeight;
+            catalogDetailScroll = GUI.BeginScrollView(contents, catalogDetailScroll,
+                new Rect(0, 0, inner, Mathf.Max(height, contents.height)), false, false);
             registrationOffset = previousOffset + area.position - catalogDetailScroll;
             Frame(new Rect(0, 0, inner, height), Line, Paper, 9);
             ink.Text(new Rect(x, 7, titleWidth, titleHeight), item.name, 21, Forest, true, true, wrap:true);
@@ -235,25 +251,28 @@ namespace NoteBuddy.UnityGame
                 catalogShowWorn = !catalogShowWorn;
                 catalogPreviewError = null;
             }
-            ink.Text(new Rect(x, titleHeight + 9, w, 22), meta, 13, Dim);
+            ink.Text(new Rect(x, titleHeight + 9, w, 22), meta, 13, JournalNote);
             var pose = new Rect(x, titleHeight + 37, w, previewHeight);
             DrawCatalogModel(pose, wardrobe, item);
             float y = pose.yMax + 4;
             ink.Text(new Rect(x, y, w, 20), (catalogShowWorn ? GameLanguage.Text("현재 착용", "Current outfit") : GameLanguage.Text("미리보기", "Preview")) + GameLanguage.Text(" · 좌우로 드래그해 돌려보기", " · Drag to rotate"),
-                12, Green, anchor:TextAnchor.MiddleCenter);
+                12, JournalReward, anchor:TextAnchor.MiddleCenter);
             y += 27;
             ink.Text(new Rect(x, y, w, descHeight), item.description, 14, Ink, wrap:true);
             y += descHeight + 3;
             float h = GrowthTextHeight(source, w, 14);
-            ink.Text(new Rect(x, y, w, h), source, 14, Dim, wrap:true);
+            ink.Text(new Rect(x, y, w, h), source, 14, JournalNote, wrap:true);
             y += h;
             if (!string.IsNullOrEmpty(note))
             {
                 h = GrowthTextHeight(note, w, 14);
-                ink.Text(new Rect(x, y, w, h), note, 14, Dim, wrap:true);
+                ink.Text(new Rect(x, y, w, h), note, 14, JournalNote, wrap:true);
                 y += h;
             }
-            y += 7;
+            GUI.EndScrollView();
+            registrationOffset = previousOffset;
+            x += area.x;
+            y = contents.yMax + 5;
             if (item.equipped)
             {
                 if (Action("catalog.unequip", new Rect(x, y, w, 34), GameLanguage.Text("착용 해제", "Unequip"), !AdventureBusy))
@@ -277,9 +296,7 @@ namespace NoteBuddy.UnityGame
                     RunAdventure("buy", itemId:item.id);
             }
             if (noticeHeight > 0)
-                ink.Text(new Rect(x, y + 39, w, noticeHeight), message, 14, Green, wrap:true);
-            GUI.EndScrollView();
-            registrationOffset = previousOffset;
+                ink.Text(new Rect(x, y + 39, w, noticeHeight), message, 14, JournalReward, wrap:true);
         }
 
         private string[] CatalogPreviewEquipment(WardrobeState wardrobe, CatalogItem selected)

@@ -13,7 +13,7 @@
 | 사용자가 여는 화면 | 성장 수첩의 던전 지도와 마을 포털은 [같은 화면](../unity/Assets/Scripts/UI/DungeonJournalUI.cs)으로 연결된다. [도감](../unity/Assets/Scripts/UI/ItemCatalogUI.cs)과 루나 상점은 같은 미리보기와 착용 기능을 쓴다. |
 | 실제 3D | [방 생성기](../unity/Assets/Scripts/World/DungeonGenerator3D.cs), [상대 모델](../unity/Assets/Scripts/World/DungeonEnemyCatalog.cs), [재생기](../unity/Assets/Scripts/World/DungeonAutoExplorer.cs)는 저장된 턴을 시각화한다. 장비는 [기존 소켓](../unity/Assets/Scripts/World/PetEquipmentManager.cs)에 고정한다. |
 
-기존 지역의 ID, 일자에 따른 3~6개 방의 배치, 수호자 속성, 전투 배율과 드롭 순서는 변경하지 않는다. 새 던전도 동일한 저장 형식과 선택 토큰을 쓴다. 새로운 통화, 능력치, 과금, 유료 추첨, 외부 모델과 런타임 다운로드를 도입하지 않는다. 개인 공책, 기존 설치본, 다른 플랫폼의 화면, SpecForge, Steam과 릴리스는 범위 밖이다.
+[Windows 서비스](../unity/service/buddy_service.py)가 실행 규칙 `dungeon_regions`에 여덟 지역을 지정한다. 이 규칙을 제공하지 않는 기존 클라이언트에는 예전 다섯 곳의 입구만 나타나야 한다. 기존 지역의 ID, 일자에 따른 3~6개 방의 배치, 수호자 속성, 전투 배율과 드롭 순서는 변경하지 않는다. 새 던전도 동일한 저장 형식과 선택 토큰을 쓴다. 새로운 통화, 능력치, 과금, 유료 추첨, 외부 모델과 런타임 다운로드를 도입하지 않는다. 개인 공책, 기존 설치본, 다른 플랫폼의 화면, SpecForge, Steam과 릴리스는 범위 밖이다.
 
 ## 2. 발견과 플레이
 
@@ -25,7 +25,9 @@
 | 버려진 연구소 · Abandoned Lab · `abandonedlab` | 중급 4방. 잠긴 표본함, 회복의 샘, 비상 전원, 프리즘 관측자 순서다. 표본함은 가시 보물함 규칙을 쓰고 전원은 체력 15%를 내어 이번 전투 공격력 25%를 얻는 제단 규칙을 쓴다. 번개·물 속성, 기계·유령 보너스를 쓴다. | 청록빛 배양관과 끊긴 배선, 도체가 박힌 타일. 떠다니는 코일해파리와 렌즈 둘레의 고리가 회전하는 프리즘 관측자. |
 | 고대 용의 둥지 · Ancient Dragon’s Nest · `dragonnest` | 희귀 고난도 5방. 두 전투와 회복의 샘, 마지막 길목을 지나 별을 품은 고룡에게 도전한다. 마지막 방에서 수호자의 시험을 받으면 상대가 25% 더 강해지고 승리 시 맛있는 사료 1개를 더 받는다. 거절할 수도 있다. 불·어둠 속성, 드래곤·파충류 보너스를 쓴다. | 별빛 위에 솟은 암석, 둥지를 감싼 뼈대와 알, 별자리 문양. 알 껍질을 쓴 새끼용과 금빛 뿔과 큰 날개의 고룡. 지옥문의 용암 거신과 구별한다. |
 
-보통 상대와 수호자 강도는 기존 `_dungeon_scale`을 사용한다. 숲은 0.26과 0.72, 연구소는 기존 일반식과 0.96, 둥지는 일반식에 0.08을 더하고 수호자는 1.12로 시작한다. 기본 수치, 8턴 상한, 회피·속성 상성, 체력 이월과 회복 규칙은 보존한다. 고정 난수로 승패 분포와 숙련에 따른 변화도 확인한다. 관찰에 따라 수치를 조정하면 근거를 남긴다.
+보통 상대와 수호자 강도는 기존 `_dungeon_scale`을 사용한다. 숲은 0.26과 0.72, 연구소는 기존 일반식과 0.96, 둥지는 일반식에 0.08을 더하고 수호자는 1.20으로 설정한다. 기본 수치, 8턴 상한, 회피·속성 상성, 체력 이월과 회복 규칙은 보존한다.
+
+둥지 수호자의 초안 배율은 1.12였다. 1레벨 72가지 종족·속성 조합으로 이틀치 속성을 각각 여섯 번씩 시험했다. 안전한 선택만 했을 때 훈련 보너스가 모든 능력치에 2씩 있는 표본에서 둥지의 완료율은 59.0%였다. 배율 1.20에서는 같은 표본이 37.7%로, 강한 상성과 훈련을 준비하는 목적이 더 뚜렷해졌다. 훈련 보너스가 없는 표본의 완료율은 숲 87.5%, 연구소 59.4%, 둥지 15.6%였다. 이 수치는 고정 난수로 실행한 엔진 비교용이며 실제 플레이어 승률이나 아이템 확률을 뜻하지 않는다.
 
 ## 3. 획득 순서와 착용
 
@@ -58,5 +60,5 @@
 - 만료 전 재개, 입장한 방에서의 만료, 일일 중복 차단, 실패·무승부·일반 방의 장비 미지급, 요청 ID 재전송과 오래된 선택 거절, 동시 요청, 4종 완성 후 무중복, 구매 선점과 실제 저장 호환을 검사한다.
 - `python -B -X utf8 tools/check_docs.py`와 `node unity/service/export_catalog.mjs --check`, `python -m unittest discover -s tests -p "test_*.py" -v`, `python -m unittest discover -s unity/service/tests -v`, `python -m unittest discover -s unity/Tools/tests -v`가 실패·건너뜀 없이 끝나야 한다.
 - [Windows 장면 검증](../unity/VILLAGE-AND-ENCOUNTERS.md#checking-a-windows-build)에 따라 `HideoutMovementChecks`, `VillageChecks`, `DungeonEncounterChecks`, `WildEncounterChecks`를 D3D11 PlayMode에서 각각 실행한다. C# 오류와 새 경고는 0이어야 한다. 기존 다섯 지역과 신규 세 지역의 일반 상대·수호자 16종, 체력과 충돌 시점, 기존 소켓을 확인한다.
-- `BuildPipelineWin64.Build`로 만든 번들과 격리 설치본에서 `Verify-Bundle.py`를 실행한다. `Smoke-VillageRelease.py`, `Smoke-Adventure.py`, `Smoke-Collection.py`와 새 탐험 검사를 실행한다. 한·영 모두 실제 지도 → 방 선택 → 수호자 → 보물상자 → 도감 → 착용 → 종료 후 다시 실행을 세 곳에서 각각 캡처한다. 두 번째 실행의 저장 장비 ID, 코인, 추억, 착용 상태와 중복 지급 여부를 비교한다.
+- `BuildPipelineWin64.Build`로 만든 번들과 격리 설치본에서 `Verify-Bundle.py`를 실행한다. `Smoke-VillageRelease.py`, `Smoke-Adventure.py`, `Smoke-Collection.py`와 [새 탐험 검사](../unity/Tools/Smoke-Expeditions.py)를 실행한다. 한·영 모두 실제 지도 → 방 선택 → 수호자 → 보물상자 → 도감 → 착용 → 종료 후 다시 실행을 세 곳에서 각각 캡처한다. 두 번째 실행의 저장 장비 ID, 코인, 추억, 착용 상태와 중복 지급 여부를 비교한다.
 - 개인 설치본과 공책은 열지 않는다. 검증 로그와 장면은 `unity/Artifacts/SpecForge/dungeon-art/` 아래에 보관한다. 실패·미실행과 통과를 구분하고 확인한 변경만 기능 브랜치에 올린다.

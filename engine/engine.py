@@ -456,7 +456,8 @@ def cmd_walk(st, interactive=False):
         encounter = {"species": G["species"][wsp]["name_kr"], "element": G["elements"][wel]["name_kr"],
                      "species_key": wsp, "element_key": wel, "level": wlv}
         st["_wild"] = encounter
-    discovered = dungeons.discover(st, today(), random)
+    # Hosts can only advertise entrances for which they have a playable scene and commands.
+    discovered = dungeons.discover(st, today(), random, G.get('dungeon_regions', dungeons.BASE_REGIONS))
     save_state(st)
     messages = {"quiet": "별일 없이 느긋하게 산책했어요.", "xp": "산책 중 경험치를 발견했어요!", "encounter": "산책 중 몬스터를 만났어요!"}
     r = out(True, messages[outcome], walk_outcome=outcome, walk_energy=walk_energy(st), xp_result=x, encounter=bool(encounter), wild=encounter, dungeon_discovered=discovered)
@@ -509,8 +510,7 @@ def cmd_explore(st, key):
               'hp':float(maximum), 'max_hp':maximum, 'bonus_percent':bonus}
     room = dungeons.room_plan(key, ex['boss_date'])[ex['index']]
     token = uuid.uuid4().hex
-    events = ('fork', 'trap', *dungeons.ROOM_EVENTS)
-    event = 'sanctuary' if room['kind'] == 'rest' else events[int(token[:8], 16) % len(events)]
+    event = dungeons.room_event(key, room, token)
     ex.update(phase='choice', choice_id=token, event=event)
     st['walk_energy'] = {'charges':energy['charges']-1, 'updated_at':energy['updated_at']}
     state['expedition'] = ex
@@ -562,7 +562,7 @@ def cmd_dungeon_choice(st, choice, token):
         combat = {'outcome':'win', 'hp_me':hp,'max_hp_me':ex['max_hp'], 'hp_enemy':0,'max_hp_enemy':0,'turns':[],'rounds':0}
     else:
         opponent = {'species_key':'mammal','element_key':dungeons.boss_element(key,ex['boss_date']),
-                    'level':st['level'], '_dungeon_hp':hp, '_dungeon_scale':1 if room['kind']=='boss' else .32+index*.04}
+                    'level':st['level'], '_dungeon_hp':hp, '_dungeon_scale':dungeons.opponent_scale(key, room)}
         if event == 'trial':
             opponent['_dungeon_scale'] *= 1.25
         combat = simulate_battle(fighter,opponent)

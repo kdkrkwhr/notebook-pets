@@ -127,7 +127,7 @@ namespace NoteBuddy.UnityGame
     [Serializable]
     public sealed class DungeonEntry
     {
-        public string id, bossElement;
+        public string id, bossElement, nextRewardId;
         public bool discovered, cleared;
         public int roomCount;
         public double expiresAt;

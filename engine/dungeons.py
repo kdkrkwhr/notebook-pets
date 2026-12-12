@@ -5,13 +5,23 @@ from datetime import date, datetime, timedelta, timezone
 import math
 from ports import time
 
-CATALOG = {
+BASE_REGIONS = {
     'hellgate': {'species': ['dragon', 'monster', 'ghost'], 'elements': ['fire', 'thunder', 'dark']},
     'icekingdom': {'species': ['mammal', 'bird', 'machine'], 'elements': ['water']},
     'dreamforest': {'species': ['plant', 'fairy', 'reptile'], 'elements': ['nature', 'earth', 'light']},
     # First expansion (NEXT_RELEASE.md): thunder/nature favored below the sea, nature/wind favored in the clockwork city.
     'sunkenpalace': {'species': ['reptile', 'plant'], 'elements': ['water', 'nature']},
     'clockworkcity': {'species': ['machine', 'monster'], 'elements': ['earth', 'dark']},
+}
+CATALOG = {
+    **BASE_REGIONS,
+    # A fixed route uses the existing offer IDs. None keeps the usual token-based draw.
+    'forestruins': {'species': ['plant', 'bird', 'fairy'], 'elements': ['nature', 'earth'],
+                    'route': ('fork', 'sanctuary', None), 'battle_scale': .26, 'boss_scale': .72},
+    'abandonedlab': {'species': ['machine', 'ghost'], 'elements': ['thunder', 'water'],
+                     'route': ('thorns', 'sanctuary', 'altar', None), 'boss_scale': .96},
+    'dragonnest': {'species': ['dragon', 'reptile'], 'elements': ['fire', 'dark'], 'weight': 1,
+                   'route': (None, None, 'sanctuary', None, 'trial'), 'battle_scale': .4, 'boss_scale': 1.20},
 }
 # Each offer is bound to its saved room token. Old notebooks keep their existing fork, trap or spring.
 ROOM_EVENTS = {
@@ -26,6 +36,7 @@ COMMANDS = {f'explore_{key}': key for key in CATALOG}
 REWARD = 10
 BONUS_PERCENT = 10
 DISCOVERY_CHANCE = .25
+NORMAL_WEIGHT = 4
 LIFETIME = 24 * 60 * 60
 KST = timezone(timedelta(hours=9))
 
@@ -54,14 +65,18 @@ def boss_element(key, day):
     return elements[date.fromisoformat(day).toordinal() % len(elements)]
 
 
-def discover(st, day, rng):
+def discover(st, day, rng, regions=CATALOG):
     now = time.time()
     state = daily(st, day, now)
-    remaining = [key for key in CATALOG if key not in state['discovered'] and key not in state['cleared']]
     found = None
-    if not state['discovered'] and not state.get('expedition') and remaining:
-        if rng.random() < DISCOVERY_CHANCE:
-            found = remaining[rng.randrange(len(remaining))]
+    if not state['discovered'] and not state.get('expedition'):
+        eligible = [key for key in regions if key not in state['cleared']]
+        if eligible and rng.random() < DISCOVERY_CHANCE:
+            # Preserve the original draw when all available destinations have the same weight.
+            tickets = eligible
+            if any('weight' in CATALOG[key] for key in eligible):
+                tickets = [key for key in eligible for _ in range(CATALOG[key].get('weight', NORMAL_WEIGHT))]
+            found = tickets[rng.randrange(len(tickets))]
             state['discovered'].append(found)
             state['expires_at'][found] = now + LIFETIME
     # Retain the old save field for compatibility; it no longer guarantees a find.
@@ -88,13 +103,32 @@ def view(st, day, type_mult):
 
 def room_plan(key, day):
     """Stable 3–6 room layout for this discovery; retries do not reroll its length."""
-    count = 3 + hashlib.sha256(f'{key}:{day}'.encode()).digest()[0] % 4
+    route = CATALOG[key].get('route')
+    count = len(route) if route else 3 + hashlib.sha256(f'{key}:{day}'.encode()).digest()[0] % 4
     enemies = ['slime', 'bat', 'beetle', 'sentinel']
     rooms = []
     for index in range(count):
-        kind = 'boss' if index == count - 1 else 'rest' if count >= 4 and index == count - 3 else 'battle'
+        rest = route[index] == 'sanctuary' if route else count >= 4 and index == count - 3
+        kind = 'boss' if index == count - 1 else 'rest' if rest else 'battle'
         rooms.append({'index': index, 'kind': kind, 'enemy': 'guardian' if kind == 'boss' else None if kind == 'rest' else enemies[sum(r['kind']=='battle' for r in rooms) % 4]})
     return rooms
+
+
+def room_event(key, room, token):
+    if room['kind'] == 'rest':
+        return 'sanctuary'
+    route = CATALOG[key].get('route')
+    if route and route[room['index']]:
+        return route[room['index']]
+    events = ('fork', 'trap', *ROOM_EVENTS)
+    return events[int(token[:8], 16) % len(events)]
+
+
+def opponent_scale(key, room):
+    region = CATALOG[key]
+    if room['kind'] == 'boss':
+        return region.get('boss_scale', 1)
+    return region.get('battle_scale', .32) + room['index'] * .04
 
 
 def validate(st):

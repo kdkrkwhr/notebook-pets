@@ -31,7 +31,8 @@ def validate(st):
     def require(ok):
         if not ok:
             raise ValueError('Invalid lifetime milestone')
-    require(isinstance(records, list) and len(records) <= 9)
+    # One meeting, three evolutions and the first guardian victory in each region.
+    require(isinstance(records, list) and len(records) <= 4 + len(dungeons.CATALOG))
     seen = set()
     for record in records:
         require(isinstance(record, dict))
