@@ -110,6 +110,7 @@ def request(provider, prompt, executable, model, png=None, *, work_mode=None):
         raise ValueError('사용할 CLI를 선택해 주세요.')
     task = '작업' if work_mode else '그림 분석' if png is not None else '대화'
     effort = 'high' if work_mode == 'thorough' else 'low'
+    is_spec = work_mode == 'spec'
     with tempfile.TemporaryDirectory(prefix='buddy-cli-') as directory:
         work = Path(directory)
         try:
@@ -123,10 +124,11 @@ def request(provider, prompt, executable, model, png=None, *, work_mode=None):
         if provider == 'claude':
             args = [*cmd, '--print', '--safe-mode', '--restricted', '--setting-sources', '',
                     '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}', '--tools', '',
-                    '--permission-mode', 'dontAsk', '--permission-prompts', 'none',
                     '--disable-slash-commands', '--no-chrome', '--no-session-persistence',
                     '--input-format', 'stream-json', '--output-format', 'stream-json',
                     '--verbose', '--effort', effort, '--system-prompt']
+            if not is_spec:
+                args[-1:-1] = ['--permission-mode', 'dontAsk', '--permission-prompts', 'none']
             content = [{'type': 'text', 'text': prompt}]
             if png is not None:
                 args.append('You are the visual component of a fictional game. Use only the attached '
@@ -142,11 +144,22 @@ def request(provider, prompt, executable, model, png=None, *, work_mode=None):
             request = (json.dumps({'type': 'user', 'message': {'role': 'user', 'content': content}})
                        + '\n').encode('utf-8')
         else:
-            args = [*cmd, '--no-daemon', 'exec', '--ignore-user-config', '--ignore-rules', '--ephemeral',
-                    '--skip-git-repo-check', '--sandbox', 'read-only', '--json', '--output-last-message',
-                    str(output), '-C', str(work), '-c', 'approval_policy="never"',
+            args = [*cmd, '--no-daemon', 'exec', '--ignore-user-config', '--ephemeral',
+                    '--sandbox', 'read-only', '--json', '--output-last-message', str(output), '-C', str(work),
                     '-c', 'web_search="disabled"', '-c', 'project_doc_max_bytes=0',
                     '-c', 'features.skip_host_skill_discovery=true', '-c', f'model_reasoning_effort="{effort}"']
+            if is_spec:
+                # A disposable repo keeps Git checks enabled without exposing project files to the planner.
+                try:
+                    subprocess.run(['git', 'init', '--quiet', '--template='], cwd=work, stdin=subprocess.DEVNULL,
+                                   env={k: v for k, v in environment().items() if not k.startswith('GIT_')},
+                                   capture_output=True, timeout=8, check=True,
+                                   creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
+                except (OSError, subprocess.SubprocessError) as exc:
+                    from buddy_locale import spec_text
+                    raise CliUnavailable(spec_text('git')) from exc
+            else:
+                args += ['--ignore-rules', '--skip-git-repo-check', '-c', 'approval_policy="never"']
             for feature in ('shell_tool', 'unified_exec', 'shell_snapshot', 'apps', 'hooks', 'plugins',
                             'remote_plugin', 'multi_agent', 'view_image', 'browser_use',
                             'browser_use_external', 'browser_use_full_cdp_access', 'computer_use',

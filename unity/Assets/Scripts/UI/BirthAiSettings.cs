@@ -66,6 +66,7 @@ namespace NoteBuddy.UnityGame
         private void OpenSettings()
         {
             basicGuideOpen = false;
+            projectSettingsOpen = false;
             probeGeneration++;
             EditProfile(settings.active);
             settingsScroll = Vector2.zero;

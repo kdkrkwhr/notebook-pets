@@ -7,6 +7,15 @@ namespace NoteBuddy.UnityGame
     [Serializable] public sealed class VillageCommission { public string id, title, brief; }
 
     [Serializable]
+    public sealed class ProjectSpec
+    {
+        public string state, specId, title, summary, specMarkdown, savedPath, testCommand;
+        public string workspacePath, specSavePath, provider, model;
+        public string[] targetFiles, newFiles, referenceFiles, verifyWarnings;
+        public bool verifyPassed;
+    }
+
+    [Serializable]
     public sealed class BuddyWorkState
     {
         public string workId, mode, message, result, state, rating, tipWorkId, jobId, feedback;
@@ -17,6 +26,10 @@ namespace NoteBuddy.UnityGame
     public sealed partial class BirthScreen
     {
         private GameRequest pendingWork, retryWork;
+        private ProjectSpec projectSpec;
+        private bool specOpen, composingSpec;
+        private string specInput = "", specNotice = "";
+        private Vector2 specLeftScroll, specRightScroll;
         private string workText = "", workMode = "quick", workNotice = "";
         private bool composeWork;
         private string selectedJob = "sort", workFeedback = "insight";
@@ -75,11 +88,73 @@ namespace NoteBuddy.UnityGame
         private void OpenBuddyWork(bool mayor = false)
         {
             ShowAdventurePanel("work");
+            specOpen = false;
             composeWork = false;
             workScroll = Vector2.zero;
             if (pendingWork != null) return;
             string tip = record.work?.tipWorkId;
             StartWorkRequest(mayor && !string.IsNullOrEmpty(tip) ? "tip" : "status", tip);
+        }
+
+        private void StartSpecRequest(string action)
+        {
+            if (pendingWork != null || record == null) return;
+            var request = Interaction("work");
+            request.action = action;
+            if (action == "generate_spec")
+            {
+                request.message = specInput.Trim();
+                if (request.message.Length == 0 || BasicMode || string.IsNullOrEmpty(settings.workspacePath)) return;
+            }
+            else if (action != "spec_status")
+            {
+                if (projectSpec == null) return;
+                request.specId = projectSpec.specId;
+                request.workspacePath = projectSpec.workspacePath;
+                request.specSavePath = projectSpec.specSavePath;
+                request.specMarkdown = projectSpec.specMarkdown;
+            }
+            if (action == "generate_spec" || action == "spec_status")
+                specLeftScroll = specRightScroll = Vector2.zero;
+            GUI.FocusControl(null);
+            specOpen = true;
+            specNotice = "";
+            pendingWork = request;
+            _ = RunSpecRequest(request);
+        }
+
+        private async Task RunSpecRequest(GameRequest request)
+        {
+            try
+            {
+                await Task.Yield();
+                var reply = await GameBridge.CallAsync(request);
+                if (!this || pendingWork != request || record?.draftId != request.draftId || notebookId != request.notebookId) return;
+                if (!reply.ok || reply.spec == null)
+                    throw new InvalidOperationException(reply.error ?? GameLanguage.Text("지시서를 읽지 못했어요.","Could not read the spec."));
+                projectSpec = reply.spec;
+                composingSpec = string.IsNullOrEmpty(projectSpec.specMarkdown);
+                if (request.action == "open_spec_folder")
+                {
+                    if (string.IsNullOrEmpty(reply.folder) || reply.folder != projectSpec.specSavePath ||
+                        !System.IO.Directory.Exists(reply.folder))
+                        throw new InvalidOperationException(GameLanguage.Text("저장 폴더를 확인해 주세요.","Check the save folder."));
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo {
+                        FileName = reply.folder, UseShellExecute = true, Verb = "open" })?.Dispose();
+                }
+                if (composingSpec && projectSpec.state != "none")
+                    specNotice = GameLanguage.Text("이전 요청의 결과가 없어요. 자동 재시도는 하지 않아요.",
+                        "No confirmed result for the last request. There is no automatic retry.");
+            }
+            catch (Exception error)
+            {
+                if (this && pendingWork == request)
+                {
+                    specNotice = error.Message;
+                    if (request.action == "generate_spec" || request.action == "spec_status") composingSpec = true;
+                }
+            }
+            finally { if (pendingWork == request) pendingWork = null; }
         }
 
         private void StartWorkRequest(string action, string workId = null, string rating = null)
@@ -180,6 +255,9 @@ namespace NoteBuddy.UnityGame
 
         private void ClearWorkView()
         {
+            specOpen = composingSpec = false;
+            projectSpec = null;
+            specInput = specNotice = "";
             pendingWork = retryWork = null;
             workText = workNotice = "";
             workScroll = Vector2.zero;

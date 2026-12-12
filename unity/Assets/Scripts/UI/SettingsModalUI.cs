@@ -8,6 +8,8 @@ namespace NoteBuddy.UnityGame
         private Vector2 settingsScroll;
         private bool themePickerOpen;
         private Vector2 themeScroll;
+        private bool projectSettingsOpen;
+        private string projectPath = "", specPath = "", projectNotice = "";
 
         private void DrawSettingsModal()
         {
@@ -20,11 +22,18 @@ namespace NoteBuddy.UnityGame
                 DrawThemePicker(box);
                 return;
             }
+            if (projectSettingsOpen)
+            {
+                DrawProjectSettings(box);
+                return;
+            }
             Frame(box,DarkLine,Paper,6,2);
             float margin = 20;
-            ink.Text(new Rect(box.x+margin,box.y+9,width-114,42),GameLanguage.Text("아틀리에 설정","Atelier settings"),24,Forest,true,true);
+            ink.Text(new Rect(box.x+margin,box.y+9,width-226,42),GameLanguage.Text("아틀리에 설정","Atelier settings"),width<490 ? 19 : 23,Forest,true,true);
             bool prev = GUI.enabled;
             GUI.enabled = !IsBusy;
+            if (Action("settings.project",new Rect(box.xMax-202,box.y+13,114,30),GameLanguage.Text("개발 폴더","Project files")))
+                EditProject();
             if (Action("settings.close",new Rect(box.xMax-82,box.y+13,62,30),GameLanguage.Text("닫기","Close")))
             { settingsOpen = false; GUI.enabled = prev; return; }
             var viewport = new Rect(box.x+margin,box.y+56,width-2*margin,height-67);
@@ -88,6 +97,70 @@ namespace NoteBuddy.UnityGame
             if (!resetOpen && !IsBusy && Event.current.type==EventType.KeyDown && Event.current.keyCode==KeyCode.Escape)
             { settingsOpen=false; Event.current.Use(); }
             GUI.enabled=prev;
+        }
+
+        private void EditProject()
+        {
+            GUI.FocusControl(null);
+            projectPath = settings.workspacePath ?? "";
+            specPath = settings.defaultSpecFolder ? "" : settings.specSavePath ?? "";
+            projectNotice = "";
+            projectSettingsOpen = true;
+        }
+
+        private void DrawProjectSettings(Rect box)
+        {
+            float height = Mathf.Min(458, box.height);
+            box = new Rect(box.x, box.center.y-height/2, box.width, height);
+            Frame(box, DarkLine, Paper, 10, 2);
+            var saved = GUI.enabled;
+            GUI.enabled = !IsBusy;
+            float x = box.x+24, y = box.y+18, width = box.width-48;
+            Mark(x, y+8, 1.55f, Green);
+            ink.Text(new Rect(x+34,y,width-112,33), GameLanguage.Text("개발 폴더", "Project folders"), 22, Ink, true, true);
+            bool back = Action("settings.projectBack",new Rect(box.xMax-94,y,70,30),GameLanguage.Text("뒤로","Back"));
+            if (!IsBusy && Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape)
+            { back = true; Event.current.Use(); }
+            if (back) { projectSettingsOpen = false; GUI.FocusControl(null); }
+            ink.Text(new Rect(x,y+45,width,44),GameLanguage.Text(
+                "지시서를 쓸 때 파일 이름과 코드 심볼을 선택한 AI에 보내요. 프로젝트 수정에는 별도 승인이 필요해요.",
+                "Drafting sends file names and code symbols to your AI. Project edits need separate approval."),14,Dim,wrap:true);
+            ink.Text(new Rect(x,y+102,width,24),GameLanguage.Text("대상 프로젝트 폴더","Target project folder"),16,Ink,true);
+            var root = new Rect(x,y+130,width,38);
+            projectPath = SettingField("settings.workspace",root,projectPath,1600);
+            EmptyHint("settings.workspace",root,projectPath,GameLanguage.Text("기존 폴더의 전체 경로","Full path to an existing folder"));
+            ink.Text(new Rect(x,y+188,width,24),GameLanguage.Text("지시서 저장 폴더","Spec save folder"),16,Ink,true);
+            var save = new Rect(x,y+216,width,38);
+            specPath = SettingField("settings.specPath",save,specPath,1600);
+            EmptyHint("settings.specPath",save,specPath,GameLanguage.Text("기본값 · 프로젝트 안의 .specs","Default · .specs inside the project"));
+            ink.Text(new Rect(x,y+263,width,50),GameLanguage.Text(
+                "저장을 누를 때만 폴더를 만들어요. 이름이 겹치면 번호를 붙여요.",
+                "Save creates missing folders. If a name is taken, a number is added."),14,Dim,wrap:true);
+            ink.Text(new Rect(x,box.yMax-116,width,47),projectNotice,14,Forest,wrap:true);
+            if (Action("settings.applyProject",new Rect(x,box.yMax-61,width,40),
+                GameLanguage.Text("이 폴더 사용하기","Use these folders"),!string.IsNullOrWhiteSpace(projectPath),primary:true))
+                _ = ApplyProjectSettings();
+            GUI.enabled = saved;
+        }
+
+        private async System.Threading.Tasks.Task ApplyProjectSettings()
+        {
+            if (IsBusy) return;
+            working = "set-spec-folders";
+            projectNotice = GameLanguage.Text("폴더 확인 중…","Checking folders…");
+            try
+            {
+                var response = await GameBridge.CallAsync(new GameRequest { op=working, notebookId=notebookId,
+                    workspacePath=projectPath, specSavePath=specPath });
+                if (!this) return;
+                if (!response.ok || response.settings == null) { projectNotice = response.error; return; }
+                settings.workspacePath = projectPath = response.settings.workspacePath;
+                settings.specSavePath = response.settings.specSavePath;
+                settings.defaultSpecFolder = response.settings.defaultSpecFolder;
+                projectNotice = GameLanguage.Text("이 공책에 폴더를 저장했어요.","Project folders saved for this notebook.");
+            }
+            catch (System.Exception ex) { if (this) projectNotice = ex.Message; }
+            finally { working = null; }
         }
 
         private void DrawConnectionSettings(float width)

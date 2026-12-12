@@ -29,6 +29,7 @@ import buddy_lab
 import buddy_memories
 import buddy_locale
 import buddy_work
+import buddy_specs
 import modular_catalog
 import offline_design
 import art
@@ -81,6 +82,7 @@ def ai_settings(db):
         row = db.execute('SELECT mode FROM notebook_mode WHERE slot=1').fetchone()
         if row:
             profiles['mode'] = row[0]
+    profiles.update(buddy_specs.settings(db, notebook_info(db)['notebookId']))
     return profiles
 
 
@@ -501,6 +503,8 @@ def reset_notebook(db, store, req, previous, journal):
     try:
         db.execute('DELETE FROM companion')
         db.execute('DELETE FROM drawings')
+        if buddy_specs.exists(db, 'spec_folders'):
+            db.execute('DELETE FROM spec_folders')
         db.execute('''CREATE TABLE IF NOT EXISTS notebook_reset (
             slot INTEGER PRIMARY KEY CHECK(slot=1), notebook_id TEXT NOT NULL, backup_name TEXT NOT NULL)''')
         db.execute('INSERT OR REPLACE INTO notebook_reset VALUES(1,?,?)', (notebook_id, name))
@@ -551,7 +555,7 @@ def lab_rebirth(db, req):
             if current['phase'] == 'born':
                 core = interaction_core(db, req)
                 element = core['processed_requests']['birth:' + draft_id]['result']['image']['element']
-            for table in ('buddy_interactions', 'adventure_receipts', 'memory_quotes', 'buddy_work', 'buddy_work_refusals'):
+            for table in ('buddy_interactions', 'adventure_receipts', 'memory_quotes', 'buddy_work', 'buddy_work_refusals', 'buddy_specs'):
                 if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
                     db.execute(f'DELETE FROM {table} WHERE draft_id=?', (draft_id,))
             db.execute('UPDATE companion SET core=NULL,zone=?,x=?,z=? WHERE slot=1', SPAWN)
@@ -617,7 +621,8 @@ def _handle(store, req, infer, chat, work, *, lab):
         if not isinstance(path, str) or len(path) > 2000 or (path and not Path(path).is_absolute()):
             raise ValueError('설치된 CLI의 전체 파일 경로를 입력하거나 자동 탐색을 위해 비워 주세요.')
         return vision_cli.connection_status(provider, path)
-    if op not in ('load', 'analyze', 'birth', 'position', 'set-ai', 'reset', 'care', 'chat', 'adventure', 'memories', 'housing', 'refresh-design', 'work'):
+    if op not in ('load', 'analyze', 'birth', 'position', 'set-ai', 'set-spec-folders', 'reset', 'care', 'chat',
+                  'adventure', 'memories', 'housing', 'refresh-design', 'work'):
         raise ValueError('알 수 없는 게임 요청입니다.')
     buddy_lab.check_path(store, DB_NAME, lab)
     store.mkdir(parents=True, exist_ok=True)
@@ -634,10 +639,16 @@ def _handle(store, req, infer, chat, work, *, lab):
             return buddy_adventure.interact(db, req, lambda: interaction_core(db, req), game_context(), lab)
         if op == 'housing':
             return buddy_housing.interact(db, req, lambda: interaction_core(db, req))
+        if op == 'set-spec-folders':
+            return buddy_specs.set_folders(db, req, store.resolve(), lambda: notebook_info(db)['notebookId'],
+                                           lambda: ai_settings(db))
         if op == 'work':
             from vision_cli import perform_work
-            lock = store_lock(store / 'work', timeout=2) if req.get('action') == 'run' else nullcontext()
+            lock = store_lock(store / 'work', timeout=2) if req.get('action') in ('run', 'generate_spec') else nullcontext()
             with lock:
+                if req.get('action') in ('generate_spec', 'save_spec', 'spec_status', 'open_spec_folder'):
+                    return buddy_specs.interact(db, req, store.resolve(), lambda: interaction_core(db, req),
+                                                game_context(), lambda: ai_settings(db), work or perform_work)
                 return buddy_work.interact(db, req, lambda: interaction_core(db, req), game_context(),
                                            lambda: ai_settings(db), work or perform_work)
         if op == 'set-ai':

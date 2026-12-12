@@ -7,12 +7,20 @@ namespace NoteBuddy.UnityGame
     {
         private void DrawBuddyWork()
         {
+            if (specOpen)
+            {
+                DrawSpecBook();
+                return;
+            }
             Fill(new Rect(0, 0, vw, vh), Sage);
             float width = Mathf.Min(710, vw - 32), x = (vw - width) / 2;
             var banner = new Rect(x, 15, width, 62);
             Frame(banner, DarkLine, Paper, 5);
-            ink.Text(new Rect(x+16, 18, width-220, 53), GameLanguage.Text("버디의 업무 수첩", "Buddy Work"), 23, Ink, true, true);
-            ink.Text(new Rect(banner.xMax-207, 24, 95, 40), CoinCaption(), 15, Amber, true, anchor:TextAnchor.MiddleRight);
+            ink.Text(new Rect(x+16, 18, width-250, 53), GameLanguage.Text("버디의 업무 수첩", "Buddy Work"), narrow ? 18 : 23, Ink, true, true);
+            if (!narrow) ink.Text(new Rect(banner.xMax-355, 24, 95, 40), CoinCaption(), 15, Amber, true, anchor:TextAnchor.MiddleRight);
+            if (Action("work.spec", new Rect(banner.xMax-247,28,140,34),
+                GameLanguage.Text("개발 지시서","Project spec"),pendingWork == null, primary:true))
+                StartSpecRequest("spec_status");
             if (Action("work.close", new Rect(banner.xMax-98, 28, 86, 34), GameLanguage.Text("닫기", "Close"),
                 pendingWork == null || pendingWork.action == "run"))
             {

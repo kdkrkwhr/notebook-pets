@@ -22,6 +22,35 @@ def language():
     return _language.get()
 
 
+# Persist codes with the spec so a language switch never requires a fresh AI call.
+SPEC_MESSAGES = {
+    'git': ('Codex를 사용하려면 Git 설치 상태를 확인해 주세요.', 'Install Git to use Codex for project work.'),
+    'workspace': ('기존 프로젝트 폴더의 전체 경로를 입력해 주세요.', 'Enter the absolute path to an existing project folder.'),
+    'save_folder': ('지시서를 저장할 폴더의 전체 경로를 확인해 주세요.', 'Check the absolute path to your spec folder.'),
+    'unsafe': ('바로 가기, 연결된 폴더, 공책 또는 보호된 경로는 사용할 수 없어요.', 'Links, redirected folders, notebooks and protected paths are not allowed.'),
+    'changed': ('프로젝트, 파일, AI 또는 지시서가 바뀌었어요. 다시 작성한 뒤 확인해 주세요.', 'The project, files, AI or spec changed. Draft and review a fresh spec.'),
+    'saved_file': ('저장한 파일이 이동되거나 변경되었어요.', 'The saved spec has moved or changed.'),
+    'write': ('저장 폴더의 권한과 여유 공간을 확인해 주세요. 기존 파일은 유지했어요.', 'Check folder permissions and free space. Existing files were preserved.'),
+    'no_ai': ('설정에서 Claude Code 또는 Codex를 선택해 주세요.', 'Choose Claude Code or Codex in Settings.'),
+    'message': ('개발 업무를 1~4000자로 적어 주세요.', 'Describe the task in 1 to 4000 characters.'),
+    'failed': ('지시서 작성에 실패했어요. 자동으로 재시도하지 않았어요.', 'Drafting failed. No automatic retry was made.'),
+    'interrupted': ('이미 시작한 작업이에요. 결과가 확인될 때까지 다시 실행하지 않아요.', 'This request has already started. It will not be repeated.'),
+    'id': ('다른 작업에 사용한 요청 번호예요.', 'That request ID belongs to a different task.'),
+    'structure': ('제목과 목표, 대상 파일, 단계, 검증을 모두 채워 주세요.', 'Include a title, objective, files, steps and verification.'),
+    'files': ('수정 파일과 새 파일을 구분하고 경로를 확인해 주세요.', 'Check project paths and distinguish edits from new files.'),
+    'symbol': ('참조한 이름을 소스에서 확인할 수 없어요.', 'A referenced symbol was not found in the source.'),
+    'reference': ('프로젝트에서 확인할 수 없는 파일을 가리키고 있어요.', 'A file reference could not be verified in the project.'),
+    'verification': ('확인된 검사 명령 하나와 완료 조건을 적어 주세요.', 'Include one known check command and a concrete acceptance criterion.'),
+    'placeholder': ('미완성 표시나 모호한 지시가 남아 있어요.', 'Resolve placeholders or vague instructions.'),
+    'size': ('지시서가 비어 있거나 너무 길거나 읽을 수 없는 문자가 있어요.', 'The spec is empty, too long or contains invisible characters.'),
+    'source': ('읽을 수 있는 프로젝트 소스 파일을 찾지 못했어요.', 'No readable project source files were found.'),
+}
+
+
+def spec_text(key):
+    return SPEC_MESSAGES[key][language() == 'en']
+
+
 # Only authored labels, diagnostics and offline action receipts are eligible for lookup.
 ENGLISH = {
     "주민 호감도를 올려 이 도안을 해금해 주세요.": "Earn friendship with this resident to unlock the blueprint.",

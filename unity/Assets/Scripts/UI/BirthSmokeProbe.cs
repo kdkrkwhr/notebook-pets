@@ -29,6 +29,10 @@ namespace NoteBuddy.UnityGame
             public string language, phase, working, error, provider, name, species, element, draftId, zone;
             public bool hasInk, canUndo, erasing, preview, walkTarget, settingsOpen, uploadReady, uploadMode;
             public string settingsStatus, settingsProvider, settingsPath, settingsModel;
+            public int projectLength, savePathLength, specInputLength;
+            public string specState, specNotice;
+            public bool projectConfigured, specVerified;
+            public float specScroll;
             public string interaction, interactionError, line, input;
             public bool speech, overlay, quickMenu, desktopChat;
             public int fullness, bond, turns;
@@ -113,6 +117,11 @@ namespace NoteBuddy.UnityGame
                         phase = phase, working = working ?? "", error = failure ?? "", provider = settings.active,
                         settingsOpen = settingsOpen, settingsStatus = settingsStatus ?? "", uploadReady = uploaded != null, uploadMode = uploadMode,
                         settingsProvider = settingsProvider, settingsPath = settingsPath, settingsModel = settingsModel,
+                        projectLength = projectPath.Length, savePathLength = specPath.Length, specInputLength = specInput.Length,
+                        projectConfigured = !string.IsNullOrEmpty(settings.workspacePath), specScroll = specRightScroll.y,
+                        specState = pendingWork?.action ?? projectSpec?.state ?? "",
+                        specVerified = projectSpec?.verifyPassed == true,
+                        specNotice = projectSettingsOpen && settingsOpen ? projectNotice : specNotice,
                         name = phase == "born" ? record.name : chosenName, species = phase == "born" ? record.species : Species[speciesIndex],
                         element = phase == "born" ? record.element : Elements[elementIndex], draftId = record?.draftId ?? "",
                         preview = model != null, hasInk = page.HasInk, canUndo = page.CanUndo,

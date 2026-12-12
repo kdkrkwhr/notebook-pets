@@ -340,7 +340,9 @@ namespace NoteBuddy.UnityGame
             if (!string.IsNullOrEmpty(recoveryNotice)) DrawRecoveryNotice();
             FocusHudCheckField();
             string focused = GUI.GetNameOfFocusedControl();
-            textFocused = focused == "chat.input" || focused == "work.input" || focused == "name" || focused == "settings.path" || focused == "settings.model";
+            textFocused = focused == "chat.input" || focused == "work.input" || focused == "name" ||
+                focused == "settings.path" || focused == "settings.model" || focused == "spec.input" ||
+                focused == "settings.workspace" || focused == "settings.specPath";
             var ime = textFocused ? IMECompositionMode.On : IMECompositionMode.Off;
             if (Input.imeCompositionMode != ime) Input.imeCompositionMode = ime;
             GUI.matrix = savedMatrix;
