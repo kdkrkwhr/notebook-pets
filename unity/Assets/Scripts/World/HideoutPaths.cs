@@ -25,6 +25,20 @@ namespace NoteBuddy.UnityGame
             new Vector3(3.4f,4.05f,5.82f), new Vector3(5,4.15f,6f)
         };
 
+        // Use the same bank profile as the route solver. The stream is authored in +Z toward the viewer.
+        internal static Vector3 CreekPoint(float z, float across, float height)
+        {
+            for (int i = 1; i < Banks.Length; i++)
+            {
+                if (Banks[i].x < z && i < Banks.Length - 1) continue;
+                var a = Banks[i-1];
+                var b = Banks[i];
+                var bank = Vector3.Lerp(a, b, Mathf.InverseLerp(a.x, b.x, z));
+                return new Vector3(Mathf.LerpUnclamped(bank.y, bank.z, across), height, -bank.x);
+            }
+            return Vector3.zero;
+        }
+
         internal HideoutPaths(bool yard)
         {
             outside = yard;

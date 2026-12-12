@@ -21,6 +21,13 @@ namespace NoteBuddy.UnityGame
         private Mesh gridMesh, tileMesh;
         private Material furniturePaint, gridPaint, footprintPaint;
         private Action<HousingPlacement> onHousingDrop;
+        private MaterialPropertyBlock ghostTint;
+        private AtelierMotes landingDust;
+        private Transform landingFurniture;
+        private float landingAge, turnAge;
+        private bool turningFurniture;
+        private Vector3 landingScale, landingFloor, previewFloor;
+        private Quaternion turnFrom;
         private HousingPlacement selection;
         private Vector2 grabOffset, pressPixel;
         private bool validSelection, pressedInWorld, pickedOnPress, selectionChecked;
@@ -45,6 +52,7 @@ namespace NoteBuddy.UnityGame
             if (floorGrid != null) return;
             var asset = Resources.Load<TextAsset>("Hideout/HousingGrid");
             floorGrid = JsonUtility.FromJson<FloorGrid>(asset.text);
+            ghostTint = new MaterialPropertyBlock();
             furniturePaint = Scenery.Paint();
             gridPaint = Scenery.Paint();
             footprintPaint = Scenery.Paint();
@@ -53,7 +61,12 @@ namespace NoteBuddy.UnityGame
             gridPaint.SetColor("_Tint",new Color(.53f,.91f,.83f,.72f));
             footprintPaint.renderQueue = gridPaint.renderQueue + 1;
             var shape = new DungeonMesh();
-            shape.Block(Vector3.zero,.98f,.012f,.98f,Color.white);
+            shape.Block(Vector3.zero,.98f,.012f,.98f,new Color(1f,1f,1f,.58f));
+            foreach (int side in new[] { -1, 1 })
+            {
+                shape.Block(new Vector3(side*.49f,.012f,0), .035f,.018f,1,Color.white);
+                shape.Block(new Vector3(0,.012f,side*.49f), 1,.018f,.035f,Color.white);
+            }
             tileMesh = shape.Bake("배치 영역");
         }
 
@@ -115,6 +128,7 @@ namespace NoteBuddy.UnityGame
 
         private void RenderHousing()
         {
+            landingFurniture = null;
             if (furnitureRoot) { furnitureRoot.SetActive(false); Destroy(furnitureRoot); furnitureRoot = null; }
             furnitureViews.Clear();
             yardPaths.SetFurniture(FurnitureObstacles("yard"));
@@ -261,6 +275,9 @@ namespace NoteBuddy.UnityGame
         public void RotateHousing()
         {
             if (selection == null) return;
+            turnFrom = ghost.transform.localRotation;
+            turnAge = 0;
+            turningFurniture = ghost.activeSelf;
             selection.rotation = (selection.rotation + 90) % 360;
             AtelierAudio.Current?.TurnFurniture();
             grabOffset = Vector2.zero;
@@ -278,12 +295,12 @@ namespace NoteBuddy.UnityGame
             selectionChecked = true;
             var color = validSelection ? new Color(.30f,.93f,.68f,.66f) : new Color(.96f,.16f,.13f,.83f);
             footprintPaint.SetColor("_Tint",color);
-            var properties = new MaterialPropertyBlock();
-            properties.SetColor("_Tint",validSelection ? new Color(.88f,1f,.94f) : new Color(1f,.24f,.21f));
-            ghost.GetComponent<MeshRenderer>().SetPropertyBlock(properties);
+            ghostTint.SetColor("_Tint",validSelection ? new Color(.88f,1f,.94f) : new Color(1f,.24f,.21f));
+            ghost.GetComponent<MeshRenderer>().SetPropertyBlock(ghostTint);
             ghost.SetActive(true);
             tileView.SetActive(true);
             PoseFurniture(ghost.transform,selection,item);
+            previewFloor = ghost.transform.localPosition;
             var size = SizeOf(item,selection.rotation);
             tileView.transform.localPosition = ghost.transform.localPosition + Vector3.up*.080f;
             tileView.transform.localScale = new Vector3(size.x*Tile,1,size.y*Tile);
@@ -302,6 +319,77 @@ namespace NoteBuddy.UnityGame
                 hit = p;
             }
             return hit;
+        }
+
+        // Called only after an accepted drop. Reloading the same revision is silent.
+        internal void LandFurniture(HousingPlacement requested)
+        {
+            if (requested == null || housing?.placements == null || requested.zone != Zone) return;
+            foreach (var placed in housing.placements)
+            {
+                if (placed.zone != Zone || placed.itemId != requested.itemId ||
+                    placed.x != requested.x || placed.z != requested.z || placed.rotation != requested.rotation ||
+                    !furnitureViews.TryGetValue(placed.key, out var renderer)) continue;
+                landingFurniture = renderer.transform;
+                landingScale = landingFurniture.localScale;
+                landingFloor = landingFurniture.localPosition;
+                landingAge = 0;
+                if (!landingDust) landingDust = AtelierMotes.Create(transform, "Placement dust", 36);
+                AnimateHousing(0);
+                break;
+            }
+        }
+
+        private void AnimateHousing(float dt)
+        {
+            if (ghost && tileView && ghost.activeSelf && selection != null)
+            {
+                float pulse = .5f + .5f * Mathf.Sin(6f * Time.unscaledTime);
+                var tint = validSelection ? new Color(.30f,.93f,.68f,.68f) : new Color(.96f,.16f,.13f,.79f);
+                tint.a += pulse * .15f;
+                footprintPaint.SetColor("_Tint", tint);
+                if (turningFurniture)
+                {
+                    turnAge += dt;
+                    float t = Mathf.Clamp01(turnAge / .21f);
+                    ghost.transform.localRotation = Quaternion.Slerp(turnFrom, Quaternion.Euler(0,selection.rotation,0),
+                        Mathf.SmoothStep(0, 1, t));
+                    ghost.transform.localPosition = previewFloor + Vector3.up * (.13f * Mathf.Sin(Mathf.PI * t));
+                    if (t >= 1f) turningFurniture = false;
+                }
+            }
+            if (!landingFurniture) return;
+            const float contact = .125f;
+            float before = landingAge;
+            landingAge += dt;
+            if (before < contact && landingAge >= contact)
+            {
+                for (int i = 0; i < 14; i++)
+                {
+                    float angle = i * Mathf.PI / 7;
+                    var ray = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
+                    var point = landingFurniture.TransformPoint(ray * .46f);
+                    var here = transform.InverseTransformPoint(point);
+                    var outwards = transform.InverseTransformDirection(landingFurniture.TransformDirection(ray));
+                    landingDust.Emit(here + Vector3.up * .04f, outwards * .53f + Vector3.up * .25f,
+                        new Color(1f,.79f,.53f,.48f), .22f + .03f*(i%3), .42f + .04f*(i%4));
+                }
+            }
+            if (landingAge >= .58f)
+            {
+                landingFurniture.localPosition = landingFloor;
+                landingFurniture.localScale = landingScale;
+                landingFurniture = null;
+                return;
+            }
+            float fall = Mathf.Clamp01(landingAge / contact);
+            float after = Mathf.Max(0, landingAge - contact);
+            float rebound = Mathf.Exp(-10 * after);
+            float bounce = Mathf.Max(0, Mathf.Sin(24 * after)) * rebound;
+            float height = 1f - .14f * Mathf.Pow(fall, 4) * Mathf.Cos(29 * after) * rebound;
+            float side = 1f / Mathf.Sqrt(height);
+            landingFurniture.localPosition = landingFloor + Vector3.up * (.19f * (1 - fall*fall) + .095f * bounce);
+            landingFurniture.localScale = Vector3.Scale(landingScale, new Vector3(side, height, side));
         }
 
         private void UpdateHousing()
@@ -370,6 +458,7 @@ namespace NoteBuddy.UnityGame
             if (selection != null && furnitureViews.TryGetValue(selection.key,out var original) && original)
                 original.enabled = true;
             selection = null;
+            turningFurniture = false;
             selectionChecked = false;
             grabOffset = Vector2.zero;
             pressedInWorld = false;

@@ -100,6 +100,16 @@ namespace NoteBuddy.UnityGame
             }
             Require(AtelierDaylight.At(12).LanternGlow==0 && AtelierDaylight.At(18).LanternGlow>0 &&
                 AtelierDaylight.At(18).LanternGlow<AtelierDaylight.At(0).LanternGlow,"Evening lamp transition");
+            Require(AtelierDaylight.At(7).SunTint != AtelierDaylight.At(18.25f).SunTint &&
+                Quaternion.Angle(AtelierDaylight.At(7).SunOffset, AtelierDaylight.At(18.25f).SunOffset) > 30f,
+                "Dawn and golden hour need distinct directions and colors");
+            foreach (float h in new[] { 5f, 7f, 10f, 16.5f, 18.25f, 20f, 24f })
+            {
+                var before = AtelierDaylight.At(h-.002f);
+                var after = AtelierDaylight.At(h+.002f);
+                Require(Mathf.Abs(before.SunIntensity-after.SunIntensity) < .001f &&
+                    Quaternion.Angle(before.SunOffset, after.SunOffset)<.1f, "Discontinuous sunlight at " + h);
+            }
             village.SetDaylight(AtelierDaylight.At(12));
             string folder = Environment.GetEnvironmentVariable("NOTEBUDDY_VILLAGE_CAPTURES");
             if (!string.IsNullOrEmpty(folder))

@@ -24,6 +24,15 @@ namespace NoteBuddy.UnityGame
         private AtelierDaylight daylight;
         private Material beamMaterial, dustMaterial, aperture;
         private Color originalSunColor;
+        private Quaternion zoneSun;
+        private float originalShadow;
+        private ParticleSystem windowDust;
+        private bool atmosphereApplied;
+        private Color previousAmbient, previousFog;
+        private AmbientMode previousAmbientMode;
+        private bool previousFogEnabled;
+        private float previousDensity;
+        private FogMode previousFogMode;
         private float originalIntensity;
         private bool worldVisible, indoors, focusEnabled;
         private Vector3 focusPoint;
@@ -37,6 +46,8 @@ namespace NoteBuddy.UnityGame
             master.sun = sun;
             master.originalSunColor = sun.color;
             master.originalIntensity = sun.intensity;
+            master.originalShadow = sun.shadowStrength;
+            master.zoneSun = sun.transform.rotation;
             sun.GetUniversalAdditionalLightData().softShadowQuality = SoftShadowQuality.High;
             master.cameraData = view.GetUniversalAdditionalCameraData();
 
@@ -59,6 +70,7 @@ namespace NoteBuddy.UnityGame
         internal void SetZone(string zone, Transform room)
         {
             indoors = zone == "room";
+            zoneSun = sun.transform.rotation;
             if (indoors && room && !windowLight) BuildWindowLight(room);
             ApplySunlight();
         }
@@ -91,8 +103,12 @@ namespace NoteBuddy.UnityGame
             {
                 sun.color = originalSunColor;
                 sun.intensity = originalIntensity;
+                sun.transform.rotation = zoneSun;
+                sun.shadowStrength = originalShadow;
                 return;
             }
+            sun.transform.rotation = zoneSun * daylight.SunOffset;
+            sun.shadowStrength = daylight.ShadowStrength;
             sun.color = (indoors ? new Color(1f,.89f,.77f) : new Color(1f,.94f,.83f)) * daylight.SunTint;
             sun.intensity = (indoors ? 1.15f : 1.24f) * daylight.SunIntensity;
             if (colorGrade)
@@ -107,6 +123,12 @@ namespace NoteBuddy.UnityGame
                 var beam = daylight.WindowTint;
                 beam.a = daylight.WindowIntensity;
                 beamMaterial.SetColor("_BeamTint", beam);
+                if (windowDust)
+                {
+                    var main = windowDust.main;
+                    beam.a = Mathf.Min(1f, .78f * daylight.WindowIntensity);
+                    main.startColor = beam;
+                }
             }
         }
 
@@ -194,7 +216,7 @@ namespace NoteBuddy.UnityGame
             dust.transform.SetParent(windowLight.transform, false);
             dust.transform.localPosition = travel * .46f;
             dust.transform.localRotation = facing;
-            var particles = dust.AddComponent<ParticleSystem>();
+            var particles = windowDust = dust.AddComponent<ParticleSystem>();
             var main = particles.main;
             main.loop = true;
             main.prewarm = true;
@@ -228,6 +250,56 @@ namespace NoteBuddy.UnityGame
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             dust.SetActive(true);
+        }
+
+        // A preview, town encounter or transparent desktop can render in the same
+        // frame. Scope the global Unity render settings to this camera only.
+        private void OnEnable()
+        {
+            RenderPipelineManager.beginCameraRendering += BeginLighting;
+            RenderPipelineManager.endCameraRendering += EndLighting;
+        }
+
+        private void BeginLighting(ScriptableRenderContext context, Camera camera)
+        {
+            if (camera != view || !worldVisible || atmosphereApplied) return;
+            atmosphereApplied = true;
+            previousAmbientMode = RenderSettings.ambientMode;
+            previousAmbient = RenderSettings.ambientLight;
+            previousFogEnabled = RenderSettings.fog;
+            previousFog = RenderSettings.fogColor;
+            previousDensity = RenderSettings.fogDensity;
+            previousFogMode = RenderSettings.fogMode;
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = daylight.Ambient;
+            RenderSettings.fogColor = daylight.Mist;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogDensity = .0055f + .003f * daylight.Night;
+            RenderSettings.fog = !indoors;
+        }
+
+        private void EndLighting(ScriptableRenderContext context, Camera camera)
+        {
+            if (camera == view) RestoreLighting();
+        }
+
+        private void RestoreLighting()
+        {
+            if (!atmosphereApplied) return;
+            RenderSettings.ambientLight = previousAmbient;
+            RenderSettings.ambientMode = previousAmbientMode;
+            RenderSettings.fog = previousFogEnabled;
+            RenderSettings.fogColor = previousFog;
+            RenderSettings.fogMode = previousFogMode;
+            RenderSettings.fogDensity = previousDensity;
+            atmosphereApplied = false;
+        }
+
+        private void OnDisable()
+        {
+            RenderPipelineManager.beginCameraRendering -= BeginLighting;
+            RenderPipelineManager.endCameraRendering -= EndLighting;
+            RestoreLighting();
         }
 
         private void OnDestroy()

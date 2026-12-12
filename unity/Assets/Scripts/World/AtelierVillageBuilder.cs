@@ -17,6 +17,9 @@ namespace NoteBuddy.UnityGame
         private Mesh fleck;
         private Font font;
         private Light fountainLight;
+        private readonly System.Random ambience = new System.Random(816);
+        private AtelierMotes glints, fireflies;
+        private float night, sparkleDelay, fireflyDelay;
         private MeshRenderer plazaGlow;
         private static readonly Color Wood = C(120,84,63), Rail = C(181,133,89), Leaf = C(81,137,101),
             Brass = C(204,163,87), Cream = C(246,227,190), Stone = C(145,147,137), Aqua = C(107,177,174),
@@ -50,6 +53,8 @@ namespace NoteBuddy.UnityGame
         private void Construct(Scenery yard,HideoutPaths paths)
         {
             paint=StorybookScenery.Surface(StorybookScenery.Finish.Timber,owned);
+            glints = AtelierMotes.Create(transform, "Creek and fountain glints", 48);
+            fireflies = AtelierMotes.Create(transform, "Creek fireflies", 32, true);
             glow=new Material(Resources.Load<Shader>("Hideout/PetLit"));
             glow.SetColor("_BaseColor",new Color(.59f,1f,.97f)); owned.Add(glow);
             var spark=new DungeonMesh(); spark.Gem(Vector3.zero,.72f,1,.72f,Color.white);
@@ -403,10 +408,45 @@ namespace NoteBuddy.UnityGame
             sys.Play();
         }
 
+        private float Sample(float min, float max) => Mathf.Lerp(min, max, (float)ambience.NextDouble());
+
+        private void Update()
+        {
+            if (!glints) return;
+            float dt = Mathf.Min(Time.deltaTime, .1f);
+            sparkleDelay -= dt;
+            if (sparkleDelay <= 0)
+            {
+                sparkleDelay = Sample(.065f, .12f);
+                float z = Sample(-4.7f, 4.65f);
+                if (z < .85f || z > 1.75f)
+                {
+                    var water = HideoutPaths.CreekPoint(z, Sample(.17f, .83f), .025f);
+                    glints.Emit(water, Vector3.back * .065f, new Color(.69f, .94f, 1, .89f), Sample(.065f, .15f), Sample(.54f, .98f));
+                }
+                // Fine splashes in a ring where the upper bowl spills into the basin.
+                float a = Sample(0f, 2f * Mathf.PI);
+                var radial = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a));
+                var at = VillageLayout.Ground(VillageLayout.Fountain) + radial * Sample(.49f, .69f);
+                glints.Emit(at + Vector3.up * .44f, radial * .22f + Vector3.up * Sample(.21f, .5f),
+                    new Color(.55f, .91f, 1, .95f), Sample(.06f, .105f), .48f);
+            }
+            fireflyDelay -= dt;
+            if (night > .05f && fireflyDelay <= 0)
+            {
+                fireflyDelay = Sample(.12f, .23f);
+                float bank = ambience.Next(2) == 0 ? -.08f : 1.08f;
+                var point = HideoutPaths.CreekPoint(Sample(-4.5f, 4.5f), bank, Sample(.22f,.8f));
+                fireflies.Emit(point, new Vector3(Sample(-.1f, .1f), .09f, .04f),
+                    new Color(1f, .94f, .35f, night), Sample(.10f, .18f), Sample(2f, 4.25f));
+            }
+        }
+
         internal bool GroundHit(Ray ray,out RaycastHit hit) => ground.Raycast(ray,out hit,200f);
 
         internal void SetDaylight(AtelierDaylight value)
         {
+            night = value.Night;
             float glow = value.LanternGlow;
             foreach (var lamp in lamps)
             {

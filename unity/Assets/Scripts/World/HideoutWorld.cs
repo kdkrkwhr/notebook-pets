@@ -772,20 +772,38 @@ namespace NoteBuddy.UnityGame
         }
 
         internal Func<float> LightingHour = () => (float)DateTime.Now.TimeOfDay.TotalHours;
-        private float nextLightUpdate;
+        private static readonly float[] PreviewHours = { 7f, 12f, 18.25f, 23f };
+        private int previewHour = -1;
+        private float nextLightUpdate, lightTransition = -1f;
+        private AtelierDaylight daylight, previousLight;
+
+        internal void CycleDaylight()
+        {
+            previewHour = previewHour < PreviewHours.Length - 1 ? previewHour + 1 : -1;
+            previousLight = daylight;
+            lightTransition = Time.unscaledTime;
+            RefreshDaylight();
+        }
 
         private void RefreshDaylight()
         {
-            var lighting = AtelierDaylight.At(LightingHour());
-            visuals.SetDaylight(lighting);
-            if (village) village.SetDaylight(lighting);
-            nextLightUpdate = Time.unscaledTime + .5f;
+            var target = AtelierDaylight.At(previewHour < 0 ? LightingHour() : PreviewHours[previewHour]);
+            float t = (Time.unscaledTime - lightTransition) / .85f;
+            daylight = t >= 1 ? target : AtelierDaylight.Blend(previousLight, target, t);
+            visuals.SetDaylight(daylight);
+            if (village) village.SetDaylight(daylight);
+            nextLightUpdate = Time.unscaledTime + (t >= 1 ? .5f : 0);
         }
 
         private void Update()
         {
             if (!pet || Zone == null) return;
+            if (!desktop && Application.isFocused && Input.GetKeyDown(KeyCode.F6) &&
+                (PhotoActive || (!HousingEditing && !ActivityBlocked && !VillageConversationBusy &&
+                    (CanUseMovementKeys?.Invoke() ?? true))))
+                CycleDaylight();
             if (Time.unscaledTime >= nextLightUpdate) RefreshDaylight();
+            AnimateHousing(Mathf.Min(Time.unscaledDeltaTime, .1f));
             if (UpdatePhotoCapture()) return;
             if (evolution != null) { AdvanceEvolution(); return; }
             float dt = Mathf.Min(Time.deltaTime,.12f);

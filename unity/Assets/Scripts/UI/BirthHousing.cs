@@ -79,7 +79,11 @@ namespace NoteBuddy.UnityGame
                 SyncWallet(reply.housing.coins);
                 world.SetHousing(reply.housing);
                 if (!string.IsNullOrEmpty(reply.line)) housingMessage = reply.line;
-                if (reply.accepted && action == "place") AtelierAudio.Current?.PlaceFurniture();
+                if (reply.accepted && action == "place")
+                {
+                    world.LandFurniture(p);
+                    AtelierAudio.Current?.PlaceFurniture();
+                }
                 if (reply.accepted && action == "buy" && villageShop) boughtFurniture = true;
                 if (reply.accepted && action == "buy" && !villageShop)
                 {

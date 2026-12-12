@@ -79,20 +79,23 @@ namespace NoteBuddy.UnityGame
                 camera.aspect = (float)Width / Height;
                 for (int j = 0; j < 45; j++) yield return null;
                 if ((world.CurrentPosition - positions[i]).sqrMagnitude > .001f) throw new InvalidOperationException("Unexpected art-check spawn " + labels[i]);
+                Color ambient = RenderSettings.ambientLight, fog = RenderSettings.fogColor;
+                bool hadFog = RenderSettings.fog;
                 Capture(camera, dir, labels[i], report);
+                if (RenderSettings.fogColor != fog || RenderSettings.ambientLight != ambient || hadFog != RenderSettings.fog)
+                    throw new InvalidOperationException("The world camera leaked its environment to another camera.");
 #if !ATELIER_BASELINE
                 if (!world.TryEnterPhotoMode() || !world.PhotoActive) throw new InvalidOperationException("Cannot enter photo mode in " + labels[i]);
                 for (int j = 0; j < 30; j++) yield return null;
                 Capture(camera, dir, labels[i] + "-photo", report);
                 world.ExitPhotoMode();
-                if (i>0)
                 {
-                    foreach (var hour in new[]{18.25f,23f})
+                    foreach (var hour in new[]{7f,18.25f,23f})
                     {
                         world.LightingHour = () => hour;
                         float until = Time.realtimeSinceStartup + .7f;
                         while (Time.realtimeSinceStartup < until) yield return null;
-                        Capture(camera,dir,labels[i]+(hour<20f ? "-dusk" : "-night"),report);
+                        Capture(camera,dir,labels[i]+(hour<10f ? "-morning" : hour<20f ? "-dusk" : "-night"),report);
                     }
                     world.LightingHour = () => 12f;
                 }
