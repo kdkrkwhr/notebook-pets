@@ -1,6 +1,11 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -97,6 +102,121 @@ namespace NoteBuddy.UnityGame
             while (counter.Age < .74f) yield return null;
             counter.Sync(93);
             Require(counter.Value == 93 && !counter.Gained, $"Counter did not settle at {counter.Age} s: {counter.Value}");
+
+            string folder = Environment.GetEnvironmentVariable("NOTEBUDDY_POLISH_CAPTURES");
+            string report = null;
+            if (!string.IsNullOrEmpty(folder))
+            {
+                Directory.CreateDirectory(folder);
+                report = Path.Combine(folder, "timing.csv");
+                File.WriteAllText(report, "scene,width,height,median_ms,p95_ms,visible_renderers\n");
+            }
+            for (int i=0; i<3; i++)
+            {
+                var cycle = CheckScene(i, i == 0 ? folder : null, report);
+                while (cycle.MoveNext()) yield return null;
+            }
+        }
+
+        private static IEnumerator CheckScene(int pass, string folder, string report)
+        {
+            var scene = SceneManager.CreateScene("Polish checks " + pass);
+            var root = new GameObject("Disposable home");
+            SceneManager.MoveGameObjectToScene(root, scene);
+            var world = root.AddComponent<HideoutWorld>();
+            var bubble = root.AddComponent<PetSpeechBubbleUI>();
+            world.LightingHour = () => 12f;
+            world.CanWander = () => false;
+            world.Open(AtelierArtChecks.Recipe, null, "room", -.25f, 2.12f, null, "dragon", 1, "wind");
+            var camera = world.ViewCamera;
+            camera.aspect = 16f / 9;
+            bubble.Bind(camera, () => world.BubbleAnchorPosition);
+            var effects = root.GetComponentInChildren<PetCareEffects>();
+            var owner = new List<Object>();
+            var grade = camera.GetComponentInChildren<Volume>();
+            Require(grade && grade.profile != grade.sharedProfile, "Shared grade was modified");
+            owner.Add(grade.profile);
+            owner.AddRange(grade.profile.components);
+            yield return null;
+
+            var normalSize = camera.orthographicSize;
+            var start = world.CurrentPosition;
+            int commits = 0;
+            Require(world.BeginCare("pet", () => { commits++; world.FinishCare(true); }), "Cannot start petting");
+            for (int i=0; i<23; i++) yield return null;
+            Require(effects.ActiveCount(PetCareEffects.Symbol.Heart) > 0 && camera.orthographicSize < normalSize &&
+                world.CurrentPosition == start, "Petting lost hearts, framing or feet");
+            if (!string.IsNullOrEmpty(folder)) AtelierArtChecks.Capture(camera, folder, "pet", report);
+            for (int i=0; i<45; i++) yield return null;
+            Require(commits == 1 && !world.InteractionBusy, "Presentation changed the number of care requests");
+            bubble.Thinking();
+            for (int i=0; i<14; i++) yield return null;
+            if (!string.IsNullOrEmpty(folder)) AtelierArtChecks.Capture(camera, folder, "thinking", report);
+            bubble.Dismiss();
+
+            world.Open(AtelierArtChecks.Recipe, null, "yard", -.88f, 2.46f, null, "dragon", 1, "wind");
+            world.Open(AtelierArtChecks.Recipe, null, "room", -.25f, 2.12f, null, "dragon", 1, "wind");
+            var item = new HousingItem { id="oliver-writing-table", label="Check table", zone="room", width=2, depth=2, count=1 };
+            var placed = new HousingPlacement { key="placed", itemId="oliver-writing-table", zone="room", x=5, z=5, rotation=90 };
+            world.SetHousing(new HousingState { items = new[] { item }, placements = new[] { placed } });
+            var table = Array.Find(root.GetComponentsInChildren<MeshRenderer>(), r => r.name == "Check table");
+            Require(table && !root.GetComponentInChildren<AtelierMotes>(), "A saved table replayed its landing");
+            var rest = table.transform.localPosition;
+            var size = table.transform.localScale;
+            world.BeginHousingEdit(_ => { throw new InvalidOperationException("A preview saved a placement"); });
+            world.SelectHousingItem("table");
+            world.RotateHousing();
+            for (int i=0; i<7; i++) yield return null;
+            if (!string.IsNullOrEmpty(folder)) AtelierArtChecks.Capture(camera, folder, "rotate", report);
+            world.EndHousingEdit();
+            world.LandFurniture(placed);
+            Require(table.transform.localPosition.y > rest.y, "No anticipation on the table");
+            var dust = root.GetComponentInChildren<AtelierMotes>();
+            Require(dust && dust.name == "Placement dust", "Missing placement emitter");
+            var puff = dust.GetComponent<ParticleSystem>();
+            for (int frame=0; frame<60 && puff.particleCount == 0; frame++) yield return null;
+            Require(puff.particleCount > 0, $"No placement dust, table height {table.transform.localPosition.y-rest.y}");
+            if (!string.IsNullOrEmpty(folder)) AtelierArtChecks.Capture(camera, folder, "dust", report);
+            for (int frame=0; frame<60 && (table.transform.localPosition != rest ||
+                table.transform.localScale != size); frame++) yield return null;
+            Require(table.transform.localPosition == rest && table.transform.localScale == size,
+                "Furniture animation changed its final footprint");
+
+            var kinds = (PetCareEffects.Symbol[])Enum.GetValues(typeof(PetCareEffects.Symbol));
+            for (int cycle = 0; cycle < 120; cycle++)
+            {
+                foreach (var kind in kinds)
+                    if (kind != PetCareEffects.Symbol.Dot)
+                        effects.Emit(kind, world.BubbleAnchorPosition, camera);
+                effects.Step(.2f, camera);
+                if (cycle % 20 == 0) yield return null;
+            }
+            effects.Clear();
+            Require(effects.transform.childCount == kinds.Length - 1, "Unbounded emotion renderers");
+            foreach (var renderer in root.GetComponentsInChildren<ParticleSystemRenderer>(true))
+            {
+                owner.Add(renderer);
+                if (renderer.GetComponentInParent<AtelierMotes>() ||
+                    renderer.GetComponentInParent<PetCareEffects>() == effects)
+                    owner.Add(renderer.sharedMaterial);
+                if (renderer.GetComponentInParent<PetCareEffects>()) owner.Add(renderer.mesh);
+            }
+            int maxObjects = root.GetComponentsInChildren<Transform>(true).Length;
+            for (int i = 0; i < 12; i++)
+            {
+                Require(world.TryEnterPhotoMode(), "Photo loop refused entry");
+                world.AdjustPhotoCamera(new Vector2(12,4), .5f, -14);
+                for (int f=0; f<10 && world.PhotoRoll >= 0; f++) yield return null;
+                Require(world.PhotoRoll < 0 && world.PhotoRoll > -14, "Tilt did not interpolate");
+                world.ExitPhotoMode();
+            }
+            Require(root.GetComponentsInChildren<Transform>(true).Length == maxObjects,
+                "Photo mode retained additional scene objects");
+            var unload = SceneManager.UnloadSceneAsync(scene);
+            while (!unload.isDone) yield return null;
+            yield return null;
+            foreach (var itemRef in owner) Require(!itemRef, "Retained runtime asset: " + itemRef);
+            Debug.Log($"Polish pass {pass+1}: 1200 emissions, 12 photo entries, {owner.Count} tracked references released");
         }
     }
 }

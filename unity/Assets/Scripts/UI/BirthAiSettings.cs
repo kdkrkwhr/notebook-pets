@@ -10,35 +10,53 @@ namespace NoteBuddy.UnityGame
         private static string AiLabel(string key) => key == "codex" ? "Codex" : "Claude Code";
         private bool BasicMode => settings.mode != "ai";
 
-        private string ConnectionLabel(string key)
+        private bool basicGuideOpen;
+        private string checkedPath, checkedConnection;
+        private int probeGeneration;
+
+        private string ProfileStatus(string key)
         {
-            string state = settings.Profile(key).connectionStatus;
-            string text = state switch {
-                "ready" => GameLanguage.Text("사용 가능","Ready"),
-                "missing" => GameLanguage.Text("미설치","Not installed"),
-                "signed-out" => GameLanguage.Text("로그인 필요","Sign in"),
-                "error" => GameLanguage.Text("확인 실패","Check failed"),
-                _ => GameLanguage.Text("확인 중","Checking")
-            };
-            return AiLabel(key) + " · " + text;
+            var profile = settings.Profile(key);
+            if (settingsProvider == key)
+            {
+                string entered = (settingsPath ?? "").Trim();
+                if (checkedPath == entered && !string.IsNullOrEmpty(checkedConnection)) return checkedConnection;
+                if (entered != (profile.path ?? "")) return "edited";
+            }
+            return profile.connectionStatus;
         }
+
+        private static string ConnectionStatusText(string state) => state switch {
+            "ready" => GameLanguage.Text("사용 가능", "Ready"),
+            "missing" => GameLanguage.Text("미설치", "Not installed"),
+            "signed-out" => GameLanguage.Text("로그인 필요", "Sign in required"),
+            "error" => GameLanguage.Text("확인 실패", "Check failed"),
+            "edited" => GameLanguage.Text("확인 필요", "Not checked"),
+            _ => GameLanguage.Text("확인 중", "Checking")
+        };
 
         private async Task ProbeSavedProfile(string key)
         {
             AiProfile profile = settings.Profile(key);
+            int generation = probeGeneration;
             profile.connectionStatus = null;
             try
             {
                 var reply = await GameBridge.CallAsync(new GameRequest { op="check-ai", provider=key, cliPath=profile.path });
-                if (profile.connectionStatus == null) profile.connectionStatus = reply.connectionStatus ?? "error";
+                if (generation == probeGeneration && profile.connectionStatus == null)
+                    profile.connectionStatus = reply.connectionStatus ?? "error";
             }
-            catch (Exception) { if (profile.connectionStatus == null) profile.connectionStatus = "error"; }
+            catch (Exception)
+            {
+                if (generation == probeGeneration && profile.connectionStatus == null) profile.connectionStatus = "error";
+            }
         }
 
         private void EditProfile(string key)
         {
             AiProfile profile = settings.Profile(key);
             settingsProvider = key;
+            checkedPath = checkedConnection = null;
             settingsPath = profile.path;
             settingsModel = profile.model;
             settingsStatus = "";
@@ -47,6 +65,8 @@ namespace NoteBuddy.UnityGame
 
         private void OpenSettings()
         {
+            basicGuideOpen = false;
+            probeGeneration++;
             EditProfile(settings.active);
             settingsScroll = Vector2.zero;
             themePickerOpen = false;
@@ -99,7 +119,13 @@ namespace NoteBuddy.UnityGame
                 var reply = await GameBridge.CallAsync(new GameRequest { op = working, provider = settingsProvider,
                     cliPath = (settingsPath ?? "").Trim(), model = (settingsModel ?? "").Trim(), mode = basic ? "basic" : "ai" });
                 if (this == null) return;
-                if (check) settings.Profile(settingsProvider).connectionStatus = reply.connectionStatus ?? "error";
+                if (check)
+                {
+                    checkedPath = (settingsPath ?? "").Trim();
+                    checkedConnection = reply.connectionStatus ?? "error";
+                    var saved = settings.Profile(settingsProvider);
+                    if (checkedPath == (saved.path ?? "")) saved.connectionStatus = checkedConnection;
+                }
                 if (!reply.ok) throw new InvalidOperationException(reply.error);
                 if (check) settingsStatus = AiLabel(settingsProvider) + GameLanguage.Text(" 설치 및 로그인 확인 완료", " is installed and signed in.");
                 else

@@ -67,20 +67,7 @@ namespace NoteBuddy.UnityGame
             string note = world && !string.IsNullOrEmpty(world.LastPhotoMessage) ? world.LastPhotoMessage :
                 GameLanguage.Text("드래그 회전 · 휠 확대 · Q/E 기울기 · R 수평 · F9 저장 · H/Esc 복귀","Drag · Scroll · Q/E tilt · R level · F9 save · H/Esc exit");
             ink.Text(new Rect(1,180,inner-2,39),note,12,Dim,wrap:true);
-            Fill(new Rect(0,224,inner,1),Line);
-            ink.Text(new Rect(0,231,start-4,27),GameLanguage.Text("AI 연결","AI connection"),17,Forest,true);
-            if (Action("settings.basic",new Rect(start,228,right,29),GameLanguage.Text("기본 모드로 바로 시작하기","Start in Basic Mode"),selected:BasicMode))
-                _=ApplySettings(false,true);
-            float pair=(inner-6)/2;
-            if (Action("settings.claude",new Rect(0,262,pair,32),ConnectionLabel("claude"),selected:settingsProvider=="claude") && settingsProvider!="claude") EditProfile("claude");
-            if (Action("settings.codex",new Rect(pair+6,262,pair,32),ConnectionLabel("codex"),selected:settingsProvider=="codex") && settingsProvider!="codex") EditProfile("codex");
-            ink.Text(new Rect(0,302,inner,22),GameLanguage.Text("모델 ID · 비워 두면 CLI 기본 모델","Model ID · Leave blank for the CLI default"),13,Dim);
-            settingsModel=SettingField("settings.model",new Rect(0,326,inner,33),settingsModel,100);
-            ink.Text(new Rect(0,364,inner,23),GameLanguage.Text("CLI 실행 경로 · 비워 두면 자동 탐지","CLI executable · Leave blank to detect automatically"),13,Dim);
-            settingsPath=SettingField("settings.path",new Rect(0,389,inner,33),settingsPath,2000);
-            if (Action("settings.check",new Rect(0,432,pair,34),GameLanguage.Text("연결 확인","Check connection"))) _=ApplySettings(true);
-            if (Action("settings.save",new Rect(pair+6,432,pair,34),GameLanguage.Text("이 AI 사용하기","Use this AI"),primary:true)) _=ApplySettings(false);
-            ink.Text(new Rect(0,469,inner,44),settingsStatus,13,Dim,wrap:true);
+            DrawConnectionSettings(inner);
             var audio = AtelierAudio.Current;
             if (audio)
             {
@@ -100,6 +87,80 @@ namespace NoteBuddy.UnityGame
             if (!resetOpen && !IsBusy && Event.current.type==EventType.KeyDown && Event.current.keyCode==KeyCode.Escape)
             { settingsOpen=false; Event.current.Use(); }
             GUI.enabled=prev;
+        }
+
+        private void DrawConnectionSettings(float width)
+        {
+            Fill(new Rect(0, 218, width, 1), Line);
+            ink.Text(new Rect(0, 220, width*.45f, 27), GameLanguage.Text("AI 연결", "AI connection"), 17, Forest, true);
+            var mode = BasicMode ? GameLanguage.Text("기본 모드 이용 중", "Basic Mode active") :
+                AiLabel(settings.active) + GameLanguage.Text(" 사용 중", " selected");
+            ink.Text(new Rect(width*.45f, 220, width*.55f, 27), mode, 13, Green, true, anchor:TextAnchor.MiddleRight);
+
+            float pair = (width - 6) / 2;
+            ConnectionCard("claude", new Rect(0, 249, pair, 39));
+            ConnectionCard("codex", new Rect(pair+6, 249, pair, 39));
+            var basic = new Rect(0, 295, width-41, 34);
+            var guide = new Rect(width-35, 295, 35, 34);
+            if (Action("settings.basic", basic, GameLanguage.Text("기본 모드로 바로 시작하기", "Start in Basic Mode"), primary:true))
+                _ = ApplySettings(false, true);
+            if (Action("settings.basic.help", guide, "?", selected:basicGuideOpen)) basicGuideOpen = !basicGuideOpen;
+            bool showTip = basicGuideOpen || guide.Contains(Event.current.mousePosition) || basic.Contains(Event.current.mousePosition);
+            string hint = showTip
+                ? GameLanguage.Text("기본 모드 안내 · 그림 분석과 대화는 이 PC에서 처리해요. AI 설정과 기존 버디는 그대로 유지돼요.",
+                    "Basic Mode uses local picture analysis and dialogue. Your buddy and saved AI settings stay intact.")
+                : GameLanguage.Text("AI 설치나 로그인 없이 버디를 만들고 대화하고 모험할 수 있어요.",
+                    "Create a buddy, chat and explore without installing an AI tool or signing in.");
+            if (showTip) Fill(new Rect(0, 331, width, 33), Mint, 5);
+            ink.Text(new Rect(6, 330, width-12, 34), hint, 12, showTip ? Ink : Dim, wrap:true);
+
+            float left = Mathf.Min(135, width*.34f);
+            ink.Text(new Rect(1, 366, left-3, 30), GameLanguage.Text("모델 ID", "Model ID"), 13, Ink, true);
+            var model = new Rect(left, 366, width-left, 30);
+            settingsModel = SettingField("settings.model", model, settingsModel, 100);
+            EmptyHint("settings.model", model, settingsModel, GameLanguage.Text("CLI 기본 모델", "CLI default model"));
+            ink.Text(new Rect(1, 400, left-3, 30), GameLanguage.Text("CLI 실행 경로", "CLI executable"), 13, Ink, true);
+            var path = new Rect(left, 400, width-left, 30);
+            settingsPath = SettingField("settings.path", path, settingsPath, 2000);
+            EmptyHint("settings.path", path, settingsPath, GameLanguage.Text("자동 탐지", "Detect automatically"));
+            if (Action("settings.check", new Rect(0, 436, pair, 34), GameLanguage.Text("연결 확인", "Check connection")))
+                _ = ApplySettings(true);
+            if (Action("settings.save", new Rect(pair+6, 436, pair, 34), GameLanguage.Text("이 AI 사용하기", "Use this AI"),
+                primary:ProfileStatus(settingsProvider) == "ready")) _ = ApplySettings(false);
+            ink.Text(new Rect(0, 472, width, 43), settingsStatus, 13, Dim, wrap:true);
+        }
+
+        private void EmptyHint(string id, Rect field, string value, string hint)
+        {
+            if (string.IsNullOrEmpty(value) && GUI.GetNameOfFocusedControl() != id)
+                ink.Text(new Rect(field.x+9, field.y, field.width-18, field.height), hint, 13, Dim);
+        }
+
+        private void ConnectionCard(string key, Rect card)
+        {
+            string id = "settings." + key;
+            string state = ProfileStatus(key);
+            string label = ConnectionStatusText(state);
+            Register(id, card);
+            ObserveButtonLabel(id, AiLabel(key) + " · " + label);
+            bool selected = settingsProvider == key;
+            bool hover = card.Contains(Event.current.mousePosition) && GUI.enabled;
+            using var motion = motions.Button(id, card, GUI.enabled);
+            Frame(card, selected || hover ? Green : Line, hover ? NotebookTheme.Current.Hover : selected ? Mint : Snow, 7,
+                selected ? 1.8f : 1);
+            Color accent = state == "ready" ? Green : state == "signed-out" || state == "error" ? Amber : Dim;
+            bool compact = card.width < 211;
+            var title = compact ? new Rect(card.x+8,card.y+1,card.width-16,18) :
+                new Rect(card.x+10,card.y,card.width*.48f,card.height);
+            ink.Text(title, AiLabel(key), compact ? 12 : 14, Ink, true);
+            float badgeWidth = compact ? card.width-16 : Mathf.Min(card.width*.5f, 125);
+            var badge = new Rect(card.xMax-badgeWidth-8, compact ? card.y+19 : card.y+8, badgeWidth, compact ? 17 : 23);
+            Fill(badge, Color.Lerp(Paper, accent, .14f), badge.height*.5f);
+            Dot(badge.x+9, badge.center.y, 3f, accent);
+            ink.Text(new Rect(badge.x+13, badge.y, badge.width-16, badge.height), label, compact ? 11 : 12,
+                Ink, true, anchor:TextAnchor.MiddleCenter);
+            GUI.SetNextControlName(id);
+            if ((BookButton(card) || HudProbePressed(id, GUI.enabled)) && !selected) EditProfile(key);
         }
 
         private float VolumeSlider(string id, string label, float value, float y, float start, float width)

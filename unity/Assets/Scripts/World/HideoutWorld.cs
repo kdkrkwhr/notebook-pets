@@ -803,7 +803,8 @@ namespace NoteBuddy.UnityGame
                     (CanUseMovementKeys?.Invoke() ?? true))))
                 CycleDaylight();
             if (Time.unscaledTime >= nextLightUpdate) RefreshDaylight();
-            AnimateHousing(Mathf.Min(Time.unscaledDeltaTime, .1f));
+            // Furniture and its ParticleSystem must advance on the same simulation clock.
+            AnimateHousing(Mathf.Min(Time.deltaTime, .1f));
             if (UpdatePhotoCapture()) return;
             if (evolution != null) { AdvanceEvolution(); return; }
             float dt = Mathf.Min(Time.deltaTime,.12f);

@@ -246,7 +246,14 @@ namespace NoteBuddy.UnityGame
             await PressHud("settings.open");
             await ProbeUntil(() => settings.claude.connectionStatus == "missing" && settings.codex.connectionStatus == "missing");
             HudLabel("settings.basic");
+            HudLabel("settings.claude");
+            HudLabel("settings.codex");
+            HudExpect(ProfileStatus("claude") == "missing" && ProfileStatus("codex") == "missing" &&
+                controls["settings.basic"].yMax < Screen.height, "Missing CLI badges or offscreen Basic Mode action");
             await CaptureHud("settings");
+            await PressHud("settings.basic.help");
+            HudExpect(basicGuideOpen, "The Basic Mode guide did not open");
+            await CaptureHud("settings-guide");
             await PressHud("settings.basic");
             await ProbeUntil(() => !settingsOpen && !IsBusy && BasicMode);
             if (Array.IndexOf(args, "-notebuddy-photo-input") >= 0)

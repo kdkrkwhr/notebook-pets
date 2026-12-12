@@ -86,7 +86,7 @@ def exercise(player, output, photo, language, kind):
             (output / 'design.json').write_text(json.dumps(json.loads(model), indent=2), 'utf-8')
         check_commissions(player, profile, language, env)
         views = set()
-        for name in ('settings', 'original', 'draft-0', 'draft-90', 'draft-180', 'home'):
+        for name in ('settings', 'settings-guide', 'original', 'draft-0', 'draft-90', 'draft-180', 'home'):
             frame = images / (name + '.png')
             with Image.open(frame) as rendered:
                 assert rendered.size == (1920, 1080)

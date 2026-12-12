@@ -44,32 +44,50 @@ namespace NoteBuddy.UnityGame
             internal bool hasFlash;
             internal Color baseColor;
         }
-        private readonly List<Target> targets=new List<Target>();
-        private bool applied;
+        private readonly List<Target> targets = new List<Target>();
+        private readonly List<MeshRenderer> renderers = new List<MeshRenderer>();
+        private int count;
+        private static readonly int HitFlash = Shader.PropertyToID("_HitFlash");
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+
         internal void Apply(float strength)
         {
-            if(strength<=0)
+            if (strength <= 0)
             {
-                if(!applied) return;
-                foreach(var t in targets) if(t.renderer) t.renderer.SetPropertyBlock(t.original.isEmpty?null:t.original);
-                targets.Clear(); applied=false; return;
-            }
-            if(!applied)
-            {
-                applied=true;
-                foreach(var r in GetComponentsInChildren<MeshRenderer>())
+                for (int i = 0; i < count; i++)
                 {
-                    var mat=r.sharedMaterial;
-                    if(!mat || !mat.HasProperty("_BaseColor")) continue;
-                    var t=new Target{renderer=r,hasFlash=mat.HasProperty("_HitFlash"),baseColor=mat.GetColor("_BaseColor")};
-                    r.GetPropertyBlock(t.original); r.GetPropertyBlock(t.active);
-                    targets.Add(t);
+                    var t = targets[i];
+                    if (t.renderer) t.renderer.SetPropertyBlock(t.original.isEmpty ? null : t.original);
+                    t.renderer = null;
+                    t.active.Clear();
+                    t.original.Clear();
                 }
+                count = 0;
+                return;
             }
-            foreach(var t in targets)
+            if (count == 0)
             {
-                if(t.hasFlash) t.active.SetFloat("_HitFlash",Mathf.Clamp01(strength));
-                else t.active.SetColor("_BaseColor",Color.Lerp(t.baseColor,Color.white,strength));
+                GetComponentsInChildren(false, renderers);
+                foreach (var renderer in renderers)
+                {
+                    var mat = renderer.sharedMaterial;
+                    if (!mat || !mat.HasProperty(BaseColor)) continue;
+                    if (count == targets.Count) targets.Add(new Target());
+                    var t = targets[count++];
+                    t.renderer = renderer;
+                    t.hasFlash = mat.HasProperty(HitFlash);
+                    t.baseColor = mat.GetColor(BaseColor);
+                    renderer.GetPropertyBlock(t.original);
+                    renderer.GetPropertyBlock(t.active);
+                }
+                renderers.Clear();
+            }
+            for (int i = 0; i < count; i++)
+            {
+                var t = targets[i];
+                if (!t.renderer) continue;
+                if (t.hasFlash) t.active.SetFloat(HitFlash, Mathf.Clamp01(strength));
+                else t.active.SetColor(BaseColor, Color.Lerp(t.baseColor, Color.white, strength));
                 t.renderer.SetPropertyBlock(t.active);
             }
         }

@@ -15,6 +15,7 @@ namespace NoteBuddy.UnityGame
         private UniversalAdditionalCameraData cameraData;
         private Light sun;
         private Volume grade;
+        private VolumeProfile runtimeGrade;
         private ColorAdjustments colorGrade;
         private Vignette vignette;
         private float dayExposure, originalVignette;
@@ -57,10 +58,13 @@ namespace NoteBuddy.UnityGame
             master.grade.isGlobal = true;
             master.grade.priority = 10f;
             master.grade.sharedProfile = Resources.Load<VolumeProfile>("Hideout/AtelierGrade");
-            if (master.grade.profile.TryGet(out master.colorGrade))
+            // Volume.profile instantiates a private copy. Keep ownership even if the
+            // child with the Volume is destroyed before the camera.
+            master.runtimeGrade = master.grade.profile;
+            if (master.runtimeGrade.TryGet(out master.colorGrade))
                 master.dayExposure = master.colorGrade.postExposure.value;
-            if (!master.grade.profile.TryGet(out master.vignette))
-                master.vignette = master.grade.profile.Add<Vignette>();
+            if (!master.runtimeGrade.TryGet(out master.vignette))
+                master.vignette = master.runtimeGrade.Add<Vignette>();
             master.originalVignette = master.vignette.intensity.value;
             master.vignetteWasOverridden = master.vignette.intensity.overrideState;
             master.SetWorldVisible(true);
@@ -309,6 +313,12 @@ namespace NoteBuddy.UnityGame
             if (aperture) Destroy(aperture);
             if (beamMaterial) Destroy(beamMaterial);
             if (dustMaterial) Destroy(dustMaterial);
+            if (runtimeGrade)
+            {
+                if (grade) grade.profile = null;
+                foreach (var component in runtimeGrade.components) if (component) Destroy(component);
+                Destroy(runtimeGrade);
+            }
         }
     }
 }

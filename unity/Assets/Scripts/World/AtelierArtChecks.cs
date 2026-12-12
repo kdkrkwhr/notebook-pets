@@ -17,7 +17,7 @@ namespace NoteBuddy.UnityGame
     // Renders the actual gameplay camera offscreen; never injects keyboard or mouse input.
     public static class AtelierArtChecks
     {
-        private const string Recipe = "{\"gait\":\"biped\",\"parts\":[{\"name\":\"Body\",\"joint\":\"body\",\"shape\":\"oval\",\"color\":\"#95b7a6\",\"p\":[0,0.5,0],\"s\":[0.7,1,0.7]}],\"designSource\":\"modular-v1\",\"modular\":{\"baseBody\":\"ChibiBiped\",\"headPart\":\"BabyHorns\",\"backPart\":\"DragonWings\",\"tailPart\":\"DragonTail\",\"primaryColor\":\"#9EC5AB\",\"accentColor\":\"#F4CF91\",\"marking\":\"BellyPatch\",\"sourceSpecies\":\"dragon\",\"sourceElement\":\"wind\"}}";
+        internal const string Recipe = "{\"gait\":\"biped\",\"parts\":[{\"name\":\"Body\",\"joint\":\"body\",\"shape\":\"oval\",\"color\":\"#95b7a6\",\"p\":[0,0.5,0],\"s\":[0.7,1,0.7]}],\"designSource\":\"modular-v1\",\"modular\":{\"baseBody\":\"ChibiBiped\",\"headPart\":\"BabyHorns\",\"backPart\":\"DragonWings\",\"tailPart\":\"DragonTail\",\"primaryColor\":\"#9EC5AB\",\"accentColor\":\"#F4CF91\",\"marking\":\"BellyPatch\",\"sourceSpecies\":\"dragon\",\"sourceElement\":\"wind\"}}";
         private const int Width = 1920, Height = 1080;
         internal static bool Requested => Application.isBatchMode && Array.IndexOf(Environment.GetCommandLineArgs(), "-notebuddy-art-check") >= 0 &&
             !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NOTEBUDDY_UNITY_STORE")) &&
@@ -105,7 +105,7 @@ namespace NoteBuddy.UnityGame
             Debug.Log("Atelier art camera checks passed.");
         }
 
-        private static void Capture(Camera camera, string dir, string label, string report)
+        internal static void Capture(Camera camera, string dir, string label, string report)
         {
             var target = RenderTexture.GetTemporary(Width, Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             var prior = RenderTexture.active;
