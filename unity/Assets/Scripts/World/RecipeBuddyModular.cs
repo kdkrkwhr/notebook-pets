@@ -7,10 +7,11 @@ namespace NoteBuddy.UnityGame
     {
         private readonly Dictionary<string,List<Transform>> modulePieces = new Dictionary<string,List<Transform>>();
 
-        private Transform Sculpt(int layer, string name, string bone, Color color, Mesh mesh, Vector3 center)
+        private Transform Sculpt(int layer, string name, string bone, Color color, Mesh mesh, Vector3 center,
+                                 bool vertexPaint = false)
         {
             return BuildPart(new RecipePiece { Name=name, Bone=bone, Shape="sculpt", Color=color, Geometry=mesh,
-                Position=center, Size=Vector3.one, Rotation=Quaternion.identity },layer);
+                VertexPaint=vertexPaint, Position=center, Size=Vector3.one, Rotation=Quaternion.identity },layer);
         }
 
         private void BuildModular(int layer)
@@ -252,7 +253,7 @@ namespace NoteBuddy.UnityGame
                 {
                     Transform obj;
                     if (part.Mesh)
-                        obj = Sculpt(layer, id+" "+part.Name, bone, part.Color, part.Mesh, anchor+part.Center);
+                        obj = Sculpt(layer, id+" "+part.Name, bone, part.Color, part.Mesh, anchor+part.Center,part.VertexPaint);
                     else
                         obj = BabyPart(layer, id+" "+part.Name, bone, part.Color, anchor+part.Center,
                             part.Size, part.Shape, part.Roll, part.Yaw, part.Pitch);

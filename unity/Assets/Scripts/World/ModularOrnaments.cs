@@ -14,6 +14,7 @@ namespace NoteBuddy.UnityGame
             internal Vector3 Center, Size;
             internal float Roll, Yaw, Pitch;
             internal Mesh Mesh;
+            internal bool VertexPaint;
         }
 
         private static Vector3 V(float x,float y,float z) => new Vector3(x,y,z);
@@ -75,6 +76,45 @@ namespace NoteBuddy.UnityGame
             return points;
         }
 
+        // A rolled edge and a raised midrib keep the two sides readable from above and in profile.
+        // Sweep an elliptical cross section, sharing the root and tip so the blade stays closed.
+        internal static Mesh SproutBlade(Color pigment, Vector3 tip, float width)
+        {
+            const int rings = 20, sides = 24;
+            int last = (rings-1)*sides+1;
+            var vertices = new Vector3[last+1];
+            var colors = new Color32[last+1];
+            var triangles = new List<int>((last-1)*6);
+            Color sun = new Color32(255,235,153,255);
+            vertices[last] = tip;
+            colors[0] = pigment * .76f;
+            colors[last] = Color.Lerp(pigment,sun,.48f);
+            for (int i=1; i<rings; i++)
+            {
+                float t = i/(float)rings;
+                float radius = Mathf.Pow(Mathf.Sin(t*Mathf.PI),.72f);
+                for (int j=0; j<sides; j++)
+                {
+                    int a = 1+(i-1)*sides+j, b = 1+(i-1)*sides+(j+1)%sides;
+                    float angle = j*2f*Mathf.PI/sides;
+                    float across = Mathf.Cos(angle), face = Mathf.Sin(angle);
+                    float fold = 1f-Mathf.Abs(across);
+                    float lift = .012f + .033f*across + .016f*face + .011f*fold;
+                    vertices[a] = t*tip + radius*V(0,lift,width*across);
+                    var green = Color.Lerp(pigment,sun,.11f+.24f*t+.11f*across);
+                    colors[a] = Color.Lerp(green,sun,.54f*radius*Mathf.Pow(fold,10f));
+                    if (tip.x < 0) (a,b) = (b,a);
+                    if (i == 1) triangles.AddRange(new[]{0,a,b});
+                    if (i == rings-1) triangles.AddRange(new[]{a,last,b});
+                    else triangles.AddRange(new[]{a,a+sides,b,b,a+sides,b+sides});
+                }
+            }
+            var mesh = new Mesh { name = "Folded sprout", vertices = vertices, colors32 = colors };
+            mesh.SetTriangles(triangles,0);
+            mesh.RecalculateNormals();
+            return mesh;
+        }
+
         internal static IEnumerable<Part> Pieces(string id,Color main,Color accent)
         {
             var pearl = new Color32(255,240,213,255);
@@ -83,9 +123,11 @@ namespace NoteBuddy.UnityGame
             {
                 case "None": yield break;
                 case "SproutLeaf":
-                    yield return Sweep("stem",accent,new[]{V(0,-.055f,0),V(.008f,.064f,0),V(.04f,.155f,0)},.031f,.026f,.018f);
-                    yield return Oval("large leaf",accent,V(.107f,.158f,.008f),V(.146f,.28f,.071f),-50,shape:"Chibi petal");
-                    yield return Oval("small leaf",inner,V(-.076f,.118f,-.002f),V(.115f,.22f,.059f),58,shape:"Chibi petal");
+                    yield return Sweep("stem",accent,new[]{V(0,-.055f,0),V(.008f,.064f,0),V(.022f,.101f,0)},.031f,.026f,.018f);
+                    yield return new Part { Name="large leaf", Center=V(.018f,.097f,0), Color=Color.white,
+                        VertexPaint=true, Mesh=SproutBlade(accent,V(.328f,.146f,.116f),.119f) };
+                    yield return new Part { Name="small leaf", Center=V(.022f,.102f,0), Color=Color.white,
+                        VertexPaint=true, Mesh=SproutBlade(inner,V(-.288f,.095f,.051f),.096f) };
                     yield break;
                 case "Shell":
                     yield return Oval("dome",accent,V(0,-.06f,.10f),V(.69f,.60f,.36f),pitch:14);

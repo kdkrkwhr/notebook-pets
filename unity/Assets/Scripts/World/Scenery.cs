@@ -96,8 +96,10 @@ namespace NoteBuddy.UnityGame
                     var mesh = new Mesh { name = path };
                     owned.Add(mesh);
                     var positions = ReadVectors(reader, vertices);
+                    var normals = ReadVectors(reader, vertices);
+                    if (zone == "room") AtelierRoom.Arrange(path,positions,normals);
                     mesh.vertices = positions;
-                    mesh.normals = ReadVectors(reader, vertices);
+                    mesh.normals = normals;
                     var uvs = new Vector2[vertices];
                     for (int j = 0; j < vertices; j++)
                     {

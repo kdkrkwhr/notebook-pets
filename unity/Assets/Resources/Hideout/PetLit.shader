@@ -5,6 +5,7 @@ Shader "NoteBuddy/Buddy Toon"
         [MainColor] _BaseColor ("Recipe color", Color) = (1,1,1,1)
         _CoatAccent ("Coat marking color", Color) = (1,1,1,1)
         _VertexPigment ("Mesh pigment", Float) = 0
+        _Satin ("Satin finish", Range(0,1)) = 0
         _HitFlash ("Impact flash", Range(0,1)) = 0
         _CoatPattern ("Coat marking", Float) = 0
         _ReferenceCoat ("Reference markings", Float) = 0
@@ -25,6 +26,7 @@ Shader "NoteBuddy/Buddy Toon"
             half4 _CoatAccent;
             float _CoatPattern;
             float _VertexPigment;
+            float _Satin;
             float _HitFlash;
             float _ReferenceCoat;
             float _CoiledCoat;
@@ -130,6 +132,16 @@ Shader "NoteBuddy/Buddy Toon"
                 half softness = lerp(.14h,.035h,saturate(_ReferenceCoat)) * smoothstep(.12h, .52h, value) * saturate(chroma * 3.h);
                 half3 color = lerp(pigment, half3(1.h, .92h, .84h), softness) * light;
                 color += rim * (.025h + .06h * _BaseColor.rgb);
+                // Broad reflections describe the curved cheeks and leaf folds within a single toon band.
+                if (_Satin > 0.h)
+                {
+                    half3 halfDir = SafeNormalize(view + key.direction);
+                    half sheen = pow(saturate(dot(n,halfDir)), 16.h);
+                    half wrap = saturate(.55h*facing + .25h*n.y + .45h);
+                    half3 finish = color * lerp(half3(.68h,.74h,.80h),half3(1.08h,1.07h,1.04h),wrap);
+                    finish += (.115h * sheen * key.shadowAttenuation + .035h * rim) * light * smoothstep(.03h,.20h,value);
+                    color = lerp(color,finish,_Satin);
+                }
                 return half4(lerp(color,half3(1,1,1),saturate(_HitFlash)), 1);
             }
             ENDHLSL

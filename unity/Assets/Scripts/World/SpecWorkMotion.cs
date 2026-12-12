@@ -7,8 +7,9 @@ namespace NoteBuddy.UnityGame
     public sealed partial class HideoutWorld
     {
         // Project work is a temporary visit. Never save a station or an approach path as the home position.
-        private static readonly Vector2 DeskSpot = new Vector2(.30f,-1.34f);
-        private static readonly Vector2 BenchSpot = new Vector2(1.95f,.46f);
+        private static readonly Vector2 DeskSpot = AtelierRoom.OnFloor(new Vector2(.20f,-1.22f),AtelierRoom.Desk);
+        // Stand near the front corner so the brass gear doesn't hide the buddy's face.
+        private static readonly Vector2 BenchSpot = AtelierRoom.OnFloor(new Vector2(1.95f,1.08f),AtelierRoom.Chest);
         private static readonly Vector2 ShowSpot = new Vector2(-.05f,1.70f);
         private Vector2 workOrigin, workOrbit;
         private float workHeading, workZoom;
@@ -118,8 +119,8 @@ namespace NoteBuddy.UnityGame
                 }
                 else
                 {
-                    var toward = workProps.Surface-pet.transform.localPosition;
-                    pet.Animator.Face(toward-view.transform.forward*(building ? .16f : .26f),dt);
+                    var toward = workProps.Focus-pet.transform.localPosition;
+                    pet.Animator.Face(toward-view.transform.forward*(building ? .35f : .26f),dt);
                     pet.Animator.WorkAtTable(building,WorkSeconds);
                     if (building && Mathf.FloorToInt((WorkSeconds+.32f)*1.6f) != Mathf.FloorToInt((WorkSeconds+dt+.32f)*1.6f))
                         effects.Emit(PetCareEffects.Symbol.Spark,transform.TransformPoint(workProps.Surface),view,.13f);

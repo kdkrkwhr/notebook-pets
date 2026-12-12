@@ -216,8 +216,8 @@ namespace NoteBuddy.UnityGame
             fill.shadows = LightShadows.None;
             // Place bulbs below the two shades in the baked workshop. Both belong
             // to the window rig so they disappear in the yard and on the desktop.
-            readingLamp = Bulb("Bedside lamp", new Vector3(-1.40f, 1.61f, 2.32f), 4.8f);
-            deskLamp = Bulb("Writing lamp", new Vector3(1.37f, 1.55f, 2.2f), 3.2f);
+            readingLamp = Bulb("Bedside lamp", AtelierRoom.Bedside + new Vector3(-1.40f, 1.61f, 2.32f), 4.8f);
+            deskLamp = Bulb("Writing lamp", AtelierRoom.Desk + new Vector3(1.37f, 1.55f, 2.2f), 3.2f);
             BuildDust(travel, facing);
 
             Light Bulb(string label, Vector3 localPoint, float range)

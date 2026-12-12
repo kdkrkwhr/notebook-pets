@@ -135,12 +135,13 @@ namespace NoteBuddy.UnityGame
             // A dyer's rack on the empty wall right of the drawing. All pieces sit against the back wall.
             var p=new Planting(117);
             var m=p.hardscape;
-            m.Block(V(3.63f,1.90f,3.05f),1.08f,.075f,.31f,Bark);
+            var shelf = AtelierRoom.Shelf;
+            m.Block(shelf+V(3.63f,1.90f,3.05f),1.08f,.075f,.31f,Bark);
             foreach(float x in new[]{3.24f,3.98f})
-                m.Limb(V(x,1.71f,3.18f),V(x,1.87f,2.93f),.053f,.80f,Brass,5);
+                m.Limb(shelf+V(x,1.71f,3.18f),shelf+V(x,1.87f,2.93f),.053f,.80f,Brass,5);
             for(int i=0;i<3;i++)
             {
-                var foot=V(3.28f+i*.32f,1.94f,3.02f);
+                var foot=shelf+V(3.28f+i*.32f,1.94f,3.02f);
                 float h=i==1?.26f:.20f;
                 Color glaze=i==0?Ink(66,126,125):i==1?Ink(163,108,84):Ink(112,146,125);
                 m.Prism(foot+Vector3.up*h*.42f,.17f,h*.84f,.17f,glaze,9,1.06f);
@@ -151,7 +152,7 @@ namespace NoteBuddy.UnityGame
             // Sprigs tied to twine hang below the shelf in three uneven bunches.
             for(int i=0;i<3;i++)
             {
-                var peg=V(3.32f+.27f*i,1.89f,2.92f);
+                var peg=shelf+V(3.32f+.27f*i,1.89f,2.92f);
                 var tie=peg+V(.021f,-.10f-.035f*(i%2),-.015f);
                 m.Limb(peg,tie,.014f,.9f,Brass,4);
                 for(int j=0;j<4;j++)
@@ -163,7 +164,7 @@ namespace NoteBuddy.UnityGame
                 }
             }
             // A trailing pothos comes from the pot already on the top shelf.
-            p.Vine(V(-1.02f,2.58f,2.61f),V(-1.38f,1.91f,2.33f),8,false,true);
+            p.Vine(AtelierRoom.Bedside+V(-1.02f,2.58f,2.61f),AtelierRoom.Bedside+V(-1.38f,1.91f,2.33f),8,false,true);
             p.Render(parent,owned,timber,"Pigment shelf and dried herbs");
         }
 

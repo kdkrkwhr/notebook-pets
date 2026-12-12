@@ -120,8 +120,9 @@ namespace NoteBuddy.UnityGame
         {
             pixel = default;
             if (Zone != "room" || !view || !room || !room.MemoryFrame) return false;
-            pixel = view.WorldToScreenPoint(room.MemoryFrame.WorldCenter);
-            return true;
+            var point = view.WorldToScreenPoint(room.MemoryFrame.WorldCenter);
+            pixel = point;
+            return point.z > 0 && view.pixelRect.Contains(pixel) && room.MemoryFrame.Contains(view.ScreenPointToRay(pixel));
         }
 
         internal HousingPlacement PreviewHousingPlacement => ghost && ghost.activeSelf ? selection : null;
@@ -557,7 +558,7 @@ namespace NoteBuddy.UnityGame
             marker.SetActive(true);
         }
 
-        private void Pick(Vector2 pixel)
+        internal void Pick(Vector2 pixel)
         {
             var ray = view.ScreenPointToRay(pixel);
             var scene = Zone == "yard" ? yard : room;

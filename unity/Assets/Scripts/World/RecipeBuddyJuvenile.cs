@@ -6,7 +6,7 @@ namespace NoteBuddy.UnityGame
 {
     internal sealed partial class RecipeBuddy
     {
-        private const float JuvenileEyeHeight = 1.047f;
+        private static float JuvenileEyeHeight(string species) => species == "plant" ? 1.116f : 1.047f;
         private static readonly Vector3 BabyHeadCenter = new Vector3(0f, 1.055f, -.055f);
         private static readonly Vector3 BabyHeadSize = new Vector3(1.04f, .78f, .82f);
         private static readonly Vector3 BabyBodyCenter = new Vector3(0f, .455f, .025f);
@@ -99,17 +99,35 @@ namespace NoteBuddy.UnityGame
             Color ink = Color.Lerp(Ink, eyeColor, .16f);
             var iris = Color.Lerp(eyeColor, new Color32(139, 114, 163, 255), .57f);
             Color pink = Color.Lerp(new Color32(248, 151, 160, 255), face, .16f);
+            bool sprout = species == "plant";
+            float eyeHeight = JuvenileEyeHeight(species);
             foreach (int side in new[] { -1, 1 })
             {
                 float azimuth = side * 23f;
                 // The tangent normal of an ellipsoid differs slightly from its radial direction.
                 float yaw = -side * 19f;
-                var plane = Quaternion.Euler(0f, yaw, 0f);
-                var center = CheekSurface(azimuth, JuvenileEyeHeight);
+                // The upper cheek tilts out toward the overhead camera. Keep all five layers
+                // tangent to it, including the two glints that follow the pupil during a blink.
+                float pitch = sprout ? 15f : 0f;
+                var plane = Quaternion.Euler(pitch, yaw, 0f);
+                var center = CheekSurface(azimuth, eyeHeight);
                 string eye = side == -1 ? "Eye L " : "Eye R ";
                 void EyeLayer(string label, Color paint, Vector3 offset, Vector3 size)
                 {
-                    BabyPart(layer, eye + label, "body", paint, center + plane * offset, size, yaw: yaw);
+                    BabyPart(layer, eye + label, "body", paint, center + plane * offset, size, yaw: yaw, pitch: pitch);
+                }
+                if (sprout)
+                {
+                    var honey = Color.Lerp(eyeColor, new Color32(248,174,87,255), .57f);
+                    EyeLayer("rim", ink, new Vector3(0,0,-.006f), new Vector3(.202f,.237f,.064f));
+                    EyeLayer("iris", honey, new Vector3(0,-.013f,-.031f), new Vector3(.162f,.185f,.036f));
+                    EyeLayer("pupil", ink, new Vector3(-side*.004f,.012f,-.046f), new Vector3(.150f,.162f,.031f));
+                    EyeLayer("catchlight", Color.white, new Vector3(-.029f,.052f,-.062f), new Vector3(.064f,.066f,.021f));
+                    EyeLayer("spark", Pearl, new Vector3(.039f,-.039f,-.057f), new Vector3(.029f,.028f,.013f));
+                    BabyPart(layer, side < 0 ? "Left blush" : "Right blush", "body", pink,
+                        CheekSurface(side*41f,eyeHeight-.106f), new Vector3(.163f,.076f,.049f),
+                        roll: side*9f, yaw: -side*36f);
+                    continue;
                 }
                 EyeLayer("rim", ink, new Vector3(0f,0f,-.009f), new Vector3(.177f,.225f,.057f));
                 EyeLayer("iris", iris, new Vector3(0f,-.015f,-.032f), new Vector3(.145f,.177f,.032f));
@@ -129,8 +147,14 @@ namespace NoteBuddy.UnityGame
             }
             else
             {
-                var mouth = CheekSurface(0f,.924f) + Vector3.back * .009f;
-                BuildPart(new RecipePiece { Name = "Smile", Bone = "body", Shape = "stroke", Color = ink,
+                var mouth = CheekSurface(0f,eyeHeight-.123f) + Vector3.back * .009f;
+                if (sprout)
+                {
+                    var smile = new[] { new Vector3(-.062f,.017f,.003f), new Vector3(-.024f,-.009f,0),
+                        new Vector3(.019f,-.011f,0), new Vector3(.062f,.017f,.003f) };
+                    Sculpt(layer,"Smile","body",ink,BuddyGeometry.Stroke(smile,.012f,24,true),mouth);
+                }
+                else BuildPart(new RecipePiece { Name = "Smile", Bone = "body", Shape = "stroke", Color = ink,
                     Points = new[] { mouth + new Vector3(-.042f,.009f,.002f), mouth + Vector3.down * .006f,
                                      mouth + new Vector3(.042f,.009f,.002f) }, Radius = .009f }, layer);
                 if (species == "mammal" || Feature(drawing, "nose", "코끝", "콧") != null)
@@ -176,9 +200,19 @@ namespace NoteBuddy.UnityGame
             }
             if (tuft == null && species != "plant" && species != "bird" && species != "ghost") return;
             Color crest = tuft?.Color ?? (species == "plant" ? Color.Lerp(face,new Color32(96,166,99,255),.52f) : face);
+            if (species == "plant")
+            {
+                // Sweep back over the scalp to open the silhouette without changing normalized height.
+                var root = new Vector3(0,1.418f,.015f);
+                Sculpt(layer,"Crown bud","crest",Color.white,ModularOrnaments.SproutBlade(crest,
+                    new Vector3(.362f,.071f,.215f),.125f),root,true);
+                Sculpt(layer,"Side bud","crest",Color.white,ModularOrnaments.SproutBlade(Color.Lerp(crest,Pearl,.16f),
+                    new Vector3(-.312f,.055f,.154f),.112f),root,true);
+                return;
+            }
             BabyPart(layer, "Crown bud", "crest", crest, new Vector3(.047f,1.425f,.016f),
                 new Vector3(.131f,.219f,.114f), "Chibi petal", roll: -39f, pitch: 12f);
-            if (species == "plant" || species == "bird")
+            if (species == "bird")
                 BabyPart(layer, "Side bud", "crest", Color.Lerp(crest,Pearl,.23f), new Vector3(-.059f,1.41f,.023f),
                     new Vector3(.107f,.181f,.091f), "Chibi petal", roll: 56f, pitch: 8f);
         }

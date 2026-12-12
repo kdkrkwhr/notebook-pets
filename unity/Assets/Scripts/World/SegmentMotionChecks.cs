@@ -98,6 +98,23 @@ namespace NoteBuddy.UnityGame
                 Require(pet.Segments.SegmentCount == tailSegments, "Species tail for " + kind);
                 Require(pet.Hovers == (kind == "ghost" || kind == "fairy"), "Corrected species gait for " + kind);
                 Require(pet.Matches(sketch, kind, 1, null), "Original saved recipe identity for " + kind);
+                if (kind == "plant")
+                {
+                    var leaf = Part(pet,"Crown bud");
+                    var pair = Part(pet,"Side bud");
+                    var crown = leaf.GetComponent<MeshRenderer>().bounds;
+                    crown.Encapsulate(pair.GetComponent<MeshRenderer>().bounds);
+                    var skull = head.GetComponent<MeshRenderer>().bounds;
+                    Require(leaf.parent == pair.parent && leaf.parent.name == "crest" &&
+                            crown.size.x > skull.size.x * .58f && crown.size.z > .21f &&
+                            crown.Intersects(skull) && crown.max.y > skull.max.y + .04f,
+                        "Sprout needs two broad attached leaves on the moving crest");
+                    Require(Mathf.Abs(skull.size.y - .70f) < .01f && Mathf.Abs(pet.BodyHeight - 1.36f) < .001f,
+                        "Plant head and body retain their original world scale");
+                    Require(face.y > head.position.y + .035f && Mathf.Abs(face.y - pet.FaceHeight) < .009f &&
+                            Part(pet,"Eye L catchlight").GetComponent<MeshRenderer>().bounds.size.x > .048f,
+                        "The plant's eyes, gaze target and highlights must read from above");
+                }
                 pet.gameObject.SetActive(false);
                 UnityEngine.Object.Destroy(pet.gameObject);
             }

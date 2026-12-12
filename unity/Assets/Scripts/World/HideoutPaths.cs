@@ -62,12 +62,7 @@ namespace NoteBuddy.UnityGame
                 limits = new Vector4(-4.03f,4.02f,-2.85f,3.02f);
                 Door = new Vector2(-.25f,2.81f);
                 Spawn = new Vector2(-.25f,2.12f);
-                blocks = new[] {
-                    new Vector4(-4.03f,-1.64f,-2.85f,.50f), new Vector4(-1.65f,.30f,-2.85f,-2.13f),
-                    new Vector4(-1.76f,-1.06f,-2.68f,-1.95f), new Vector4(.52f,3.85f,-2.85f,-1.63f),
-                    new Vector4(1.59f,2.76f,-1.95f,-.82f), new Vector4(2.45f,4.02f,.05f,1.45f),
-                    new Vector4(3.11f,4.02f,-1.07f,-.1f)
-                };
+                blocks = AtelierRoom.Obstacles();
             }
         }
 

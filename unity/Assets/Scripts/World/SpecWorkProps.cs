@@ -14,6 +14,8 @@ namespace NoteBuddy.UnityGame
         private readonly Material paint;
         private bool building, showing;
         internal Vector3 Surface { get; private set; }
+        // Face the near corner of the cutting mat, leaving the gear clear of the eyes.
+        internal Vector3 Focus => building ? Surface + new Vector3(-.34f,0,-.40f) : Surface;
 
         internal SpecWorkProps(Transform parent, Material material)
         {
@@ -85,7 +87,8 @@ namespace NoteBuddy.UnityGame
         {
             building = phase == "executing_spec";
             showing = phase == "spec_ready" || phase == "execution_done";
-            Surface = building ? new Vector3(3.36f,.95f,-.76f) : new Vector3(1.27f,1.13f,2.04f);
+            Surface = building ? AtelierRoom.Chest + new Vector3(3.36f,.95f,-.76f)
+                               : AtelierRoom.Desk + new Vector3(1.27f,1.13f,2.04f);
             bench.gameObject.SetActive(building);
             wheel.gameObject.SetActive(building);
             book.gameObject.SetActive(!building && !showing);

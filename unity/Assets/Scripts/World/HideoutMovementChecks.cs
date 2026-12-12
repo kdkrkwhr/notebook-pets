@@ -144,11 +144,31 @@ namespace NoteBuddy.UnityGame
         private static void CheckSurfaces()
         {
             var room = new HideoutPaths(false);
+            // Sweep the previous save envelope, including the edges of the original furniture.
+            var previous = new[] {
+                new Vector4(-4.03f,-1.64f,-2.85f,.50f), new Vector4(-1.65f,.30f,-2.85f,-2.13f),
+                new Vector4(-1.76f,-1.06f,-2.68f,-1.95f), new Vector4(.52f,3.85f,-2.85f,-1.63f),
+                new Vector4(1.59f,2.76f,-1.95f,-.82f), new Vector4(2.45f,4.02f,.05f,1.45f),
+                new Vector4(3.11f,4.02f,-1.07f,-.1f)
+            };
+            int before = 0, after = 0;
+            for (int x=-403; x<=402; x+=5)
+            for (int z=-285; z<=302; z+=5)
+            {
+                var p = new Vector2(x*.01f,z*.01f);
+                bool open = room.Walkable(p);
+                if (open) after++;
+                if (Array.Exists(previous,b => p.x>=b.x && p.x<=b.y && p.y>=b.z && p.y<=b.w)) continue;
+                Require(open,"A previously accessible room coordinate is blocked at " + p);
+                before++;
+            }
+            Require(after > before*1.15f && after < before*1.25f,"The wider workshop needs a usable aisle");
+            Debug.Log($"Room floor samples: {before} to {after} walkable points");
             var at = room.Slide(new Vector2(0, 2.97f), new Vector2(.4f, .4f));
             Require(at.x > .398f && at.y <= 3.02f && room.Walkable(at), "Room wall tangent");
-            at = room.Slide(new Vector2(2.4f, .45f), new Vector2(.3f, .3f));
-            Require(at.x < 2.45f && at.y > .748f && room.Walkable(at), "Authored obstacle tangent");
-            var gap = new Vector2(3.03f, -.16f);
+            at = room.Slide(new Vector2(2.8f, .45f), new Vector2(.3f, .3f));
+            Require(at.x < 2.87f && at.y > .748f && room.Walkable(at), "Authored obstacle tangent");
+            var gap = new Vector2(3.43f, -.16f);
             Require(room.Visible(gap, room.Slide(gap, new Vector2(.98f, .85f))), "No shortcut between adjacent obstacles");
             room.SetFurniture(new[] { new Vector4(-.1f, .3f, 1f, 1.5f) });
             at = room.Slide(new Vector2(-.15f, 1.1f), new Vector2(.3f, .3f));
@@ -172,7 +192,12 @@ namespace NoteBuddy.UnityGame
         {
             var world = new GameObject("Movement check").AddComponent<HideoutWorld>();
             Vector2 saved = Vector2.zero;
-            world.Open(Recipe, null, "room", 0f, 1.9f, (zone, x, y) => saved = new Vector2(x, y));
+            world.Open(Recipe, Texture2D.whiteTexture, "room", 0f, 1.9f, (zone, x, y) => saved = new Vector2(x, y));
+            int opened = 0;
+            world.MemoryRequested += () => opened++;
+            Require(world.TryMemoryScreenPoint(out var pixel), "The relocated drawing is off screen or unpickable");
+            world.Pick(pixel);
+            Require(opened == 1, "The relocated drawing must open its memory book exactly once");
             const float dt = 1f / 60f;
             Vector2 old = world.CurrentPosition;
             for (int frame = 0; frame < 36; frame++)
@@ -197,18 +222,23 @@ namespace NoteBuddy.UnityGame
             for (int frame = 0; frame < 420 && !world.WorkArrived; frame++) world.StepSpecWork(dt);
             Require(world.WorkArrived && world.WorkWalkable && Vector2.Distance(old,world.CurrentPosition) > 1f,
                 "Writing station must be reachable");
+            var desk = world.CurrentPosition;
             world.PresentSpecWhenReady("spec_ready", false);
             for (int frame = 0; frame < 540 && !world.SpecPresented; frame++) world.StepSpecWork(dt);
             Require(world.SpecPresented && world.WorkWalkable, "Completed book must reach the camera");
             world.BeginSpecWork("executing_spec");
             for (int frame = 0; frame < 420 && !world.WorkArrived; frame++) world.StepSpecWork(dt);
             Require(world.WorkArrived && world.WorkWalkable && world.CurrentPosition.x > 1f, "Workbench approach");
+            var bench = world.CurrentPosition;
+            var room = new HideoutPaths(false);
+            Require(desk.y < -1.7f && bench.x > 2.2f && bench.y > .85f && room.Visible(desk,bench),
+                "Keep a clear aisle from the desk to the near side of the bench");
+            Debug.Log($"Work station route: desk {desk} to bench {bench}");
             world.SetActivityPaused(false);
             Require(world.CurrentPosition == old && saved == old && world.WorkPose == "", "Temporary work position leaked into the save");
             UnityEngine.Object.Destroy(world.gameObject);
-            var room = new HideoutPaths(false);
-            var blocked = new Vector2(.30f,-1.34f);
-            room.SetFurniture(new[] { new Vector4(-.1f,.6f,-1.66f,-.97f) });
+            var blocked = desk;
+            room.SetFurniture(new[] { new Vector4(desk.x-.4f,desk.x+.3f,desk.y-.32f,desk.y+.37f) });
             var detour = HideoutWorld.StationRoute(room,room.Spawn,blocked);
             Require(detour != null && detour.Count > 0 && !room.Walkable(blocked), "Blocked work station needs an alternate route");
             var last = room.Spawn;

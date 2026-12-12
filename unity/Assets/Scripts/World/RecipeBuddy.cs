@@ -178,7 +178,7 @@ namespace NoteBuddy.UnityGame
             var torso = FindGrowthJoint();
             FaceHeight = Mathf.Clamp((torso.RestBounds.center.y + torso.RestBounds.extents.y * .36f - all.min.y) * scale,
                 BodyHeight * .3f, BodyHeight * .93f);
-            if (legacyFigurine) FaceHeight = (JuvenileEyeHeight - all.min.y) * scale;
+            if (legacyFigurine) FaceHeight = (JuvenileEyeHeight(species) - all.min.y) * scale;
             if (modular != null) FaceHeight = (modular.EyeY-all.min.y)*scale;
             if (growthStage > 1) Grow(torso, all.size.y, layer);
             FeedingReach = Mathf.Clamp(all.extents.z * scale + .16f, .55f, 1.5f);
@@ -320,6 +320,7 @@ namespace NoteBuddy.UnityGame
         {
             public string Name, Bone, Shape;
             public Mesh Geometry;
+            public bool VertexPaint;
             public Color Color;
             public Vector3 Position, Size;
             public Quaternion Rotation;
@@ -370,9 +371,13 @@ namespace NoteBuddy.UnityGame
             var obj = new GameObject(piece.Name) { layer = layer };
             obj.transform.SetParent(joint.Bone, false);
             string hex = ColorUtility.ToHtmlStringRGB(piece.Color);
+            if (piece.VertexPaint) hex = "mesh:" + hex;
             if (!paints.TryGetValue(hex, out var paint))
             {
                 paint = enhancer.CreatePetMaterial(piece.Color, growthStage == 1 || modular != null);
+                if (piece.VertexPaint) paint.SetFloat("_VertexPigment",1f);
+                if (speciesKey == "plant" && !aiDesign && (growthStage == 1 || modular != null))
+                    paint.SetFloat("_Satin",1f);
                 if (modular != null) paint.SetFloat("_OutlinePixels", .72f);
                 paints.Add(hex, paint);
                 owned.Add(paint);
