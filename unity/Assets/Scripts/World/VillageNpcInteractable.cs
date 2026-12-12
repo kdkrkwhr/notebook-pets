@@ -10,7 +10,11 @@ namespace NoteBuddy.UnityGame
         private RecipeBuddy actor;
         private BoxCollider pickArea;
         private CanvasGroup prompt;
-        private Text caption;
+        private Text caption, actionText;
+        private PetBalloonPaper paper;
+        private RectTransform key;
+        private float promptAge;
+        private bool showingLine;
         private Camera promptView;
         private float promptHeight;
         private VillageRole role;
@@ -25,6 +29,7 @@ namespace NoteBuddy.UnityGame
         internal VillageRole Role => role;
         internal Vector2 Position => position;
         internal bool HasActor => actor;
+        internal Vector3 Feet => transform.localPosition + (actor ? actor.transform.localPosition : Vector3.zero);
         internal string Title => GameLanguage.Text(Korean[(int)role],English[(int)role]);
         private static readonly string[] Korean={"목수 토리","재봉사 루나","대장 브람","촌장 올리버","마을 게시판","차원문"};
         private static readonly string[] English={"Tori the Carpenter","Luna the Tailor","Captain Bram","Mayor Oliver","Notice Board","Dungeon Portal"};
@@ -93,30 +98,65 @@ namespace NoteBuddy.UnityGame
             actor.SetGround(Vector3.up * VillageLayout.PavingRise(position), VillageLayout.Normal(position.x));
         }
 
-        private void MakePrompt(Font font,float height)
+        private void MakePrompt(Font font, float height)
         {
-            var node=new GameObject("Talk prompt",typeof(RectTransform),typeof(Canvas),typeof(CanvasGroup));
-            var rect=(RectTransform)node.transform;rect.SetParent(transform,false);rect.localPosition=Vector3.up*height;
-            rect.sizeDelta=new Vector2(230,58);rect.localScale=Vector3.one*.008f;
-            node.GetComponent<Canvas>().renderMode=RenderMode.WorldSpace;node.GetComponent<Canvas>().sortingOrder=30;
-            prompt=node.GetComponent<CanvasGroup>();prompt.alpha=0;prompt.blocksRaycasts=false;prompt.interactable=false;
-            var paper=new GameObject("Paper",typeof(RectTransform),typeof(CanvasRenderer),typeof(Image)).GetComponent<Image>();
-            Stretch(paper.rectTransform,rect);paper.color=new Color(.14f,.19f,.16f,.98f);paper.raycastTarget=false;
-            caption=new GameObject("Caption",typeof(RectTransform),typeof(CanvasRenderer),typeof(Text)).GetComponent<Text>();
-            Stretch(caption.rectTransform,rect);caption.font=font;caption.fontSize=22;
-            caption.rectTransform.offsetMin=new Vector2(12,5);
-            caption.rectTransform.offsetMax=new Vector2(-12,-5);
-            caption.horizontalOverflow=HorizontalWrapMode.Wrap;
-            caption.color=new Color(1,.94f,.78f);caption.alignment=TextAnchor.MiddleCenter;caption.raycastTarget=false;
-            caption.resizeTextForBestFit=true;caption.resizeTextMinSize=13;caption.resizeTextMaxSize=22;
-            promptHeight=height;
+            var node = new GameObject("Talk prompt", typeof(RectTransform), typeof(Canvas), typeof(CanvasGroup));
+            var rect = (RectTransform)node.transform;
+            rect.SetParent(transform, false);
+            var canvas = node.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.sortingOrder = 30;
+            prompt = node.GetComponent<CanvasGroup>();
+            prompt.alpha = 0;
+            prompt.blocksRaycasts = prompt.interactable = false;
+            promptHeight = height;
+            // Layout at double resolution for crisp glyphs at 1080p, including Hangul.
+            paper = Add<PetBalloonPaper>("Paper", rect);
+            paper.Style = PetBalloonPaper.Finish.Parchment;
+            caption = Label("Caption", rect, 46, new Color32(60,35,21,255));
+            var keycap = Add<PetBalloonPaper>("Keycap", rect);
+            keycap.Style = PetBalloonPaper.Finish.Keycap;
+            key = keycap.rectTransform;
+            key.anchorMin = key.anchorMax = Vector2.one * .5f;
+            key.sizeDelta = new Vector2(59, 56);
+            key.anchoredPosition = new Vector2(-57,-30);
+            var letter = Label("Shortcut", key, 39, new Color32(255,247,218,255));
+            letter.rectTransform.anchoredPosition = Vector2.up * 2;
+            actionText = Label("Action", rect, 39, new Color32(106,57,26,255));
+            var action = actionText.rectTransform;
+            action.anchorMin = action.anchorMax = Vector2.one * .5f;
+            action.sizeDelta = new Vector2(121, 62);
+            action.anchoredPosition = new Vector2(40,-29);
+            letter.text = "F";
             node.SetActive(false);
-        }
 
-        private static void Stretch(RectTransform child,RectTransform parent)
-        {
-            child.SetParent(parent,false);child.anchorMin=Vector2.zero;child.anchorMax=Vector2.one;
-            child.offsetMin=Vector2.zero;child.offsetMax=Vector2.zero;
+            T Add<T>(string label, RectTransform parent) where T : Graphic
+            {
+                var graphic = new GameObject(label, typeof(RectTransform), typeof(CanvasRenderer), typeof(T)).GetComponent<T>();
+                graphic.raycastTarget = false;
+                var child = graphic.rectTransform;
+                child.SetParent(parent, false);
+                child.anchorMin = Vector2.zero;
+                child.anchorMax = Vector2.one;
+                child.offsetMin = child.offsetMax = Vector2.zero;
+                return graphic;
+            }
+
+            Text Label(string label, RectTransform parent, int size, Color color)
+            {
+                var text = Add<Text>(label, parent);
+                text.font = font;
+                text.fontSize = size;
+                text.fontStyle = FontStyle.Bold;
+                text.color = color;
+                text.supportRichText = false;
+                text.alignment = TextAnchor.MiddleCenter;
+                text.resizeTextForBestFit = true;
+                text.resizeTextMinSize = 24;
+                text.resizeTextMaxSize = size;
+                text.horizontalOverflow = HorizontalWrapMode.Wrap;
+                return text;
+            }
         }
 
         internal bool Hit(Ray ray,out float distance)
@@ -189,42 +229,57 @@ namespace NoteBuddy.UnityGame
                 if(near || greeting>0) actor.Animator.Face(new Vector3(player.x-position.x,0,position.y-player.y),dt);
                 actor.Pose(dt,Vector3.zero);
             }
-            greeting=Mathf.Max(0,greeting-dt);
-            float alpha=Mathf.MoveTowards(prompt.alpha,near||greeting>0?1:0,dt*5.5f);
-            prompt.alpha=alpha;
-            if(alpha<=0) { if(prompt.gameObject.activeSelf) prompt.gameObject.SetActive(false); return; }
-            if(!prompt.gameObject.activeSelf) prompt.gameObject.SetActive(true);
-            promptView=camera;
-            bool speaking=greeting>0 && HasActor;
-            string text=speaking?line:Title+"\n"+(HasActor?GameLanguage.Text("[F] 대화","[F] Talk"):GameLanguage.Text("[F] 열기","[F] Open"));
-            if(caption.text!=text) caption.text=text;
+            greeting = Mathf.Max(0, greeting-dt);
+            bool visible = near || greeting > 0;
+            bool speaking = greeting > 0 && HasActor;
+            bool entering = visible && (prompt.alpha <= 0f || showingLine != speaking);
+            prompt.alpha = Mathf.MoveTowards(prompt.alpha, visible ? 1f : 0f, dt*8f);
+            if (prompt.alpha <= 0)
+            {
+                if (prompt.gameObject.activeSelf) prompt.gameObject.SetActive(false);
+                return;
+            }
+            if (!prompt.gameObject.activeSelf) prompt.gameObject.SetActive(true);
+            promptView = camera;
+            promptAge = entering ? 0 : promptAge + dt;
+            // Keep the departing text in place until the fade completes.
+            if (!visible) return;
+            if (entering)
+            {
+                showingLine = speaking;
+                key.gameObject.SetActive(!speaking);
+                actionText.gameObject.SetActive(!speaking);
+                caption.rectTransform.offsetMin = new Vector2(32, speaking ? 14 : 75);
+                caption.rectTransform.offsetMax = new Vector2(-32, -10);
+            }
+            caption.text = speaking ? line : Title;
+            actionText.text = HasActor ? GameLanguage.Text("대화","Talk") : GameLanguage.Text("열기","Open");
         }
 
         private void LateUpdate()
         {
             if (!promptView || !prompt || !prompt.gameObject.activeSelf) return;
-            var rect=(RectTransform)prompt.transform;
-            rect.rotation=promptView.transform.rotation;
-            var anchor=transform.position+Vector3.up*promptHeight;
-            if (greeting<=0 || !HasActor)
-            {
-                rect.position=anchor;
-                rect.localScale=Vector3.one*.008f;
-                rect.sizeDelta=new Vector2(230,58);
-                return;
-            }
-            // Project the caption after the camera moves. Its paper and glyphs share a plane
-            // just inside the camera, in front of every piece of village geometry and every emote.
-            const float unit=.0014f;
-            float width=Mathf.Min(450f,.85f*promptView.aspect/unit);
-            float halfWidth=width*unit/(2f*promptView.aspect);
-            var viewport=promptView.WorldToViewportPoint(anchor);
-            viewport.x=Mathf.Clamp(viewport.x,halfWidth+.025f,.975f-halfWidth);
-            viewport.y=Mathf.Clamp(viewport.y,.83f,.90f);
-            viewport.z=promptView.nearClipPlane+.25f;
-            rect.position=promptView.ViewportToWorldPoint(viewport);
-            rect.localScale=Vector3.one*(unit*2f*promptView.orthographicSize);
-            rect.sizeDelta=new Vector2(width,100);
+            // Keep the paper on a camera-facing plane. Only its anchor lives in the
+            // world, so a roof, portal, character or lantern can never cover the type.
+            var rect = (RectTransform)prompt.transform;
+            var anchor = transform.position + Vector3.up*promptHeight;
+            var point = promptView.WorldToViewportPoint(anchor);
+            float aspect = Mathf.Max(.25f, promptView.aspect);
+            float scale = AtelierMotion.Bounce(promptAge, showingLine ? .14f : .35f);
+            float unit = (showingLine ? .00062f : .00052f) * scale;
+            float width = showingLine ? 1050 : GameLanguage.English ? 510 : 366;
+            float height = showingLine ? 208 : 158;
+            // Cap the full overshoot to keep even narrow windows inside the safe area.
+            width = Mathf.Min(width, .83f * aspect / (showingLine ? .00066f : .00058f));
+            rect.sizeDelta = new Vector2(width, height);
+            float margin = width * unit * .5f + .026f * aspect;
+            float x = Mathf.Clamp(point.x, margin / aspect, 1 - margin / aspect);
+            float y = showingLine ? Mathf.Clamp(point.y, .815f, .836f) :
+                Mathf.Clamp(point.y + .022f, .26f, .816f);
+            var center = promptView.ViewportToWorldPoint(new Vector3(x,y,promptView.nearClipPlane+.25f));
+            rect.SetPositionAndRotation(center, promptView.transform.rotation);
+            rect.localScale = Vector3.one * (unit * 2f * promptView.orthographicSize);
+            paper.SetTail((point.x-x) * aspect / unit, true);
         }
 
         internal void Stroll(float dt)

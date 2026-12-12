@@ -272,12 +272,15 @@ namespace NoteBuddy.UnityGame
     // Both the border and its tail use the same canvas mesh, with no generated texture to retain.
     internal sealed class PetBalloonPaper : Graphic
     {
+        internal enum Finish { Notebook, Parchment, Keycap }
+        internal Finish Style { get; set; }
         private float tailX;
         private bool above;
 
         public void SetTail(float x, bool bubbleAbove)
         {
-            x = Mathf.Clamp(x, rectTransform.rect.xMin + 17, rectTransform.rect.xMax - 17);
+            float inset = Style == Finish.Parchment ? 47f : 17f;
+            x = Mathf.Clamp(x, rectTransform.rect.xMin + inset, rectTransform.rect.xMax - inset);
             if (Mathf.Abs(tailX - x) < .25f && above == bubbleAbove) return;
             tailX = x;
             above = bubbleAbove;
@@ -287,6 +290,27 @@ namespace NoteBuddy.UnityGame
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
+            if (Style != Finish.Notebook)
+            {
+                bool key = Style == Finish.Keycap;
+                var body = rectTransform.rect;
+                var shade = body;
+                shade.y -= key ? 4 : 7;
+                float radius = key ? 12 : 32;
+                float tip = key ? 0 : 20;
+                DrawPaper(mesh, shade, radius, tip, new Color32(57,29,12,135));
+                DrawPaper(mesh, body, radius, tip, new Color32(95,53,25,255));
+                body.min += Vector2.one * 4;
+                body.max -= Vector2.one * 4;
+                DrawPaper(mesh, body, radius-4, key ? 0 : 17, new Color32(240,184,100,255));
+                body.yMax -= 3;
+                body.yMin += key ? 1 : 5;
+                body.xMin += 3;
+                body.xMax -= 3;
+                DrawPaper(mesh, body, radius-7, key ? 0 : 16,
+                    key ? new Color32(115,63,29,255) : new Color32(255,246,213,255));
+                return;
+            }
             DrawPaper(mesh, rectTransform.rect, 12, 9, BookInk.Forest);
             var inner = rectTransform.rect;
             inner.min += Vector2.one * 1.5f;
@@ -296,13 +320,16 @@ namespace NoteBuddy.UnityGame
 
         private void DrawPaper(VertexHelper mesh, Rect rect, float radius, float tip, Color color)
         {
-            int first = mesh.currentVertCount;
-            float edge = above ? rect.yMin : rect.yMax;
-            float outward = above ? -1 : 1;
-            mesh.AddVert(new Vector2(tailX - tip, edge - outward * 2), color, Vector2.zero);
-            mesh.AddVert(new Vector2(tailX, edge + outward * tip), color, Vector2.zero);
-            mesh.AddVert(new Vector2(tailX + tip, edge - outward * 2), color, Vector2.zero);
-            mesh.AddTriangle(first, first + 1, first + 2);
+            if (tip > 0)
+            {
+                int first = mesh.currentVertCount;
+                float edge = above ? rect.yMin : rect.yMax;
+                float outward = above ? -1 : 1;
+                mesh.AddVert(new Vector2(tailX - tip, edge - outward * 2), color, Vector2.zero);
+                mesh.AddVert(new Vector2(tailX, edge + outward * tip), color, Vector2.zero);
+                mesh.AddVert(new Vector2(tailX + tip, edge - outward * 2), color, Vector2.zero);
+                mesh.AddTriangle(first, first + 1, first + 2);
+            }
             int center = mesh.currentVertCount;
             mesh.AddVert(rect.center, color, Vector2.zero);
             for (int corner = 0; corner < 4; corner++)

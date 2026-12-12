@@ -212,6 +212,40 @@ namespace NoteBuddy.UnityGame
                 events.Add(role);
                 if (openPanel && (int)role<(int)VillageRole.Board) world.SetActivityPaused(true);
             };
+            bool initialEnglish = GameLanguage.English;
+            var tailor = village.Targets[(int)VillageRole.Tailor];
+            Open(Approach(tailor));
+            var plaque = tailor.GetComponentInChildren<CanvasGroup>(true);
+            var title = plaque.transform.Find("Caption").GetComponent<Text>();
+            var shortcut = plaque.transform.Find("Keycap/Shortcut").GetComponent<Text>();
+            var actionLabel = plaque.transform.Find("Action").GetComponent<Text>();
+            float lowScale = float.MaxValue, highScale = 0;
+            for (int f=0; f<16; f++)
+            {
+                yield return null;
+                if (plaque.alpha <= 0) continue;
+                lowScale = Mathf.Min(lowScale, plaque.transform.localScale.x);
+                highScale = Mathf.Max(highScale, plaque.transform.localScale.x);
+            }
+            Require(lowScale < highScale*.85f && highScale > plaque.transform.localScale.x*1.02f,
+                "Prompt did not spring into view");
+            foreach (bool english in new[] { false, true })
+            {
+                GameLanguage.SetEnglish(english);
+                for (int i=0; i<3; i++) yield return null;
+                Require(title.text == tailor.Title && shortcut.text == "F" && shortcut.isActiveAndEnabled &&
+                    actionLabel.text == (english ? "Talk" : "대화") && !plaque.blocksRaycasts && plaque.alpha == 1f,
+                    "Incorrect village interaction label");
+                if (!string.IsNullOrEmpty(folder))
+                    Capture(world.ViewCamera, Path.Combine(folder, english ? "luna-en.png" : "luna-ko.png"));
+            }
+            world.ViewCamera.aspect = .62f;
+            for (int f=0; f<5; f++) yield return null;
+            var cornersOnScreen = new Vector3[4];
+            ((RectTransform)plaque.transform).GetWorldCorners(cornersOnScreen);
+            Require(cornersOnScreen.All(p => OnScreen(world.ViewCamera.WorldToViewportPoint(p))),
+                "The key prompt clipped in a portrait window");
+            GameLanguage.SetEnglish(initialEnglish);
             var recommended=GameLanguage.Text("빨간 목도리","Red Scarf");
             world.UpdateVillageContext(7, true, true, true, recommended);
             foreach (var site in village.Targets)
@@ -240,6 +274,18 @@ namespace NoteBuddy.UnityGame
                     var cam=world.ViewCamera;
                     var a=cam.WorldToViewportPoint(buddy.transform.position+Vector3.up*buddy.FaceHeight);
                     var b=cam.WorldToViewportPoint(npc.transform.position+Vector3.up*npc.FaceHeight);
+                    foreach (var lamp in VillageLayout.Lamps)
+                    {
+                        var basePoint = VillageLayout.Ground(lamp);
+                        var foot = cam.WorldToViewportPoint(basePoint);
+                        var cap = cam.WorldToViewportPoint(basePoint+Vector3.up*2.28f);
+                        foreach (var face in new[] { a, b })
+                        {
+                            float gap = Mathf.Abs(face.x - cap.x)*2*cam.orthographicSize*cam.aspect;
+                            Require(foot.z >= face.z || cap.y < face.y-.03f || foot.y > face.y+.03f || gap > .57f,
+                                $"A lantern blocks a speaker at {site.Role} ({lamp}, gap {gap})");
+                        }
+                    }
                     var corners = new Vector3[4];
                     caption.rectTransform.GetWorldCorners(corners);
                     Require(OnScreen(a) && OnScreen(b) && Mathf.Abs(a.x-b.x)>.17f &&
@@ -276,8 +322,13 @@ namespace NoteBuddy.UnityGame
                         world.SetActivityPaused(false);
                     }
                     for (int i=0;i<48;i++) yield return null;
-                    Require(events.Count==(site.Role==VillageRole.Mayor?2:1) && !world.VillageConversationBusy && caption.text.Contains("[F]"),
+                    Require(events.Count==(site.Role==VillageRole.Mayor?2:1) && !world.VillageConversationBusy,
                         "Farewell reopened a service at " + site.Role);
+                    var key = caption.transform.parent.Find("Keycap/Shortcut").GetComponent<Text>();
+                    var label = caption.transform.parent.Find("Action").GetComponent<Text>();
+                    Require(caption.text == site.Title && key.isActiveAndEnabled && key.text == "F" &&
+                        label.isActiveAndEnabled && label.text == GameLanguage.Text("대화","Talk"),
+                        "Interaction hint did not return after farewell at " + site.Role);
                 }
             }
 

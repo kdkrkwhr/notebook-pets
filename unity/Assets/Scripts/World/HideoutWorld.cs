@@ -29,7 +29,8 @@ namespace NoteBuddy.UnityGame
         private InteractionJuiceController juice;
         private Vector3 cameraFocus, focusVelocity;
         private Vector2 orbitTarget, orbitVelocity;
-        private float sizeVelocity;
+        private float sizeVelocity, turnVelocity, liftVelocity;
+        private Vector2 conversationAngle;
         private bool hasCameraPose;
         internal bool InVillage => Zone == "yard" && location.x > 8.1f && !desktop;
         internal event Action<VillageRole> VillageRequested;
@@ -313,7 +314,7 @@ namespace NoteBuddy.UnityGame
             {
                 orbitVelocity = Vector2.zero;
                 focusVelocity = Vector3.zero;
-                sizeVelocity = 0;
+                sizeVelocity = turnVelocity = liftVelocity = 0;
             }
             else if (cameraStep > 0f)
             {
@@ -332,36 +333,39 @@ namespace NoteBuddy.UnityGame
             float shotTurn = 0, shotLift = 0;
             if (speakingSite && outside)
             {
-                var between = VillageLayout.Ground(speakingSite.Position) - pet.transform.localPosition;
+                var between = speakingSite.Feet - pet.transform.localPosition;
                 focus = pet.transform.localPosition + between*.5f + Vector3.up*Mathf.Max(1.15f, pet.BodyHeight*.55f);
-                size = Mathf.Max(2.35f, pet.BodyHeight*.65f+.9f, (between.magnitude*.5f+1.7f)/Mathf.Max(.25f,view.aspect));
-                // Show the pair in profile, favouring the open space in front of the market stalls.
-                var side = Vector3.Cross(Vector3.up, between).normalized;
-                if (side.z > .001f || (Mathf.Abs(side.z) <= .001f && side.x < 0)) side = -side;
-                shotTurn = Mathf.DeltaAngle(yaw*Mathf.Rad2Deg, Mathf.Atan2(side.x,-side.z)*Mathf.Rad2Deg);
-                shotLift = .43f-elevation;
+                size = Mathf.Max(2.35f, Mathf.Max(pet.BodyHeight*.65f+.9f, (between.magnitude*.5f+1.7f)/Mathf.Max(.25f,view.aspect)));
+                shotTurn = conversationAngle.x;
+                shotLift = conversationAngle.y-elevation;
             }
-            else if (chatCloseup > 0 || (carePhase == CarePhase.Performing && (food || careAction == "pet")))
+            else if (chatCloseup > 0 || carePhase == CarePhase.Performing)
             {
                 // Frame the face and the dish together. Orthographic size is the lens here.
                 bool meal = carePhase == CarePhase.Performing && food;
                 focus = pet.transform.localPosition + Vector3.up * (pet.BodyHeight * .57f + .26f);
+                bool play = carePhase == CarePhase.Performing && careAction == "play";
                 if (meal) focus += Place(mealLocation - location, 0f) * .3f;
-                size = Mathf.Min(size, Mathf.Max(meal ? 2.95f : 2.48f, pet.BodyHeight * 1.12f + .68f,
-                    (meal ? 1.62f : 1.28f) / Mathf.Max(view.aspect, .25f)));
+                if (play) focus += Vector3.up * .23f;
+                float roomForAction = play ? 3.2f : meal ? 2.95f : 2.48f;
+                size = Mathf.Min(size, Mathf.Max(roomForAction, Mathf.Max(pet.BodyHeight * 1.12f + .68f,
+                    (meal ? 1.62f : 1.28f) / Mathf.Max(view.aspect, .25f))));
                 shotLift = .36f - elevation;
             }
-            float blend = hasCameraPose ? 1f-Mathf.Exp(-cameraStep*6f) : 1f;
-            conversationTurn = Mathf.Lerp(conversationTurn,shotTurn,blend);
-            conversationLift = Mathf.Lerp(conversationLift,shotLift,blend);
+            // Optical zoom is orthographic. Keep the near plane clear of all
+            // foreground geometry throughout the transition.
             if (!hasCameraPose)
             {
+                conversationTurn = shotTurn;
+                conversationLift = shotLift;
                 cameraFocus = focus;
                 view.orthographicSize = size;
             }
             else if (cameraStep > 0f)
             {
                 float ease = speakingSite ? .19f : .24f;
+                conversationTurn = Mathf.SmoothDampAngle(conversationTurn, shotTurn, ref turnVelocity, ease, 980f, cameraStep);
+                conversationLift = Mathf.SmoothDamp(conversationLift, shotLift, ref liftVelocity, ease, 7f, cameraStep);
                 cameraFocus = Vector3.SmoothDamp(cameraFocus, focus, ref focusVelocity, ease, 80f, cameraStep);
                 view.orthographicSize = Mathf.SmoothDamp(view.orthographicSize, size, ref sizeVelocity,
                     ease, 36f, cameraStep);
@@ -369,7 +373,7 @@ namespace NoteBuddy.UnityGame
             hasCameraPose=true; focus=cameraFocus;
             float angle=yaw+conversationTurn*Mathf.Deg2Rad, height=elevation+conversationLift;
             var offset = new Vector3(Mathf.Sin(angle)*Mathf.Cos(height),Mathf.Sin(height),-Mathf.Cos(angle)*Mathf.Cos(height));
-            view.transform.position = focus + offset * (speakingSite ? 4.6f : HomeCameraDistance);
+            view.transform.position = focus + offset * HomeCameraDistance;
             view.transform.LookAt(focus);
         }
 
@@ -621,6 +625,7 @@ namespace NoteBuddy.UnityGame
         private void PresentVillageLine(VillageNpcInteractable site, string text, bool openService, bool celebrate)
         {
             speakingSite=site;
+            conversationAngle = VillageFraming.Choose(pet.transform.localPosition, site.Feet, yaw);
             openServiceAfterGreeting=openService;
             greetingTime=openService ? 2.6f : 2.85f;
             site.Say(text, greetingTime, celebrate);
