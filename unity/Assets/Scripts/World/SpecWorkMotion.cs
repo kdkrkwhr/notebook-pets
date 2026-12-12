@@ -121,9 +121,11 @@ namespace NoteBuddy.UnityGame
                 {
                     var toward = workProps.Focus-pet.transform.localPosition;
                     pet.Animator.Face(toward-view.transform.forward*(building ? .35f : .26f),dt);
-                    pet.Animator.WorkAtTable(building,WorkSeconds);
-                    if (building && Mathf.FloorToInt((WorkSeconds+.32f)*1.6f) != Mathf.FloorToInt((WorkSeconds+dt+.32f)*1.6f))
-                        effects.Emit(PetCareEffects.Symbol.Spark,transform.TransformPoint(workProps.Surface),view,.13f);
+                    var stroke = workProps.MoveTool(WorkSeconds + dt);
+                    var eyes = pet.transform.localPosition + Vector3.up * (pet.FaceHeight + pet.Animator.HeightAboveGround);
+                    pet.Animator.WorkAtTable(building, WorkSeconds + dt, stroke, eyes, toward);
+                    if (building && SpecWorkProps.Clicked(WorkSeconds, WorkSeconds + dt))
+                        effects.Emit(PetCareEffects.Symbol.Spark,transform.TransformPoint(stroke.Target),view);
                 }
                 WorkSeconds += dt;
             }
@@ -132,8 +134,9 @@ namespace NoteBuddy.UnityGame
             if (!pet.Hovers && pet.Animator.StridePhase < lastStride && velocity.sqrMagnitude > .001f)
                 AtelierAudio.Current?.Footstep(Paths.FootstepSurface(location));
             CameraPose();
-            workProps.Animate(WorkSeconds, pet.transform.localPosition, pet.BodyHeight, pet.Animator.HeightAboveGround,
-                view.transform.forward);
+            if (Presenting)
+                workProps.Present(WorkSeconds, pet.transform.localPosition, pet.BodyHeight, pet.Animator.HeightAboveGround,
+                    view.transform.forward);
             effects.Step(dt,view);
         }
 
@@ -165,6 +168,7 @@ namespace NoteBuddy.UnityGame
             WorkPose = "";
             WorkSeconds = 0;
             pet.Animator.ResetFacing(workHeading);
+            pet.Pose(0, Vector3.zero);
             orbitTarget = workOrbit;
             yaw = workOrbit.x;
             elevation = workOrbit.y;

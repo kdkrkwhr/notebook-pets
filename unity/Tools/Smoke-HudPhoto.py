@@ -7,6 +7,7 @@ from contextlib import closing
 import hashlib
 import os
 from pathlib import Path
+import shutil
 import sqlite3
 import subprocess
 import tempfile
@@ -64,7 +65,7 @@ def run_on_private_desktop(command, cwd, environment, timeout):
         desktop.CloseDesktop()
 
 
-def run(player, output, language):
+def run(player, output, language, work_reel=False):
     token = uuid.uuid4().hex
     with tempfile.TemporaryDirectory(prefix="notebuddy-hud-") as temp:
         profile = Path(temp)
@@ -76,10 +77,18 @@ def run(player, output, language):
         command = [str(player), "-force-d3d11", "-screen-fullscreen", "0", "-popupwindow",
                    "-screen-width", "1920", "-screen-height", "1080", "-notebuddy-lab",
                    "-notebuddy-hud-check", f"-notebuddy-check-{language}", "-logFile", str(log)]
-        code = run_on_private_desktop(command, player.parent, env, 240)
+        record = ["-notebuddy-work-reel"] if work_reel else []
+        code = run_on_private_desktop(command + record, player.parent, env, 240)
         text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
         if code or f"Packaged HUD and photo checks passed ({language})." not in text:
             raise RuntimeError(f"{language} player failed (exit {code}). See {log}")
+        if work_reel:
+            for station, phase in (("desk", "generating_spec"), ("bench", "executing_spec")):
+                folder = shots / f"{station}-{language}"
+                times = (folder / "times.csv").read_text(encoding="utf-8-sig").splitlines()
+                if not any(f",{phase}," in entry for entry in times) or len(times) != len(list(folder.glob("*.jpg"))):
+                    raise RuntimeError(f"Incomplete workshop recording in {folder}")
+                shutil.copytree(folder, output / folder.name)
         restart_log = output / f"theme-restart-{language}.log"
         restart = [*command[:-1], str(restart_log), "-notebuddy-theme-resume"]
         code = run_on_private_desktop(restart, player.parent, env, 90)
@@ -87,6 +96,8 @@ def run(player, output, language):
             raise RuntimeError(f"{language} theme was not restored on restart. See {restart_log}")
         files = [f"{screen}-{language}.png" for screen in
                  ("home", "settings", "themes", "settings-lower", "photo", "desk", "present", "bench", "birth")]
+        if work_reel:
+            files.extend([f"hat-desk-{language}.png", f"hat-bench-{language}.png"])
         if language == "en":
             files.extend(["journal-en.png", "album-en.png"])
         hashes = set()
@@ -118,12 +129,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--player", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--work-reel", action="store_true", help="Keep the timed desk and workbench frames")
     args = parser.parse_args()
     player = args.player.resolve(strict=True)
     output = args.out.resolve()
     output.mkdir(parents=True, exist_ok=True)
     for language in ("en", "ko"):
-        run(player, output, language)
+        run(player, output, language, args.work_reel)
 
 
 if __name__ == "__main__":

@@ -328,6 +328,7 @@ namespace NoteBuddy.UnityGame
 
         private async Task CheckWorkshopHud(string language)
         {
+            bool reel = Array.IndexOf(Environment.GetCommandLineArgs(), "-notebuddy-work-reel") >= 0;
             if (world.Zone == "yard") await PressHud("door");
             hudStep = "pick the workshop drawing";
             await ProbeUntil(() => world.Zone == "room" && InteractionFree && !IsBusy && !world.InteractionBusy);
@@ -349,24 +350,28 @@ namespace NoteBuddy.UnityGame
                 hudStep = "walk to the desk";
                 world.LightingHour = () => 12f;
                 world.BeginSpecWork("generating_spec");
-                await ProbeUntil(() => world.WorkArrived && world.WorkSeconds > 1.25f);
+                var writing = reel ? RecordWork("desk-" + language) : Task.CompletedTask;
+                await ProbeUntil(() => world.WorkArrived && world.WorkSeconds > (reel ? 3.65f : 1.25f));
                 var desk = world.CurrentPosition;
                 HudExpect(world.WorkWalkable && desk.y < -1.7f, "Could not reach the writing desk.");
                 await CaptureHud("desk-" + language);
                 world.PresentSpecWhenReady("spec_ready", false);
                 await ProbeUntil(() => world.SpecPresented);
+                await writing;
                 HudExpect(world.WorkWalkable && world.WorkPose == "spec_ready", "Book presentation failed.");
                 await CaptureHud("present-" + language);
 
                 hudStep = "walk to the workbench";
                 world.LightingHour = () => 23f;
                 world.BeginSpecWork("executing_spec");
-                await ProbeUntil(() => world.WorkArrived && world.WorkSeconds > 1.25f);
+                var building = reel ? RecordWork("bench-" + language) : Task.CompletedTask;
+                await ProbeUntil(() => world.WorkArrived && world.WorkSeconds > (reel ? 3.65f : 1.25f));
                 var bench = world.CurrentPosition;
                 HudExpect(world.WorkWalkable && bench.x > 2.2f && bench.y > .85f, "Could not reach the workbench.");
                 await CaptureHud("bench-" + language);
                 world.PresentSpecWhenReady("execution_done", false);
                 await ProbeUntil(() => world.SpecPresented);
+                await building;
                 HudExpect(world.WorkWalkable && world.WorkPose == "execution_done", "Result presentation failed.");
                 Debug.Log($"Workshop route ({language}) from {origin} via desk {desk}, bench {bench} to {world.CurrentPosition}.");
             }
@@ -376,8 +381,84 @@ namespace NoteBuddy.UnityGame
                 world.SetActivityPaused(false);
             }
             HudExpect(world.WorkPose.Length == 0 && world.CurrentPosition == origin, "Work changed the home position.");
+            // Simulate losing the pending request at the desk and mid-press.
+            // The first tap after each interruption must work without waiting for a flourish.
+            foreach (string phase in new[] { "generating_spec", "executing_spec" })
+            {
+                hudStep = "interrupt " + phase;
+                bool desk = phase == "generating_spec";
+                world.SetActivityPaused(true);
+                try
+                {
+                    world.LightingHour = () => desk ? 12f : 23f;
+                    if (reel) world.SetEquipment(new[] { "traveler-hat" });
+                    world.BeginSpecWork(phase);
+                    await ProbeUntil(() => world.WorkArrived && world.WorkSeconds > (desk ? .69f : .94f));
+                    if (reel) await CaptureHud((desk ? "hat-desk-" : "hat-bench-") + language);
+                }
+                finally
+                {
+                    world.LightingHour = hour;
+                    world.SetActivityPaused(false);
+                    if (reel) world.SetEquipment(null);
+                }
+                HudExpect(!world.InteractionBusy && world.WorkPose.Length == 0 && world.CurrentPosition == origin,
+                    "Work still owns the controls after an interruption.");
+                if (desk)
+                {
+                    HudExpect(world.TryMemoryScreenPoint(out pixel), "The camera did not return to the drawing.");
+                    world.Pick(pixel);
+                    await ProbeUntil(() => adventurePanel == "memories" && !memoryLoading);
+                    await PressHud("memories.home");
+                    await ProbeUntil(() => !AdventureOpen && !IsBusy);
+                }
+            }
             await PressHud("door");
             await ProbeUntil(() => world.Zone == "yard" && !world.InteractionBusy && !IsBusy);
+            Debug.Log($"Workshop interruptions released the drawing and door ({language}).");
+        }
+
+        // Optional footage for the temporary, token-checked HUD lab. Use the live
+        // backbuffer and its clock, including the walk in and the hand-off.
+        private Task RecordWork(string name)
+        {
+            var done = new TaskCompletionSource<bool>();
+            StartCoroutine(RecordWorkFrames(Directory.CreateDirectory(Path.Combine(hudDirectory, name)).FullName, done));
+            return done.Task;
+        }
+
+        private IEnumerator RecordWorkFrames(string path, TaskCompletionSource<bool> done)
+        {
+            var frame = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+            var end = new WaitForEndOfFrame();
+            var start = Time.unscaledTimeAsDouble;
+            var times = new List<string>();
+            try
+            {
+                while (!world.SpecPresented && Time.unscaledTimeAsDouble - start < 18)
+                {
+                    yield return end;
+                    var target = RenderTexture.active;
+                    try
+                    {
+                        RenderTexture.active = null;
+                        frame.ReadPixels(new Rect(0, 0, frame.width, frame.height), 0, 0, false);
+                        File.WriteAllBytes(Path.Combine(path, $"{times.Count:D4}.jpg"), frame.EncodeToJPG(94));
+                        long ms = (long)Math.Round(1000 * (Time.unscaledTimeAsDouble - start));
+                        times.Add($"{ms},{world.WorkPose},{Mathf.RoundToInt(world.WorkSeconds * 1000)}");
+                    }
+                    catch (Exception ex) { done.TrySetException(ex); yield break; }
+                    finally { RenderTexture.active = target; }
+                }
+                try
+                {
+                    HudExpect(world.SpecPresented, "Workshop recording timed out.");
+                    File.WriteAllLines(Path.Combine(path, "times.csv"), times);
+                    done.TrySetResult(true);
+                }
+                catch (Exception ex) { done.TrySetException(ex); }
+            }
+            finally { Destroy(frame); }
         }
 
         private void CheckDesktopPresentation(bool paper)

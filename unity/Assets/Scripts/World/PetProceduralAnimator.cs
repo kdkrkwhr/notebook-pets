@@ -44,7 +44,7 @@ namespace NoteBuddy.UnityGame
             public float Height, Stretch, Roll, Pitch, Yaw;
         }
 
-        private Transform visual;
+        private Transform visual, neck;
         private Vector3 restPosition, restScale;
         private Quaternion restRotation, heading;
         private bool floating, slime;
@@ -53,16 +53,23 @@ namespace NoteBuddy.UnityGame
         private float idleTempo = 1f;
         private Vector2 gazeVelocity, tilt, tiltVelocity;
         internal Vector2 Gaze { get; private set; }
+        internal Vector2 PupilOffset => Gaze * (1 + .5f * workWeight);
         private Reaction reaction;
         private ReactionPose reactionPose, previousReactionPose, workPose;
 
         public float FacingYaw { get; private set; }
         public float HeightAboveGround { get; private set; }
         public float StridePhase { get; private set; }
-        internal float WorkReach { get; private set; }
+        private Vector2 workLook;
+        private float workWeight, reach, nod, follow;
+        private bool atTable;
+        internal float WorkReach => reach * workWeight;
+        internal float LeafBend => follow * workWeight;
 
         // The visual pivots at the feet. The actor itself remains on its route.
-        public void Bind(Transform visual, bool floating, bool slime)
+        public void Bind(Transform visual, bool floating, bool slime) => Bind(visual, floating, slime, null);
+
+        internal void Bind(Transform visual, bool floating, bool slime, Transform neck)
         {
             if (visual && (visual == transform || !visual.IsChildOf(transform)))
                 throw new System.ArgumentException("The visual must be a child of the actor.", nameof(visual));
@@ -73,6 +80,8 @@ namespace NoteBuddy.UnityGame
                 this.visual.localRotation = restRotation;
                 this.visual.localScale = restScale;
             }
+            if (this.neck) this.neck.localRotation = Quaternion.identity;
+            this.neck = neck;
             this.visual = visual;
             this.floating = floating;
             this.slime = slime;
@@ -94,7 +103,8 @@ namespace NoteBuddy.UnityGame
             stillTime = reactionTime = 0f;
             Gaze = gazeVelocity = tilt = tiltVelocity = Vector2.zero;
             previousReactionPose = reactionPose = workPose = default;
-            WorkReach = 0;
+            atTable = false;
+            workWeight = 0;
             ApplyPose();
         }
 
@@ -133,7 +143,8 @@ namespace NoteBuddy.UnityGame
             breathPhase = Mathf.Repeat(breathPhase + dt * idleTempo * breathsPerSecond, 1f);
             idleBobPhase = Mathf.Repeat(idleBobPhase + dt * idleTempo * idleBobsPerSecond, 1f);
             AdvanceReaction(dt);
-            LookAround(dt, speed < .01f && reaction == Reaction.None && workPose.Pitch == 0);
+            if (!atTable) workWeight = Mathf.MoveTowards(workWeight, 0, dt * 5f);
+            LookAround(dt, speed < .01f && reaction == Reaction.None && workWeight == 0);
             ApplyPose();
         }
 
@@ -141,7 +152,7 @@ namespace NoteBuddy.UnityGame
         {
             // The eyes lead the head. Keep the first pose neutral for previews and restored saves.
             stillTime = idle ? Mathf.Repeat(stillTime + dt * idleTempo, 13.8f) : 0f;
-            Vector2 target = Vector2.zero;
+            Vector2 target = atTable ? workLook : Vector2.zero;
             if (stillTime >= 1.75f && stillTime < 3.2f) target = new Vector2(.88f, .38f);
             else if (stillTime >= 3.2f && stillTime < 3.85f) target = new Vector2(.52f, -.22f);
             else if (stillTime >= 6.6f && stillTime < 8.6f) target = new Vector2(-.95f, .58f);
@@ -166,37 +177,57 @@ namespace NoteBuddy.UnityGame
             // One arc per travelled stride, with compression at contact and stretch at the apex.
             float arc = Mathf.Abs(Mathf.Sin(Mathf.PI * StridePhase));
             HeightAboveGround = Mathf.Max(0f, (floating ? floatHeight : 0f) + idleBob * idle
-                + arc * hopHeight * Mathf.Sqrt(movement) * (1f + .21f * movement) + reactionPose.Height);
+                + arc * hopHeight * Mathf.Sqrt(movement) * (1f + .21f * movement) + reactionPose.Height
+                + workPose.Height * workWeight);
             float contact = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, arc * 3f));
             float pushOff = Mathf.Sin(2f * Mathf.PI * StridePhase) * (1f-arc);
             float stretch = 1f + breath + (apexStretch*arc - landingSquash*contact + .095f*pushOff) * movement
-                + reactionPose.Stretch + workPose.Stretch;
+                + reactionPose.Stretch + workPose.Stretch * workWeight;
             stretch = Mathf.Max(.1f, stretch);
             float lateral = 1f / Mathf.Sqrt(stretch);
             visual.localPosition = restPosition + Vector3.up * HeightAboveGround;
             visual.localScale = Vector3.Scale(restScale, new Vector3(lateral, stretch, lateral));
-            // Single-piece figures have no separate neck. Tip the whole visual, never the route or segment rig.
+            // Keep the actor's feet on their route. A juvenile can lower its
+            // head independently without tipping the entire figure into a desk.
+            if (neck) neck.localRotation = workWeight > 0
+                ? Quaternion.Euler(nod * workWeight, -2f * tilt.x * workWeight, 0)
+                : Quaternion.identity;
             visual.localRotation = heading * Quaternion.Euler(
-                reactionPose.Pitch + workPose.Pitch - forwardLean * movement + 4f * tilt.y,
-                reactionPose.Yaw + workPose.Yaw - 7f * tilt.x,
-                bank + reactionPose.Roll + workPose.Roll + tilt.x * (3f + 4f * tilt.y)) * restRotation;
+                reactionPose.Pitch + workPose.Pitch * workWeight - forwardLean * movement + 4f * tilt.y,
+                reactionPose.Yaw + workPose.Yaw * workWeight - 7f * tilt.x,
+                bank + reactionPose.Roll + workPose.Roll * workWeight + tilt.x * (3f + 4f * tilt.y)) * restRotation;
         }
 
-        internal void WorkAtTable(bool building, float seconds)
+        internal void WorkAtTable(bool building, float seconds, SpecWorkProps.Stroke stroke, Vector3 eyes, Vector3 toward)
         {
-            float weight = Mathf.SmoothStep(0,1,seconds*4);
-            float beat = building ? Mathf.Pow(.5f-.5f*Mathf.Cos(10*seconds),3) : Mathf.Sin(18*seconds);
-            float sway = Mathf.Sin((building ? 5 : 3.5f)*seconds);
-            WorkReach = weight * (building ? .48f-.3f*beat : .37f+.08f*beat);
+            atTable = true;
+            workWeight = Mathf.SmoothStep(0,1,seconds / .36f);
+            // The existing eye spring responds before the slower head turn.
+            // Measure from the actual approach, including furniture detours.
+            var local = Quaternion.Inverse(heading);
+            Vector3 aim = local * (stroke.Target - eyes);
+            Vector3 center = local * toward;
+            float distance = Mathf.Max(.55f, -aim.z);
+            // Centre the small eye movements on the page, not the camera-facing torso.
+            float page = center.x / Mathf.Max(.55f, -center.z);
+            float across = building ? 1.45f * aim.x / distance : page * 2 + (aim.x / distance - page) * 6;
+            workLook = new Vector2(Mathf.Clamp(across, -1, 1),
+                Mathf.Clamp(4 * (aim.y - .16f) / distance, -1, 1));
+            float press = stroke.Press, lift = stroke.Lift;
+            reach = .32f + .31f * press - .15f * lift;
+            nod = building ? -3f - 8f*press + 6f*lift : -4f - 6f*press + 4f*lift;
+            follow = 19f * stroke.Follow - 9f * press + 5f * lift;
             workPose = new ReactionPose {
-                Pitch = weight * (building ? -6-10*beat : -11-2*beat),
-                Roll = weight * (building ? 6*sway : 3*sway+beat),
-                Yaw = weight * (building ? 7*sway : 4*sway),
-                Stretch = weight * (building ? -.08f*beat : -.016f*beat)
+                Height = floating ? (building ? .21f - .07f*press : .205f) + .05f*lift : 0,
+                Pitch = -3f - 3f*press + 3f*lift + (neck ? 0 : .37f*nod),
+                Roll = building ? -4f*press + 3f*lift : -2f*press,
+                // Keep a three-quarter silhouette even at full compression.
+                Yaw = building ? 7f + 4f*lift - 2f*press : 7f,
+                Stretch = building ? .055f*lift - .068f*press : -.014f*press
             };
         }
 
-        internal void LeaveTable() { workPose = default; WorkReach = 0; }
+        internal void LeaveTable() => atTable = false;
 
         internal void Face(Vector3 direction, float dt)
         {

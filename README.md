@@ -45,7 +45,7 @@ Hold **WASD** or the **arrow keys** to steer, or click the ground to walk to a s
 
 ![Sprout in the workshop at night, with a warm bedside shade and light falling on the open book](unity/Captures/workshop-light/en-night.png)
 
-[Compare the development build at noon and at night](unity/Captures/workshop-light/README.md#english)
+[Compare the development build at noon and at night](unity/Captures/workshop-light/README.md#english) · [Watch Sprout write and fit a gear](unity/Captures/work-motion/README.md#english)
 
 Use the care buttons to feed your buddy, give a snack, play or put it to bed. Click or rub its body to pet it. Send a message to see a reply in a speech bubble above your buddy. In Basic Mode, replies use the current state of your notebook.
 

@@ -123,7 +123,8 @@ namespace NoteBuddy.UnityGame
             var adorned = JsonConvert.SerializeObject(new { gait = "quadruped", parts = new[] {
                 Oval("Body", 0f), Oval("Head", .32f), Oval("Horn", 0f, "crest"), Oval("Ear", .12f, "crest"),
                 Oval("Tail 01", -.4f, "tail"), Oval("Tail tip", -.7f, "tail"), Oval("WingL", 0f, "armL"),
-                Oval("PawFR", .15f, "legFR"), Oval("forehead spot", .2f, size:.14f)
+                Oval("PawFR", .15f, "legFR"), Oval("forehead spot", .2f, size:.14f),
+                Oval("back spot", -.12f, size:.1f, y:.84f)
             } });
             var hatchling = RecipeBuddy.Spawn(parent, adorned, "dragon", 0, false, 1, "fire");
             var parts = hatchling.GetComponentsInChildren<MeshFilter>();
@@ -133,6 +134,9 @@ namespace NoteBuddy.UnityGame
                     && parts.Count(p => p.name == "Baby foot") == 1, "Anatomical limb sockets");
             var tailPivot = Part(hatchling, "Tail tip").parent;
             var headBone = Part(hatchling, "Baby head").parent;
+            Require(Part(hatchling,"Drawing marking 0").parent == headBone &&
+                    Part(hatchling,"Drawing marking 1").parent == Part(hatchling,"Baby body").parent,
+                "A nod must carry the forehead markings without pulling a high spot off the back");
             Require(hatchling.Segments.SegmentCount == 3 && headBone != tailPivot, "Short articulated tail");
             float maxWag = 0f;
             for (int i = 0; i < 80; i++)

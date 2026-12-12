@@ -101,6 +101,7 @@ namespace NoteBuddy.UnityGame
                 finally { UnityEngine.Object.DestroyImmediate(emitter.gameObject); }
                 CheckSurfaces();
                 CheckController();
+                CheckWorkshopActing();
                 Debug.Log("Hideout movement checks passed.");
                 EditorApplication.Exit(0);
             }
@@ -186,6 +187,83 @@ namespace NoteBuddy.UnityGame
                 corner = room.Slide(corner, new Vector2(.08f, .08f));
                 Require(room.Walkable(corner) && corner.x <= 4.02f && corner.y <= 3.02f, "Corner hold");
             }
+        }
+
+        private static void CheckWorkshopActing()
+        {
+            foreach (int fps in new[] { 15, 30, 60, 144 })
+            {
+                int clicks = 0;
+                for (int i=0; i < fps*7; i++)
+                    if (SpecWorkProps.Clicked((float)i/fps, (float)(i+1)/fps)) clicks++;
+                Require(clicks == 10, "A missed or duplicate gear contact at " + fps + " fps");
+            }
+            const float dt = 1f/60f;
+            var world = new GameObject("Workshop acting").AddComponent<HideoutWorld>();
+            world.Open(Recipe.Replace("biped","hover"), Texture2D.whiteTexture, "room", 0, 1.9f,
+                null, "plant", equippedIds: new[] { "traveler-hat" });
+            var pet = world.BuddyAnchor.GetComponent<RecipeBuddy>();
+            var origin = world.CurrentPosition;
+            var parts = pet.GetComponentsInChildren<Transform>();
+            var head = Array.Find(parts, p => p.name == "Baby head");
+            var hat = Array.Find(parts, p => p.name == "traveler-hat");
+            var bud = Array.Find(parts, p => p.name == "Crown bud");
+            Require(head && hat && bud, "Workshop test needs a sprout with a fitted hat");
+            var fit = head.InverseTransformPoint(hat.position);
+            var facePoints = head.GetComponent<MeshFilter>().sharedMesh.vertices;
+            var hatPoints = hat.GetComponent<MeshFilter>().sharedMesh.vertices;
+            foreach (bool build in new[] { false, true })
+            {
+                world.SetActivityPaused(true);
+                world.BeginSpecWork(build ? "executing_spec" : "generating_spec");
+                for (int i = 0; i < 360 && !world.WorkArrived; ++i) world.StepSpecWork(dt);
+                Require(world.WorkArrived, "Work station did not become accessible");
+                var prop = Array.Find(world.GetComponentsInChildren<Transform>(),
+                    t => t.name == (build ? "Brass gear" : "Pencil"));
+                Require(prop, "The work tool is missing");
+                var initial = prop.localPosition;
+                var leaf = bud.parent.localRotation;
+                float left=1, right=-1, low=1, jump=0, flex=0;
+                // The tabletop bounds exclude the stool. Use their actual top and
+                // bottom heights so a hat extending over the desk is allowed.
+                var surface = build
+                    ? new Bounds(AtelierRoom.Chest + new Vector3(3.36f,.88f,-.76f),new Vector3(1.45f,.16f,1.10f))
+                    : new Bounds(AtelierRoom.Desk + new Vector3(2.15f,1.02f,2.32f),new Vector3(2.72f,.20f,1.01f));
+                void CheckClear(Transform part, Vector3[] points)
+                {
+                    var matrix = part.localToWorldMatrix;
+                    foreach (var v in points)
+                        if (surface.Contains(matrix.MultiplyPoint3x4(v)))
+                            throw new InvalidOperationException(part.name + " intersects the work surface");
+                }
+                for (int frame=0; frame<182; frame++)
+                {
+                    world.StepSpecWork(dt);
+                    CheckClear(head,facePoints);
+                    CheckClear(hat,hatPoints);
+                    if (frame > 20)
+                    {
+                        var gaze = pet.Animator.Gaze;
+                        left = Mathf.Min(left,gaze.x);
+                        right = Mathf.Max(right,gaze.x);
+                        low = Mathf.Min(low,gaze.y);
+                        jump = Mathf.Max(jump,Vector3.Distance(initial,prop.localPosition));
+                        flex = Mathf.Max(flex,Quaternion.Angle(leaf,bud.parent.localRotation));
+                        Require((head.InverseTransformPoint(hat.position)-fit).magnitude < .001f,
+                            "Headwear slipped while concentrating");
+                    }
+                    initial = prop.localPosition;
+                }
+                Debug.Log($"At table (build={build}) gaze {left:F2}..{right:F2}, low {low:F2}, tip step {jump:F3}, leaf {flex:F2}");
+                if (build) Require(flex > 10, "The leaves never followed the gear stroke");
+                else Require(right-left > .42f && low < -.45f && jump < .085f,
+                    "Watch the pencil across the page and lift it between lines without teleporting");
+                world.SetActivityPaused(false);
+                Require(world.WorkPose == "" && world.CurrentPosition == origin && pet.Animator.Gaze == Vector2.zero &&
+                    pet.Animator.WorkReach == 0 && !prop.gameObject.activeInHierarchy, "Interrupted pose was not cleared");
+            }
+            Require(world.StepManualMovement(Vector2.right, dt, out _), "Interrupted work blocked manual input");
+            UnityEngine.Object.Destroy(world.gameObject);
         }
 
         private static void CheckController()

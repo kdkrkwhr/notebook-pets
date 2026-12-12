@@ -8,6 +8,8 @@ Draw or upload a picture and raise your buddy in a 3D cottage or on your Windows
 
 **Development preview** · In the hideout, press **F6** to cycle through morning, noon, sunset, night and local time. [Compare the workshop at noon and at night](unity/Captures/workshop-light/README.md#english)
 
+[Watch Sprout follow the pencil and fit a gear at the bench](unity/Captures/work-motion/README.md#english)
+
 ![Home and care controls in English in the Windows game](unity/Captures/diorama/home-en.png)
 
 Press **H** to frame a photo in the cottage, yard or village and **F9** to save it. The development build adds **Q/E** to tilt the lens and **R** to level it. Use the gear at the right of the toolbar to change the language, configure your AI or reset a notebook. [See the English settings screen](unity/Captures/diorama/settings-en.png)

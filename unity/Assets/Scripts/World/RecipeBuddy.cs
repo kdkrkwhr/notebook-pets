@@ -137,8 +137,9 @@ namespace NoteBuddy.UnityGame
             Animator = GetComponent<PetProceduralAnimator>();
             var drawing = new List<RecipePiece>(parts.Count);
             foreach (JToken part in parts) drawing.Add(ReadPiece(part));
+            List<Transform> juvenileFace = null;
             if (modular != null) BuildModular(layer);
-            else if (legacyFigurine) BuildJuvenile(drawing, species, layer);
+            else if (legacyFigurine) juvenileFace = BuildJuvenile(drawing, species, layer);
             else foreach (var part in drawing) BuildPart(part, layer);
             joints.TryGetValue("body", out var body);
             joints.TryGetValue("tail", out var tail);
@@ -213,9 +214,11 @@ namespace NoteBuddy.UnityGame
                 }
             }
             Equipment.BindAura(motion, visualBounds);
+            Transform neck = null;
             if (legacyFigurine)
             {
-                GroupJuvenileEyes(body.Bone);
+                neck = BindJuvenileHead(body, juvenileFace);
+                GroupJuvenileEyes(neck);
                 if (tail != null) rig.BindJuvenileTail(motion, tail.Bone);
             }
             else if (modular != null)
@@ -234,7 +237,7 @@ namespace NoteBuddy.UnityGame
             motion.localPosition = rig.FrontCorrection * motion.localPosition;
             Segments = GetComponent<PetSegmentWaveAnimator>();
             Segments.Bind(motion, rig);
-            Animator.Bind(visual, hover, species == "slime");
+            Animator.Bind(visual, hover, species == "slime", neck);
             GetComponent<PetBlinkController>().Bind(visual);
             enhancer.Bind(all.size.x * scale, all.size.z * scale, layer, showShadow);
             Pose(0, Vector3.zero);
@@ -433,7 +436,15 @@ namespace NoteBuddy.UnityGame
                 float pitch = joint.Leg ? -.42f*joint.Diagonal*wave*effort : 0;
                 if (joint.Arm) pitch = Mathf.Lerp(.035f*Mathf.Sin(idle),.20f*wave,effort)*joint.Side + Animator.WorkReach;
                 float roll = 0;
-                if (joint.Crest) roll = Mathf.Lerp(.035f*Mathf.Sin(idle-.7f),.085f*Mathf.Sin(angle-.7f),effort);
+                if (joint.Crest)
+                {
+                    roll = Mathf.Lerp(.035f*Mathf.Sin(idle-.7f),.085f*Mathf.Sin(angle-.7f),effort);
+                    if (speciesKey == "plant" || modular?.Head == "SproutLeaf")
+                    {
+                        pitch = Animator.LeafBend * Mathf.Deg2Rad;
+                        roll += pitch * .65f;
+                    }
+                }
                 if (Segments.SegmentCount == 0 && joint.Tail) roll = Mathf.Lerp(.065f*Mathf.Sin(idle-.4f),.13f*Mathf.Sin(angle-.4f),effort);
                 if (Segments.SegmentCount == 0 && hover && joint.Body) roll = .025f*Mathf.Sin(idle);
                 var rotation = Quaternion.AngleAxis(pitch*Mathf.Rad2Deg,Vector3.right) *

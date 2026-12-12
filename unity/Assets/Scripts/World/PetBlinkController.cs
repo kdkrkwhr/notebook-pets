@@ -97,7 +97,7 @@ namespace NoteBuddy.UnityGame
 
         private void LateUpdate()
         {
-            if (animator) Look(animator.Gaze);
+            if (animator) Look(animator.PupilOffset);
         }
 
         private void Update()

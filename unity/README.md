@@ -61,6 +61,8 @@ Windows판은 URP에서 버디에 부드러운 2단 명암, 가장자리 역광,
 
 [작업실의 낮과 밤, 글 쓰는 책상과 작업대에서 찍은 Windows 화면](Captures/workshop-light/README.md)
 
+[새싹이의 필기와 기어 조립 영상](Captures/work-motion/README.md)은 설치본에서 같은 카메라로 녹화했다. `Smoke-HudPhoto.py`에 `--work-reel`을 추가하고 비어 있는 출력 폴더를 지정하면 이동부터 소개까지의 원본 JPEG와 `times.csv`가 언어와 작업 장소별로 남는다. 각 행은 녹화 경과 시간(ms), 작업 상태, 작업 위치에 도착한 뒤 흐른 시간(ms) 순서다. 검사 중에는 여행자 모자를 씌워 자세를 확인하고 동작 도중에 중단한 뒤 액자와 문을 바로 조작한다.
+
 아래 화면은 Windows 테스트 창 위에 버디를 불러낸 모습입니다. 체크무늬는 뒤에 열린 창에 그려져 있고, 빈 타일을 클릭하면 그 창이 입력을 받습니다.
 
 ![투명 바탕화면 버디와 우클릭 돌봄 메뉴](Captures/desktop-menu.png)

@@ -43,7 +43,7 @@
 
 ![침대 옆 독서등과 공책을 비추는 책상등 아래의 새싹이](unity/Captures/workshop-light/ko-night.png)
 
-[개발판 작업실의 낮과 밤 비교](unity/Captures/workshop-light/README.md)
+[개발판 작업실의 낮과 밤 비교](unity/Captures/workshop-light/README.md) · [새싹이가 글을 쓰고 톱니를 맞추는 모습](unity/Captures/work-motion/README.md)
 
 아래 돌봄 버튼으로 식사를 차려 주고, 놀아 주거나 재울 수 있습니다. 몸을 클릭하거나 문지르면 쓰다듬습니다. 입력창에서 **보내기**를 누르면 활성 AI가 버디의 최근 대화를 참고해 답하고, 머리 위에 말풍선이 뜹니다.
 

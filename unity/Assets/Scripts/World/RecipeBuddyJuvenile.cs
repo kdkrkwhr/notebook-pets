@@ -50,7 +50,7 @@ namespace NoteBuddy.UnityGame
             }, layer);
         }
 
-        private void BuildJuvenile(List<RecipePiece> drawing, string species, int layer)
+        private List<Transform> BuildJuvenile(List<RecipePiece> drawing, string species, int layer)
         {
             var body = LargestPiece(drawing, p => p.Bone == "body" && Named(p, "torso", "body", "몸", "몸통", "가슴"))
                        ?? LargestPiece(drawing, p => p.Bone == "body") ?? LargestPiece(drawing, p => true);
@@ -59,13 +59,19 @@ namespace NoteBuddy.UnityGame
             var belly = Feature(drawing, "bib", "belly", "tummy", "chest patch", "배색", "배 무늬");
             Color bib = belly?.Color ?? Color.Lerp(fur, Pearl, .54f);
             BabyPart(layer, "Baby body", "body", fur, BabyBodyCenter, BabyBodySize, "Chibi egg");
-            BabyPart(layer, "Baby head", "body", face, BabyHeadCenter, BabyHeadSize, "Chibi cheek");
+            var skull = BabyPart(layer, "Baby head", "body", face, BabyHeadCenter, BabyHeadSize, "Chibi cheek");
             BabyPart(layer, "Tummy bib", "body", bib, new Vector3(0f,.435f,-.274f),
                 new Vector3(.47f,.51f,.164f), "Chibi egg", pitch: -6f);
 
-            BuildBabyMarkings(drawing, body, head, layer);
+            // Keep the existing mesh hierarchy through bounds and socket fitting.
+            // A spot high on the back can be above the chin, so retain its original assignment.
+            var features = new List<Transform>(24) { skull };
+            BuildBabyMarkings(drawing, body, head, layer, features);
+            var frame = skull.parent;
+            int firstFeature = frame.childCount;
             BuildBabyFace(drawing, species, face, layer);
             BuildBabyCrown(drawing, species, face, layer);
+            for (int i = firstFeature; i < frame.childCount; ++i) features.Add(frame.GetChild(i));
             BuildBabyLimbs(drawing, species, fur, layer);
             var tail = LargestPiece(drawing, p => p.Bone == "tail" || Named(p, "tail", "꼬리"));
             if (tail != null || species == "dragon" || species == "reptile")
@@ -80,6 +86,7 @@ namespace NoteBuddy.UnityGame
                 BabyPart(layer, "Tail tip", "tail", tip, new Vector3(.354f,.401f,.496f),
                     new Vector3(.119f,.121f,.22f), "Chibi petal", yaw: 66f, pitch: -32f);
             }
+            return features;
         }
 
         // Intersect the rounded head profile in a horizontal direction. Every facial layer uses
@@ -253,7 +260,8 @@ namespace NoteBuddy.UnityGame
             }
         }
 
-        private void BuildBabyMarkings(List<RecipePiece> drawing, RecipePiece body, RecipePiece head, int layer)
+        private void BuildBabyMarkings(List<RecipePiece> drawing, RecipePiece body, RecipePiece head, int layer,
+                                       List<Transform> features)
         {
             int count = 0;
             foreach (var p in drawing)
@@ -281,10 +289,25 @@ namespace NoteBuddy.UnityGame
                         Mathf.Sin(angle*Mathf.Deg2Rad)*r, y, -Mathf.Cos(angle*Mathf.Deg2Rad)*r));
                 }
                 bool stripe = Named(p,"stripe","줄무늬") || p.Shape == "stroke";
-                BabyPart(layer, "Drawing marking " + count, "body", p.Color, position,
+                var mark = BabyPart(layer, "Drawing marking " + count, "body", p.Color, position,
                     new Vector3(stripe ? .17f : .092f,stripe ? .046f : .078f,.039f), yaw: -angle);
+                if (onHead) features.Add(mark);
                 if (++count == 5) return;
             }
+        }
+
+        // Only the built-in baby has this known head and cheek geometry. Keep
+        // its face, crest and hat together while the collar stays on the torso.
+        private Transform BindJuvenileHead(Joint body, List<Transform> features)
+        {
+            var neck = new GameObject("Neck").transform;
+            neck.SetParent(body.Bone, false);
+            neck.localPosition = BabyHeadCenter - Vector3.up * .16f - body.Pivot;
+            foreach (var part in features) part.SetParent(neck, true);
+            var hat = body.Bone.Find("HeadSocket");
+            if (hat) hat.SetParent(neck, true);
+            if (joints.TryGetValue("crest", out var crown)) crown.Bone.SetParent(neck, true);
+            return neck;
         }
 
         // Blink scales each eye around one center so both catchlights and the pupil close with it.
