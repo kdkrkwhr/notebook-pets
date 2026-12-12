@@ -21,7 +21,7 @@ namespace NoteBuddy.UnityGame
         private Shader petShader;
         private float diameter;
         private Vector3 groundNormal = Vector3.up;
-        private float clearance;
+        private float clearance, lastLift = -1f;
         private bool shadowVisible;
 
         // Each returned material belongs to its recipe, which reuses it per color.
@@ -45,6 +45,7 @@ namespace NoteBuddy.UnityGame
             shadow.gameObject.layer = layer;
             shadowRenderer.enabled = showShadow && isActiveAndEnabled;
             SetGroundNormal(groundNormal);
+            lastLift = -1f;
             SetHeight(clearance);
         }
 
@@ -90,6 +91,10 @@ namespace NoteBuddy.UnityGame
             clearance = Mathf.Max(0f, worldClearance);
             if (!shadow || !shadowVisible) return;
             float lifted = Mathf.Clamp01(clearance / Mathf.Max(.01f, fadeHeight));
+            // Most villagers are planted for long stretches. Avoid dirtying their
+            // transforms and materials for an identical contact patch each frame.
+            if (Mathf.Abs(lifted-lastLift) < .0001f) return;
+            lastLift = lifted;
             float size = diameter * footprintScale * Mathf.Lerp(1f, airborneSize, lifted);
             shadow.localScale = new Vector3(size, 1f, size);
             var color = shadowColor;

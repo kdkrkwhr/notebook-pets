@@ -46,7 +46,8 @@ namespace NoteBuddy.UnityGame
             }
             ink.Text(new Rect(2,31,start-3,31),GameLanguage.Text("표시 언어","Language"),14,Ink,true);
             DrawLanguageToggle("settings.language",new Rect(start,31,right,30));
-            ink.Text(new Rect(2,68,start-3,31),GameLanguage.Text("바탕화면 펫 크기","Desktop pet size"),14,Ink,true);
+            int desktopLabelSize = GameLanguage.English && start < 162f ? 12 : 14;
+            ink.Text(new Rect(2,68,start-6,31),GameLanguage.Text("바탕화면 펫 크기","Desktop pet size"),desktopLabelSize,Ink,true);
             float third = (right-8)/3;
             for(int i=0;i<3;i++)
             {
@@ -55,7 +56,7 @@ namespace NoteBuddy.UnityGame
                 if (Action("settings.size."+key,new Rect(start+i*(third+4),68,third,30),label,selected:DesktopAppearance.Size==i))
                     DesktopAppearance.Size=i;
             }
-            ink.Text(new Rect(2,105,start-3,31),GameLanguage.Text("바탕화면 배경","Desktop backdrop"),14,Ink,true);
+            ink.Text(new Rect(2,105,start-6,31),GameLanguage.Text("바탕화면 배경","Desktop backdrop"),desktopLabelSize,Ink,true);
             float half = (right-4)/2;
             if (Action("settings.background.clear",new Rect(start,105,half,30),GameLanguage.Text("투명","Transparent"),selected:!DesktopAppearance.Paper))
                 DesktopAppearance.Paper=false;
@@ -93,26 +94,43 @@ namespace NoteBuddy.UnityGame
         {
             Fill(new Rect(0, 218, width, 1), Line);
             ink.Text(new Rect(0, 220, width*.45f, 27), GameLanguage.Text("AI 연결", "AI connection"), 17, Forest, true);
+            bool activeReady = !BasicMode && settings.Profile(settings.active).connectionStatus == "ready";
             var mode = BasicMode ? GameLanguage.Text("기본 모드 이용 중", "Basic Mode active") :
-                AiLabel(settings.active) + GameLanguage.Text(" 사용 중", " selected");
-            ink.Text(new Rect(width*.45f, 220, width*.55f, 27), mode, 13, Green, true, anchor:TextAnchor.MiddleRight);
+                AiLabel(settings.active) + (activeReady ? GameLanguage.Text(" 연결됨", " connected") :
+                    GameLanguage.Text(" 선택됨", " selected"));
+            var state = new Rect(width-171, 222, 171, 22);
+            var accent = BasicMode || activeReady ? Green : Amber;
+            Fill(state, Color.Lerp(Paper, accent, .14f), 11);
+            Dot(state.x+13, state.center.y, 3, accent);
+            ink.Text(new Rect(state.x+17, state.y, state.width-22, state.height), mode, 13, Ink,
+                bold:true, anchor:TextAnchor.MiddleCenter, sansOnly:true);
 
             float pair = (width - 6) / 2;
             ConnectionCard("claude", new Rect(0, 249, pair, 39));
             ConnectionCard("codex", new Rect(pair+6, 249, pair, 39));
-            var basic = new Rect(0, 295, width-41, 34);
-            var guide = new Rect(width-35, 295, 35, 34);
+            float guideWidth = Mathf.Min(165, width*.36f);
+            var basic = new Rect(0, 295, width-guideWidth-6, 34);
+            var guide = new Rect(width-guideWidth, 295, guideWidth, 34);
             if (Action("settings.basic", basic, GameLanguage.Text("기본 모드로 바로 시작하기", "Start in Basic Mode"), primary:true))
                 _ = ApplySettings(false, true);
-            if (Action("settings.basic.help", guide, "?", selected:basicGuideOpen)) basicGuideOpen = !basicGuideOpen;
+            if (Action("settings.basic.help", guide, GameLanguage.Text("기본 모드 안내", "About Basic Mode"), selected:basicGuideOpen))
+                basicGuideOpen = !basicGuideOpen;
             bool showTip = basicGuideOpen || guide.Contains(Event.current.mousePosition) || basic.Contains(Event.current.mousePosition);
-            string hint = showTip
-                ? GameLanguage.Text("기본 모드 안내 · 그림 분석과 대화는 이 PC에서 처리해요. AI 설정과 기존 버디는 그대로 유지돼요.",
-                    "Basic Mode uses local picture analysis and dialogue. Your buddy and saved AI settings stay intact.")
-                : GameLanguage.Text("AI 설치나 로그인 없이 버디를 만들고 대화하고 모험할 수 있어요.",
-                    "Create a buddy, chat and explore without installing an AI tool or signing in.");
-            if (showTip) Fill(new Rect(0, 331, width, 33), Mint, 5);
-            ink.Text(new Rect(6, 330, width-12, 34), hint, 12, showTip ? Ink : Dim, wrap:true);
+            var hint = new Rect(0, 331, width, 33);
+            if (showTip)
+            {
+                Fill(hint, Color.Lerp(Paper, Green, .13f), 6);
+                ink.Text(new Rect(9,331,width-18,16),GameLanguage.Text(
+                    "그림 분석과 대화는 이 PC에서 처리해요.", "Picture analysis and chat run on this PC."), 12, Ink, false);
+                ink.Text(new Rect(9,347,width-18,16),GameLanguage.Text(
+                    "기존 버디와 저장한 AI 설정은 그대로예요.", "Your buddy and saved AI settings stay intact."), 12, Ink, false);
+            }
+            else
+            {
+                ink.Text(Inset(hint, 2), GameLanguage.Text(
+                    "AI 설치나 로그인 없이 버디를 만들고 대화하고 모험할 수 있어요.",
+                    "Create a buddy, chat and explore without AI tools or sign-in."), 12, Ink, false, wrap:true);
+            }
 
             float left = Mathf.Min(135, width*.34f);
             ink.Text(new Rect(1, 366, left-3, 30), GameLanguage.Text("모델 ID", "Model ID"), 13, Ink, true);
@@ -142,7 +160,8 @@ namespace NoteBuddy.UnityGame
             string state = ProfileStatus(key);
             string label = ConnectionStatusText(state);
             Register(id, card);
-            ObserveButtonLabel(id, AiLabel(key) + " · " + label);
+            var provider = key == "codex" ? "Codex CLI" : AiLabel(key);
+            ObserveButtonLabel(id, provider + " · " + label);
             bool selected = settingsProvider == key;
             bool hover = card.Contains(Event.current.mousePosition) && GUI.enabled;
             using var motion = motions.Button(id, card, GUI.enabled);
@@ -152,13 +171,13 @@ namespace NoteBuddy.UnityGame
             bool compact = card.width < 211;
             var title = compact ? new Rect(card.x+8,card.y+1,card.width-16,18) :
                 new Rect(card.x+10,card.y,card.width*.48f,card.height);
-            ink.Text(title, AiLabel(key), compact ? 12 : 14, Ink, true);
+            ink.Text(title, provider, compact ? 12 : 14, Ink, bold:true, sansOnly:true);
             float badgeWidth = compact ? card.width-16 : Mathf.Min(card.width*.5f, 125);
             var badge = new Rect(card.xMax-badgeWidth-8, compact ? card.y+19 : card.y+8, badgeWidth, compact ? 17 : 23);
             Fill(badge, Color.Lerp(Paper, accent, .14f), badge.height*.5f);
             Dot(badge.x+9, badge.center.y, 3f, accent);
             ink.Text(new Rect(badge.x+13, badge.y, badge.width-16, badge.height), label, compact ? 11 : 12,
-                Ink, true, anchor:TextAnchor.MiddleCenter);
+                Ink, bold:true, anchor:TextAnchor.MiddleCenter, sansOnly:true);
             GUI.SetNextControlName(id);
             if ((BookButton(card) || HudProbePressed(id, GUI.enabled)) && !selected) EditProfile(key);
         }

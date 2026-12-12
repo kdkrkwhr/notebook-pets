@@ -71,11 +71,24 @@ namespace NoteBuddy.UnityGame
             catch (Exception ex) { Debug.LogWarning("플레이어 검증을 시작하지 못했습니다. " + ex.Message); }
         }
 
+        // A paired request from Smoke-Polish samples only a disposable player.
+        // Counting object types walks the loaded resources, so never do it per frame.
+        private void SampleResources(string directory)
+        {
+            int Count<T>() where T : UnityEngine.Object => Resources.FindObjectsOfTypeAll<T>().Length;
+            string path = Path.Combine(directory, "resources.csv");
+            if (!File.Exists(path))
+                File.WriteAllText(path, "frame,managed_bytes,game_objects,meshes,materials,textures,particle_systems,audio_sources,audio_clips,motions\n");
+            var row = FormattableString.Invariant($"{Time.frameCount},{GC.GetTotalMemory(false)},{Count<GameObject>()},{Count<Mesh>()},{Count<Material>()},{Count<Texture>()},{Count<ParticleSystem>()},{Count<AudioSource>()},{Count<AudioClip>()},{motions.Count}");
+            File.AppendAllText(path, row + "\n");
+        }
+
         private IEnumerator Observe(string directory)
         {
             smokeLabels = new Dictionary<string, string>();
             string lastState = null, statePath = Path.Combine(directory, "ui.json");
             string captureRequest = Path.Combine(directory, "capture.request");
+            string resourceRequest = Path.Combine(directory, "resources.request");
             var audio = AtelierAudio.Current;
             if (audio) audio.PlaybackStarted += LogAudioClip;
             var sources = GetComponents<AudioSource>();
@@ -206,6 +219,11 @@ namespace NoteBuddy.UnityGame
                         if (File.Exists(statePath)) File.Replace(temp, statePath, null);
                         else File.Move(temp, statePath);
                         lastState = json;
+                    }
+                    if (File.Exists(resourceRequest))
+                    {
+                        SampleResources(directory);
+                        File.Delete(resourceRequest);
                     }
                     if (File.Exists(captureRequest))
                     {

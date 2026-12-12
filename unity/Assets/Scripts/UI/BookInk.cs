@@ -46,15 +46,16 @@ namespace NoteBuddy.UnityGame
         }
 
         public void Text(Rect area, string text, int size, Color color, bool bold = false, bool display = false,
-            TextAnchor anchor = TextAnchor.MiddleLeft, bool wrap = false)
+            TextAnchor anchor = TextAnchor.MiddleLeft, bool wrap = false, bool sansOnly = false)
         {
-            GUIStyle style = Style(size, bold, display, anchor, wrap);
+            GUIStyle style = Style(size, bold, display, anchor, wrap, sansOnly);
             style.normal.textColor = color;
             GUI.Label(area, text, style);
         }
 
         // The game scales a 680-unit drawing surface up to the display. Bake
         // small HUD glyphs at twice the source resolution to keep Hangul readable.
+        // Use Text inside scroll views. Their clip offset is outside this matrix.
         public void HudText(Rect area, string text, int size, Color color, bool bold = true,
             TextAnchor anchor = TextAnchor.MiddleLeft, bool wrap = false)
         {

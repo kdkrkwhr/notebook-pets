@@ -253,6 +253,11 @@ namespace NoteBuddy.UnityGame
             await PressHud("settings.open");
             await ProbeUntil(() => settings.claude.connectionStatus == "missing" && settings.codex.connectionStatus == "missing");
             HudLabel("settings.basic");
+            HudLabel("settings.basic.help");
+            HudExpect(!controls["settings.basic.help"].Overlaps(controls["settings.basic"]) &&
+                controls["settings.basic.help"].yMax < Screen.height, "Basic Mode guide is hidden");
+            foreach (string state in new[] { "ready", "missing", "signed-out", "error", "edited" })
+                HudExpect(ConnectionStatusText(state) != ConnectionStatusText(null), "Unknown connection label for " + state);
             HudLabel("settings.claude");
             HudLabel("settings.codex");
             HudExpect(ProfileStatus("claude") == "missing" && ProfileStatus("codex") == "missing" &&
@@ -422,8 +427,51 @@ namespace NoteBuddy.UnityGame
             return done.Task;
         }
 
-        private static IEnumerator ReadHudFrame(string path, TaskCompletionSource<bool> done)
+        // Successful button registration alone cannot catch a clipped text transform.
+        // Sample the interior of each label, excluding outlines and status dots.
+        private void CheckConnectionInk(Texture2D frame, bool expanded)
         {
+            void Check(Rect area, string label)
+            {
+                int x = Mathf.RoundToInt(area.x), y = frame.height - Mathf.RoundToInt(area.yMax);
+                int w = Mathf.RoundToInt(area.width), h = Mathf.RoundToInt(area.height);
+                HudExpect(x >= 0 && y >= 0 && x+w <= frame.width && y+h <= frame.height,
+                    "Offscreen AI setting: " + label);
+                var samples = frame.GetPixels(x, y, w, h);
+                float background = samples[0].grayscale;
+                int contrast = 0;
+                foreach (var sample in samples)
+                    if (Mathf.Abs(sample.grayscale - background) > .2f) contrast++;
+                HudExpect(contrast > samples.Length * .012f, "Missing visible text: " + label);
+            }
+
+            foreach (string id in new[] { "settings.claude", "settings.codex" })
+            {
+                var card = controls[id];
+                bool compact = card.width < 211 * scale;
+                Check(new Rect(card.x+10*scale, card.y+(compact ? 4 : 12)*scale,
+                    card.width*.40f, 13*scale), id);
+                Check(new Rect(card.xMax-card.width*.40f, card.y+(compact ? 21 : 12)*scale,
+                    card.width*.33f, 13*scale), id + " status");
+            }
+            var right = controls["settings.codex"];
+            Check(new Rect(right.xMax-147*scale, right.y-22*scale, 129*scale, 13*scale), "mode");
+            var action = controls["settings.basic"];
+            var message = new Rect(action.x+12*scale, action.yMax+4*scale, action.width*.75f, (expanded ? 13 : 28)*scale);
+            Check(message, "Basic Mode explanation");
+            if (expanded)
+            {
+                message.y += 16*scale;
+                Check(message, "Basic Mode data retention");
+            }
+        }
+
+        private IEnumerator ReadHudFrame(string path, TaskCompletionSource<bool> done)
+        {
+            string view = Path.GetFileNameWithoutExtension(path);
+            bool checkInk = view == "settings" || view == "settings-guide" || view == "settings-ko" || view == "settings-en";
+            // Registered click boxes stay fixed while panels spring into view.
+            if (checkInk) yield return new WaitForSecondsRealtime(.42f);
             yield return null;
             yield return new WaitForEndOfFrame();
             var target = RenderTexture.active;
@@ -435,6 +483,7 @@ namespace NoteBuddy.UnityGame
                 frame.ReadPixels(new Rect(0, 0, frame.width, frame.height), 0, 0, false);
                 frame.Apply(false, false);
                 File.WriteAllBytes(path, frame.EncodeToPNG());
+                if (checkInk) CheckConnectionInk(frame, view == "settings-guide");
                 done.SetResult(true);
             }
             catch (Exception ex) { done.SetException(ex); }

@@ -27,8 +27,8 @@ namespace NoteBuddy.UnityGame
         }
 
         private static string ConnectionStatusText(string state) => state switch {
-            "ready" => GameLanguage.Text("사용 가능", "Ready"),
-            "missing" => GameLanguage.Text("미설치", "Not installed"),
+            "ready" => GameLanguage.Text("로그인됨", "Signed in"),
+            "missing" => GameLanguage.Text("감지 안 됨", "Not detected"),
             "signed-out" => GameLanguage.Text("로그인 필요", "Sign in required"),
             "error" => GameLanguage.Text("확인 실패", "Check failed"),
             "edited" => GameLanguage.Text("확인 필요", "Not checked"),

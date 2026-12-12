@@ -141,6 +141,32 @@ namespace NoteBuddy.UnityGame
             bubble.Bind(camera, () => world.BubbleAnchorPosition);
             var effects = root.GetComponentInChildren<PetCareEffects>();
             var owner = new List<Object>();
+            // The empty check scene has no listener from the normal Notebook camera.
+            root.AddComponent<AudioListener>();
+            var audio = root.AddComponent<AtelierAudio>();
+            var sources = audio.GetComponents<AudioSource>();
+            foreach (var source in sources)
+            {
+                source.mute = true;
+                owner.Add(source);
+            }
+            int initialCount = owner.Count;
+            audio.PlaybackStarted += clip => { if (clip && !owner.Contains(clip)) owner.Add(clip); };
+            for (int i=0; i<2; i++)
+            {
+                audio.Click();
+                audio.Bubble();
+                audio.Dialogue(true);
+                audio.Dialogue(false);
+                audio.Coin();
+                audio.Care("pet");
+                audio.Babble(false);
+                audio.Shutter();
+                audio.Hit(false);
+                audio.Hit(true);
+            }
+            Require(owner.Count - initialCount == (int)Cue.Count - 1 && sources.Length == 6 &&
+                audio.GetComponents<AudioSource>().Length == sources.Length, "One-shot cache grew or a cue was missing");
             var grade = camera.GetComponentInChildren<Volume>();
             Require(grade && grade.profile != grade.sharedProfile, "Shared grade was modified");
             owner.Add(grade.profile);
@@ -223,6 +249,18 @@ namespace NoteBuddy.UnityGame
             bubble.Dismiss();
 
             world.Open(AtelierArtChecks.Recipe, null, "yard", -.88f, 2.46f, null, "dragon", 1, "wind");
+            var village = root.GetComponentInChildren<AtelierVillageBuilder>();
+            var actors = village.GetComponentsInChildren<PetVisualEnhancer>();
+            Require(actors.Length == 6, "Missing resident shadows during unload test");
+            foreach (var actor in actors)
+            {
+                var patch = actor.transform.Find("Pet contact shadow");
+                owner.Add(patch.GetComponent<MeshRenderer>().sharedMaterial);
+                owner.Add(patch.GetComponent<MeshFilter>().sharedMesh);
+            }
+            var cards = village.GetComponentsInChildren<PetBalloonPaper>(true);
+            Require(cards.Length == 12, "The six prompts should reuse one paper and keycap per site");
+            owner.AddRange(cards);
             world.Open(AtelierArtChecks.Recipe, null, "room", -.25f, 2.12f, null, "dragon", 1, "wind");
             var item = new HousingItem { id="oliver-writing-table", label="Check table", zone="room", width=2, depth=2, count=1 };
             var placed = new HousingPlacement { key="placed", itemId="oliver-writing-table", zone="room", x=5, z=5, rotation=90 };
@@ -267,7 +305,11 @@ namespace NoteBuddy.UnityGame
                 if (renderer.GetComponentInParent<AtelierMotes>() ||
                     renderer.GetComponentInParent<PetCareEffects>() == effects)
                     owner.Add(renderer.sharedMaterial);
-                if (renderer.GetComponentInParent<PetCareEffects>()) owner.Add(renderer.mesh);
+                if (renderer.GetComponentInParent<PetCareEffects>())
+                {
+                    Require(renderer.mesh && renderer.mesh.isReadable, "Particle mesh lost CPU data: " + renderer.name);
+                    owner.Add(renderer.mesh);
+                }
             }
             int maxObjects = root.GetComponentsInChildren<Transform>(true).Length;
             for (int i = 0; i < 12; i++)
@@ -283,6 +325,7 @@ namespace NoteBuddy.UnityGame
             var unload = SceneManager.UnloadSceneAsync(scene);
             while (!unload.isDone) yield return null;
             yield return null;
+            Require(ReferenceEquals(AtelierAudio.Current, null), "Audio owner survived scene unload");
             foreach (var itemRef in owner) Require(!itemRef, "Retained runtime asset: " + itemRef);
             Debug.Log($"Polish pass {pass+1}: 1200 emissions, 12 photo entries, {owner.Count} tracked references released");
         }

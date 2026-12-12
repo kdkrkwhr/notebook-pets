@@ -187,7 +187,8 @@ namespace NoteBuddy.UnityGame
                     coin.Form(Vector3.forward*(side*.116f), new Vector3(.30f,.028f,.46f),
                         new Color32(255,241,161,255), 4, 1, 1, face*Quaternion.Euler(0,45,0));
                 }
-                return coin.Bake("Gold coin");
+                // CPU particles still need the vertices after the initial upload in a player.
+                return coin.Bake("Gold coin", keepReadable:true);
             }
             var vertices = new List<Vector3>();
             var triangles = new List<int>();

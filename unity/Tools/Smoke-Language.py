@@ -20,6 +20,7 @@ class LanguageSmoke(onboarding.OnboardingSmoke):
             self.observe(lambda s: s["language"] == code and not s["working"], code)
             if opened:
                 self.press("settings.close")
+                self.observe(lambda s: not s["settingsOpen"], "language settings closed")
         return self.state()
 
     def label(self, control, code):
@@ -47,6 +48,9 @@ class LanguageSmoke(onboarding.OnboardingSmoke):
             self.pointer(state, x + dx, y, events)
         self.observe(lambda s: s["hasInk"] and s["canUndo"], "unsaved drawing")
         self.press("settings.open")
+        # The snapshot updates less often than pointer events. Wait for the modal
+        # before language() decides whether it should open and close it itself.
+        self.observe(lambda s: s["settingsOpen"], "language settings opened")
         self.language("ko", "settings.language")
         self.label("settings.save", "ko")
         self.language("en", "settings.language")

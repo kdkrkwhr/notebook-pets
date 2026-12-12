@@ -135,11 +135,11 @@ namespace NoteBuddy.UnityGame
             {
                 var puff = clouds[i];
                 float depth = 67f + (i%3) * 9f;
-                float x = Mathf.Repeat(CloudOrigins[i].x + 1.4f + drift, 2.8f) - 1.4f;
-                float y = CloudOrigins[i].y + .055f * Mathf.Sin(i * 4.73f + drift * 5f);
-                // Modest parallax on orbit. Clouds remain behind every part of the cutaway.
+                // Wrap after parallax so even the largest puff is off screen at a seam.
                 float parallax = -lens.forward.x * (.15f + .045f * (i%3));
-                var position = lens.position + lens.forward*depth + lens.right * (wide * (x+parallax)) + lens.up * (y*half);
+                float x = Mathf.Repeat(CloudOrigins[i].x + 1.4f + drift + parallax, 2.8f) - 1.4f;
+                float y = CloudOrigins[i].y + .055f * Mathf.Sin(i * 4.73f + drift * (4f*Mathf.PI/2.8f));
+                var position = lens.position + lens.forward*depth + lens.right * (wide * x) + lens.up * (y*half);
                 puff.SetPositionAndRotation(position, lens.rotation * Quaternion.Euler(-2f, 12f*(i%4) + 180f*(i%2), 0f));
                 float size = Mathf.Min(wide*.18f, half*.185f) * (i%2 == 0 ? .94f : .57f);
                 puff.localScale = new Vector3(1.25f, .96f + .11f*(i%3), .91f) * size;
