@@ -14,6 +14,9 @@ namespace NoteBuddy.UnityGame
         private DungeonGenerator3D dungeon;
         private DungeonBattleEffects effects;
         private PetCareEffects reactions;
+        private DungeonDamageNumbers damageNumbers;
+        private Vector3 impactDirection;
+        internal float ImpactHold => impactHold;
         private Camera view;
         private RecipeBuddy buddy;
         private DungeonEnemyActor actor;
@@ -64,6 +67,7 @@ namespace NoteBuddy.UnityGame
                 effects = DungeonBattleEffects.Create(scene.transform, Layer);
                 reactions = new GameObject("Battle expressions") { layer = Layer }.AddComponent<PetCareEffects>();
                 reactions.transform.SetParent(scene.transform, false);
+                damageNumbers = reactions.gameObject.AddComponent<DungeonDamageNumbers>();
                 Phase = "event";
                 PlayerHp = EnemyHp = 0f;
                 FrameCamera(1f, true);
@@ -169,15 +173,16 @@ namespace NoteBuddy.UnityGame
             else if (run != null) StepResult(dt);
             else buddy.Pose(dt, Vector3.zero, view);
             if (!scene) return; // A completion callback can return directly to the home.
-            EncounterStyle.Flash(buddy.transform, heroFlash>0f ? 1f : 0f);
+            EncounterStyle.Flash(buddy.transform, FlashLevel(heroFlash));
             if (actor)
             {
-                EncounterStyle.Flash(actor.Model, enemyFlash>0f ? 1f : 0f);
+                EncounterStyle.Flash(actor.Model, FlashLevel(enemyFlash));
                 if(run!=null) UpdateHealth(run);
             }
             effects.EndFrame();
             FrameCamera(dt);
             if(actor && actor.gameObject.activeSelf) actor.Hud.Face(view);
+            damageNumbers.Step(dt, view);
         }
 
         private void StepTravel(float dt)
@@ -230,7 +235,7 @@ namespace NoteBuddy.UnityGame
                     effects.Trap(heroRest, p, red);
                     if (p >= .46f)
                     {
-                        if (elapsed-dt < intro*.46f) heroFlash=InteractionJuiceController.HitDuration;
+                        if (elapsed-dt < intro*.46f) Impact(true, run.trapDamage, true);
                         PlayerHp = run.startHp;
                         shake = .12f * (1f - Mathf.InverseLerp(.46f, .85f, p));
                     }
@@ -254,18 +259,9 @@ namespace NoteBuddy.UnityGame
                 var turn = run.turns[i];
                 float outgoingHit = (i+Contact*.5f)*TurnLength, incomingHit = outgoingHit+TurnLength*.5f;
                 if (turn.enemyDamage>0f && !turn.enemyDodged && fightTime-dt<outgoingHit && fightTime>=outgoingHit)
-                {
-                    enemyFlash = InteractionJuiceController.HitDuration;
-                    if (actor && actor.Guardian) impactHold = .055f;
-                }
+                    Impact(false, turn.enemyDamage);
                 if (turn.damage>0f && !turn.dodged && fightTime-dt<incomingHit && fightTime>=incomingHit)
-                {
-                    heroFlash = InteractionJuiceController.HitDuration;
-                    var head = buddy.transform.position + Vector3.up * (buddy.BodyHeight + buddy.Animator.HeightAboveGround);
-                    reactions.Emit(PetCareEffects.Symbol.Star, head, view);
-                    reactions.Emit(PetCareEffects.Symbol.Sweat, head, view, 0, .07f);
-                    if (actor && actor.Guardian) impactHold = .065f;
-                }
+                    Impact(true, turn.damage);
             }
             if (turnIndex < turns)
             {
@@ -343,7 +339,34 @@ namespace NoteBuddy.UnityGame
             if (boss && hitHero) effects.SkillImpact(from, Mathf.InverseLerp(Contact,1f,incoming), run.bossElement);
             EnemyHp = outgoing >= Contact ? turn.enemyHp : index == 0 ? run.maxEnemyHp : run.turns[index-1].enemyHp;
             PlayerHp = incoming >= Contact ? turn.hp : index == 0 ? run.startHp : run.turns[index-1].hp;
-            shake = Mathf.Max(recoilEnemy,recoilHero)*(boss ? .17f : .032f);
+            shake = Mathf.Max(recoilEnemy, recoilHero) * (boss ? .118f : .068f);
+        }
+
+        private static float FlashLevel(float remaining) =>
+            Mathf.SmoothStep(0, 1, remaining / InteractionJuiceController.HitDuration);
+
+        private void Impact(bool incoming, float value, bool trap = false)
+        {
+            // Freeze only the replay clock. Pause, skip and the result callback remain live.
+            bool guardian = actor && actor.Guardian;
+            impactHold = guardian ? (incoming ? .07f : .06f) : (incoming ? .05f : .045f);
+            Vector3 direction = actor ? enemyRest - heroRest : view.transform.right;
+            impactDirection = trap ? Vector3.up :
+                Vector3.ProjectOnPlane(incoming ? -direction : direction, view.transform.forward).normalized;
+            if (incoming)
+            {
+                heroFlash = InteractionJuiceController.HitDuration;
+                var head = buddy.transform.position + Vector3.up * (buddy.BodyHeight + buddy.Animator.HeightAboveGround);
+                reactions.Emit(PetCareEffects.Symbol.Star, head, view);
+                reactions.Emit(PetCareEffects.Symbol.Sweat, head, view, 0, .07f);
+                damageNumbers.Hit(head, value, true);
+            }
+            else
+            {
+                enemyFlash = InteractionJuiceController.HitDuration;
+                var target = actor ? enemy.position + Vector3.up * actor.Height * .79f : enemyRest;
+                damageNumbers.Hit(target, value, false);
+            }
         }
 
         private static float Knockback(float phase)
@@ -377,8 +400,10 @@ namespace NoteBuddy.UnityGame
             offset *= Mathf.Max(1f, 1.22f / Mathf.Max(.42f, view.aspect));
             var target = focus + offset;
             cameraRest = Vector3.Lerp(cameraRest,target,response);
-            view.transform.position = cameraRest + view.transform.right*(shake*Mathf.Sin(elapsed*91f)) +
-                view.transform.up*(shake*.31f*Mathf.Cos(elapsed*78f));
+            float punch = Mathf.Max(heroFlash, enemyFlash) / InteractionJuiceController.HitDuration;
+            float offsetAlongHit = .067f * punch * punch + shake * Mathf.Sin(elapsed * 76f);
+            view.transform.position = cameraRest + impactDirection * offsetAlongHit +
+                view.transform.up * (shake * .24f * Mathf.Cos(elapsed * 63f));
             view.transform.rotation = Quaternion.Slerp(view.transform.rotation,
                 Quaternion.LookRotation(focus - target, Vector3.up), response);
         }
@@ -411,6 +436,8 @@ namespace NoteBuddy.UnityGame
         {
             impactHold = heroFlash = enemyFlash = shake = 0f;
             if (reactions) reactions.Clear();
+            if (damageNumbers) damageNumbers.Clear();
+            impactDirection = Vector3.zero;
             if (buddy) EncounterStyle.Flash(buddy.transform,0f);
             if (!actor) return;
             enemy.position = enemyRest;
@@ -429,6 +456,8 @@ namespace NoteBuddy.UnityGame
             onFinished = null;
             run = null;
             actor = null;
+            impactHold = shake = heroFlash = enemyFlash = 0;
+            impactDirection = Vector3.zero;
             path.Clear();
             if (scene) { scene.SetActive(false); Destroy(scene); scene = null; }
         }

@@ -12,7 +12,11 @@ namespace NoteBuddy.UnityGame
         private PetSpeechBubbleUI photoBubble;
         private Vector3 previousCameraPosition;
         private Quaternion previousCameraRotation;
-        private float previousCameraSize, photoYaw, photoPitch;
+        private float previousCameraSize, photoSize, photoSizeVelocity, shutterTime;
+        private Vector3 photoAngles, photoTarget, photoVelocity;
+        private bool capturing;
+        internal float PhotoRoll => photoAngles.z;
+        internal float ShutterFlash => PhotoActive ? 1f - Mathf.SmoothStep(0, 1, (Time.unscaledTime - shutterTime) / .19f) : 0;
         private Vector2 previousPhotoPointer;
         private bool photoDragging, photoMarkerVisible, photoEffectsVisible;
         private bool photoOpenedFromSettings;
@@ -51,8 +55,11 @@ namespace NoteBuddy.UnityGame
             previousCameraRotation = view.transform.rotation;
             previousCameraSize = view.orthographicSize;
             Vector3 offset = -view.transform.forward;
-            photoYaw = Mathf.Atan2(offset.x, -offset.z);
-            photoPitch = Mathf.Asin(Mathf.Clamp(offset.y, -1f, 1f));
+            photoTarget = photoAngles = new Vector3(Mathf.Atan2(offset.x, -offset.z),
+                Mathf.Asin(Mathf.Clamp(offset.y, -1f, 1f)), 0);
+            photoVelocity = Vector3.zero;
+            photoSizeVelocity = 0;
+            shutterTime = -1f;
             touch.Clear();
 
             // Keep inactive prompts and paused bubble pages in their original states.
@@ -68,7 +75,7 @@ namespace NoteBuddy.UnityGame
             photoEffectsVisible = effects && effects.gameObject.activeSelf;
             if (photoMarkerVisible) marker.SetActive(false);
             if (photoEffectsVisible) effects.gameObject.SetActive(false);
-            view.orthographicSize = Mathf.Min(previousCameraSize, Mathf.Max(2.4f, pet.BodyHeight * 1.65f));
+            photoSize = view.orthographicSize = Mathf.Min(previousCameraSize, Mathf.Max(2.4f, pet.BodyHeight * 1.65f));
             FramePhoto();
             return true;
         }
@@ -89,36 +96,47 @@ namespace NoteBuddy.UnityGame
             {
                 Vector2 pointer = Input.mousePosition;
                 if (Input.GetMouseButtonDown(0)) { photoDragging = true; previousPhotoPointer = pointer; }
-                AdjustPhotoCamera(photoDragging ? pointer - previousPhotoPointer : Vector2.zero, Input.mouseScrollDelta.y);
+                float roll = (Input.GetKey(KeyCode.Q) ? 1f : 0f) - (Input.GetKey(KeyCode.E) ? 1f : 0f);
+                AdjustPhotoCamera(photoDragging ? pointer - previousPhotoPointer : Vector2.zero,
+                    Input.mouseScrollDelta.y, roll * 34f * Mathf.Min(Time.unscaledDeltaTime, .1f));
+                if (Input.GetKeyDown(KeyCode.R)) photoTarget.z = 0;
                 previousPhotoPointer = pointer;
                 if (Input.GetKeyDown(KeyCode.F9)) StartCoroutine(SavePhotoFrame());
             }
-            pet.Pose(Mathf.Min(Time.unscaledDeltaTime, .12f), Vector3.zero);
+            float dt = Mathf.Min(Time.unscaledDeltaTime, .12f);
+            pet.Pose(dt, Vector3.zero);
+            if (dt > 0f)
+            {
+                photoAngles = Vector3.SmoothDamp(photoAngles, photoTarget, ref photoVelocity, .115f, Mathf.Infinity, dt);
+                view.orthographicSize = Mathf.SmoothDamp(view.orthographicSize, photoSize, ref photoSizeVelocity, .14f, 32f, dt);
+            }
             FramePhoto();
             return true;
         }
 
-        internal void AdjustPhotoCamera(Vector2 drag, float scroll)
+        internal void AdjustPhotoCamera(Vector2 drag, float scroll, float roll = 0)
         {
             if (!PhotoActive) return;
-            photoYaw -= drag.x * .006f;
-            photoPitch = Mathf.Clamp(photoPitch - drag.y * .004f, .16f, 1.3f);
-            view.orthographicSize = Mathf.Clamp(view.orthographicSize * Mathf.Exp(-scroll * .15f), .85f, 12f);
+            photoTarget.x -= drag.x * .006f;
+            photoTarget.y = Mathf.Clamp(photoTarget.y - drag.y * .004f, .16f, 1.3f);
+            photoTarget.z = Mathf.Clamp(photoTarget.z + roll, -28f, 28f);
+            photoSize = Mathf.Clamp(photoSize * Mathf.Exp(-scroll * .15f), .85f, 12f);
         }
 
         private void FramePhoto()
         {
             var aim = PhotoFocusPoint;
-            float slope = Mathf.Cos(photoPitch);
-            var offset = new Vector3(Mathf.Sin(photoYaw) * slope, Mathf.Sin(photoPitch), -Mathf.Cos(photoYaw) * slope);
-            view.transform.SetPositionAndRotation(aim + offset * HomeCameraDistance, Quaternion.LookRotation(-offset));
+            float slope = Mathf.Cos(photoAngles.y);
+            var offset = new Vector3(Mathf.Sin(photoAngles.x) * slope, Mathf.Sin(photoAngles.y), -Mathf.Cos(photoAngles.x) * slope);
+            view.transform.SetPositionAndRotation(aim + offset * HomeCameraDistance,
+                Quaternion.LookRotation(-offset) * Quaternion.AngleAxis(photoAngles.z, Vector3.forward));
             visuals?.SetPhotoFocus(true, aim);
         }
 
         internal void ExitPhotoMode()
         {
             if (!PhotoActive) return;
-            PhotoActive = photoDragging = false;
+            PhotoActive = photoDragging = capturing = false;
             PhotoExitFrame = Time.frameCount;
             visuals?.SetPhotoFocus(false, default);
             if (view)
@@ -137,7 +155,11 @@ namespace NoteBuddy.UnityGame
 
         internal IEnumerator SavePhotoFrame(string file = null)
         {
+            // Never photograph our own feedback, including on repeated F9 presses.
+            if (!PhotoActive || !view || capturing || ShutterFlash > 0) yield break;
+            capturing = true;
             yield return new WaitForEndOfFrame();
+            capturing = false;
             if (!PhotoActive || !view) yield break;
             Texture2D frame = null;
             var previousTarget = RenderTexture.active;
@@ -156,6 +178,8 @@ namespace NoteBuddy.UnityGame
                         System.Globalization.CultureInfo.InvariantCulture) + ".png");
                 }
                 File.WriteAllBytes(file, frame.EncodeToPNG());
+                shutterTime = Time.unscaledTime;
+                AtelierAudio.Current?.Shutter();
                 LastPhotoMessage = GameLanguage.Text("사진 저장 완료", "Photo saved") + " · " + file;
                 Debug.Log(LastPhotoMessage);
             }

@@ -14,6 +14,7 @@ namespace NoteBuddy.UnityGame
         private AudioSource[] tracks;
         private float[] levels;
         private AudioSource effects;
+        private AudioClip shutter;
         private int wanted = -1;
         private string preferenceKey;
         internal float MusicVolume => musicVolume;
@@ -88,6 +89,27 @@ namespace NoteBuddy.UnityGame
             PlaybackStarted?.Invoke(clip);
         }
 
+        internal void Shutter()
+        {
+            if (!shutter)
+            {
+                const int hz = 44100;
+                var samples = new float[hz / 6];
+                var random = new System.Random(17);
+                for (int i = 0; i < samples.Length; i++)
+                {
+                    float t = i / (float)hz;
+                    float snap = t < .057f ? t : t - .057f;
+                    float tone = t < .057f ? 1060 : 680;
+                    float level = Mathf.Min(1, snap * 1800) * Mathf.Exp(-snap * 74f);
+                    samples[i] = level * (.33f * ((float)random.NextDouble()*2f-1f) + .31f * Mathf.Sin(tone * 2f * Mathf.PI * snap));
+                }
+                shutter = AudioClip.Create("sfx_photo_shutter", samples.Length, 1, hz, false);
+                shutter.SetData(samples, 0);
+            }
+            OneShot(shutter, .65f);
+        }
+
         public void Click() => OneShot(click, .43f);
         public void Bubble() => OneShot(bubble, .48f);
         public void Birth() => OneShot(birth, .8f);
@@ -119,6 +141,7 @@ namespace NoteBuddy.UnityGame
 
         private void OnDestroy()
         {
+            if (shutter) Destroy(shutter);
             if (Current == this) Current = null;
         }
     }

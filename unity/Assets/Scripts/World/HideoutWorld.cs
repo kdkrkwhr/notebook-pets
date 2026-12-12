@@ -27,7 +27,9 @@ namespace NoteBuddy.UnityGame
         internal bool VillageConversationBusy => destinationSite || speakingSite || pendingFarewell.HasValue || afterFarewell != null;
         private float greetingTime, chatCloseup, conversationTurn, conversationLift;
         private InteractionJuiceController juice;
-        private Vector3 cameraFocus;
+        private Vector3 cameraFocus, focusVelocity;
+        private Vector2 orbitTarget, orbitVelocity;
+        private float sizeVelocity;
         private bool hasCameraPose;
         internal bool InVillage => Zone == "yard" && location.x > 8.1f && !desktop;
         internal event Action<VillageRole> VillageRequested;
@@ -297,6 +299,8 @@ namespace NoteBuddy.UnityGame
             visuals.SetZone(zone, room ? room.transform : null);
             RefreshDaylight();
             yaw = outside ? .39f : .42f; elevation = outside ? .48f : .53f; zoom = 1;
+            orbitTarget = new Vector2(yaw, elevation);
+            hasCameraPose = false;
             CameraPose();
             dirty = persist || location != at;
             SavePosition();
@@ -313,6 +317,20 @@ namespace NoteBuddy.UnityGame
         private void CameraPose()
         {
             if (desktop) { DesktopCameraPose(); return; }
+            float cameraStep = Mathf.Min(.12f, speakingSite ? Time.deltaTime : Time.unscaledDeltaTime);
+            if (!hasCameraPose)
+            {
+                orbitVelocity = Vector2.zero;
+                focusVelocity = Vector3.zero;
+                sizeVelocity = 0;
+            }
+            else if (cameraStep > 0f)
+            {
+                var orbit = Vector2.SmoothDamp(new Vector2(yaw, elevation), orbitTarget,
+                    ref orbitVelocity, .105f, 12f, cameraStep);
+                yaw = orbit.x;
+                elevation = orbit.y;
+            }
             bool outside = Zone == "yard";
             var focus = outside ? new Vector3(0,1.23f,0) : new Vector3(-.1f,1.36f,.12f);
             float villageMix = outside ? Mathf.SmoothStep(0,1,Mathf.InverseLerp(3,10,location.x)) : 0;
@@ -332,17 +350,31 @@ namespace NoteBuddy.UnityGame
                 shotTurn = Mathf.DeltaAngle(yaw*Mathf.Rad2Deg, Mathf.Atan2(side.x,-side.z)*Mathf.Rad2Deg);
                 shotLift = .43f-elevation;
             }
-            else if(chatCloseup>0)
+            else if (chatCloseup > 0 || (carePhase == CarePhase.Performing && (food || careAction == "pet")))
             {
-                focus=follow+Vector3.up*.12f;
-                size=Mathf.Min(size,3f);
+                // Frame the face and the dish together. Orthographic size is the lens here.
+                bool meal = carePhase == CarePhase.Performing && food;
+                focus = pet.transform.localPosition + Vector3.up * (pet.BodyHeight * .57f + .26f);
+                if (meal) focus += Place(mealLocation - location, 0f) * .3f;
+                size = Mathf.Min(size, Mathf.Max(meal ? 2.95f : 2.48f, pet.BodyHeight * 1.12f + .68f,
+                    (meal ? 1.62f : 1.28f) / Mathf.Max(view.aspect, .25f)));
+                shotLift = .36f - elevation;
             }
-            float cameraStep = speakingSite ? Time.deltaTime : Time.unscaledDeltaTime;
             float blend = hasCameraPose ? 1f-Mathf.Exp(-cameraStep*6f) : 1f;
             conversationTurn = Mathf.Lerp(conversationTurn,shotTurn,blend);
             conversationLift = Mathf.Lerp(conversationLift,shotLift,blend);
-            cameraFocus = Vector3.Lerp(cameraFocus,focus,blend);
-            view.orthographicSize = Mathf.Lerp(view.orthographicSize,size,blend);
+            if (!hasCameraPose)
+            {
+                cameraFocus = focus;
+                view.orthographicSize = size;
+            }
+            else if (cameraStep > 0f)
+            {
+                float ease = speakingSite ? .19f : .24f;
+                cameraFocus = Vector3.SmoothDamp(cameraFocus, focus, ref focusVelocity, ease, 80f, cameraStep);
+                view.orthographicSize = Mathf.SmoothDamp(view.orthographicSize, size, ref sizeVelocity,
+                    ease, 36f, cameraStep);
+            }
             hasCameraPose=true; focus=cameraFocus;
             float angle=yaw+conversationTurn*Mathf.Deg2Rad, height=elevation+conversationLift;
             var offset = new Vector3(Mathf.Sin(angle)*Mathf.Cos(height),Mathf.Sin(height),-Mathf.Cos(angle)*Mathf.Cos(height));
@@ -616,7 +648,7 @@ namespace NoteBuddy.UnityGame
             if (Input.GetMouseButtonDown(0))
             {
                 touch.Press(mouse, PetUnderScreenPoint(mouse));
-                initialYaw = yaw; initialElevation = elevation;
+                initialYaw = orbitTarget.x; initialElevation = orbitTarget.y;
             }
             if (touch.Pressed && Input.GetMouseButton(0))
             {
@@ -629,8 +661,8 @@ namespace NoteBuddy.UnityGame
                 if (touch.Orbiting)
                 {
                     var delta = touch.Delta;
-                    yaw = Mathf.Clamp(initialYaw-delta.x*.006f,Zone=="yard" ? -1.3f : -.08f,Zone=="yard" ? 1.45f : 1.12f);
-                    elevation = Mathf.Clamp(initialElevation-delta.y*.004f,.22f,.95f);
+                    orbitTarget.x = Mathf.Clamp(initialYaw-delta.x*.006f,Zone=="yard" ? -1.3f : -.08f,Zone=="yard" ? 1.45f : 1.12f);
+                    orbitTarget.y = Mathf.Clamp(initialElevation-delta.y*.004f,.22f,.95f);
                 }
             }
             if (Input.GetMouseButtonUp(0) && touch.Pressed)

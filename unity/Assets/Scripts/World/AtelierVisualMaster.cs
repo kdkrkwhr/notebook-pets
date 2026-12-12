@@ -16,7 +16,9 @@ namespace NoteBuddy.UnityGame
         private Light sun;
         private Volume grade;
         private ColorAdjustments colorGrade;
-        private float dayExposure;
+        private Vignette vignette;
+        private float dayExposure, originalVignette;
+        private bool vignetteWasOverridden;
         private GameObject windowLight;
         private Light windowFill;
         private AtelierDaylight daylight;
@@ -46,6 +48,10 @@ namespace NoteBuddy.UnityGame
             master.grade.sharedProfile = Resources.Load<VolumeProfile>("Hideout/AtelierGrade");
             if (master.grade.profile.TryGet(out master.colorGrade))
                 master.dayExposure = master.colorGrade.postExposure.value;
+            if (!master.grade.profile.TryGet(out master.vignette))
+                master.vignette = master.grade.profile.Add<Vignette>();
+            master.originalVignette = master.vignette.intensity.value;
+            master.vignetteWasOverridden = master.vignette.intensity.overrideState;
             master.SetWorldVisible(true);
             return master;
         }
@@ -118,6 +124,11 @@ namespace NoteBuddy.UnityGame
             {
                 photoPipeline.mainLightShadowmapResolution = previousShadowResolution;
                 photoPipeline = null;
+            }
+            if (vignette && focus != focusEnabled)
+            {
+                vignette.intensity.value = focus ? Mathf.Max(.31f, originalVignette) : originalVignette;
+                vignette.intensity.overrideState = focus || vignetteWasOverridden;
             }
             focusEnabled = focus;
             focusPoint = worldPoint;

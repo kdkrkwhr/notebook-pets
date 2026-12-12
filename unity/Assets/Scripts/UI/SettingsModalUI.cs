@@ -64,7 +64,7 @@ namespace NoteBuddy.UnityGame
             if (Action("settings.photo",new Rect(start,145,right,31),GameLanguage.Text("사진 모드 (H)","Photo mode (H)"),phase=="born" && world && world.CanEnterPhotoModeFromSettings))
                 world.TryEnterPhotoModeFromSettings();
             string note = world && !string.IsNullOrEmpty(world.LastPhotoMessage) ? world.LastPhotoMessage :
-                GameLanguage.Text("사진 모드 · 드래그 회전 · 휠 확대 · F9 저장 · H/Esc 나가기","Photo mode · Drag to orbit · Scroll to zoom · F9 to save · H/Esc to return");
+                GameLanguage.Text("드래그 회전 · 휠 확대 · Q/E 기울기 · R 수평 · F9 저장 · H/Esc 복귀","Drag · Scroll · Q/E tilt · R level · F9 save · H/Esc exit");
             ink.Text(new Rect(1,180,inner-2,39),note,12,Dim,wrap:true);
             Fill(new Rect(0,224,inner,1),Line);
             ink.Text(new Rect(0,231,start-4,27),GameLanguage.Text("AI 연결","AI connection"),17,Forest,true);

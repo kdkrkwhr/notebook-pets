@@ -300,6 +300,14 @@ namespace NoteBuddy.UnityGame
             if (world && world.PhotoActive)
             {
                 controls.Clear();
+                float flash = world.ShutterFlash;
+                if (flash > 0 && Event.current.type == EventType.Repaint)
+                {
+                    Color saved = GUI.color;
+                    GUI.color = new Color(1, .98f, .91f, flash * .58f);
+                    GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+                    GUI.color = saved;
+                }
                 return;
             }
             // Esc can restore the settings panel; only the next Esc should close it.

@@ -104,21 +104,43 @@ namespace NoteBuddy.UnityGame
                     var block=new MaterialPropertyBlock(); body.GetPropertyBlock(block);
                     Require(block.GetFloat("_HitFlash")>.9f,"Missing white impact for "+target.name);
                     if(region=="clockworkcity") Require(Quaternion.Angle(partPose,detail.localRotation)>8,"Static clockwork cog");
+                    Require(explorer.ImpactHold >= .04f && explorer.ImpactHold <= .08f, "Hit-stop duration outside budget");
+                    var values = root.GetComponentInChildren<DungeonDamageNumbers>();
+                    Require(values.GetComponentInChildren<UnityEngine.UI.Text>().text == "-28", "Wrong outgoing damage popup");
+                    if (region == "hellgate" && !string.IsNullOrEmpty(folder))
+                        Capture(view, Path.Combine(folder, boss ? "boss-hit.png" : "normal-hit.png"));
                     var paused=target.transform.position;
                     explorer.Paused=true; explorer.Advance(.12f); explorer.Paused=false;
                     Require(target.transform.position==paused && explorer.EnemyHp==52,"Pause advanced the encounter");
                     explorer.Advance(.02f);
-                    if (boss) Require(target.transform.position==paused && explorer.EnemyHp==52,"Guardian impact did not hold the hit pose");
-                    for(int i=0;i<6;i++) explorer.Advance(.02f);
+                    Require(target.transform.position==paused && explorer.EnemyHp==52,"Impact did not hold the hit pose");
+                    for (int i=0;i<3;i++) explorer.Advance(.02f);
+                    body.GetPropertyBlock(block);
+                    Require(block.GetFloat("_HitFlash") > 0 && block.GetFloat("_HitFlash") < .8f, "Flash did not fade");
+                    for (int i=0;i<3;i++) explorer.Advance(.02f);
                     body.GetPropertyBlock(block);
                     Require(block.GetFloat("_HitFlash")==0,"White flash outlasted impact");
                     explorer.PlaybackSpeed=3;
                     if(boss)
                     {
-                        for(int i=0;i<75 && callbacks==0;i++) explorer.Advance(.025f);
+                        bool sawHit = false;
+                        for (int i=0;i<75 && callbacks==0;i++)
+                        {
+                            explorer.Advance(.025f);
+                            if (sawHit || explorer.PlayerHp != 73 || explorer.ImpactHold <= 0) continue;
+                            var icons = values.GetComponent<PetCareEffects>();
+                            sawHit = icons.ActiveCount(PetCareEffects.Symbol.Star) == 1 &&
+                                icons.ActiveCount(PetCareEffects.Symbol.Sweat) == 1 &&
+                                Array.Exists(values.GetComponentsInChildren<UnityEngine.UI.Text>(), label => label.text == "-17");
+                            if (region == "hellgate" && !string.IsNullOrEmpty(folder))
+                                Capture(view, Path.Combine(folder, "buddy-hit.png"));
+                        }
+                        Require(sawHit, "3x playback missed the stored incoming hit and reactions");
                     }
                     else explorer.Skip();
                     explorer.Skip();
+                    Require(!values.GetComponentInChildren<UnityEngine.UI.Text>() && explorer.ImpactHold == 0,
+                        "Damage feedback survived skip or the result");
                     Require(callbacks==1 && explorer.PlayerHp==run.hp && explorer.EnemyHp==run.enemyHp &&
                         explorer.Phase==(boss?"reward":"result") && !target.gameObject.activeSelf,
                         "Wrong final state at "+target.name);

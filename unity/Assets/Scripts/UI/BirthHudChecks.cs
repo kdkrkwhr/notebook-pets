@@ -348,12 +348,15 @@ namespace NoteBuddy.UnityGame
                 "The companion was outside the focal center.");
             var startRotation = camera.transform.rotation;
             float initialZoom = camera.orthographicSize;
-            world.AdjustPhotoCamera(new Vector2(24f, 5f), .5f);
+            world.AdjustPhotoCamera(new Vector2(24f, 5f), .5f, 7f);
+            HudExpect(world.PhotoRoll == 0 && camera.orthographicSize == initialZoom, "Camera input skipped damping.");
+            await ProbeUntil(() => world.PhotoRoll > 6.9f);
             await ProbeUntil(() => Quaternion.Angle(startRotation, camera.transform.rotation) > 1f);
             HudExpect(camera.orthographicSize < initialZoom, "Scroll did not zoom the photo camera.");
             string picture = Path.Combine(hudDirectory, "photo-" + language + ".png");
             world.StartCoroutine(world.SavePhotoFrame(picture));
             await ProbeUntil(() => File.Exists(picture));
+            HudExpect(world.ShutterFlash > 0, "A saved photo should trigger the shutter feedback.");
             HudExpect(world.HandlePhotoKey(KeyCode.Escape) && !world.PhotoActive && world.CurrentPosition == at,
                 "Esc failed to restore the world.");
             for (int i = 0; i < canvases.Length; i++) HudExpect(canvases[i].enabled == flags[i], "A canvas did not restore.");
