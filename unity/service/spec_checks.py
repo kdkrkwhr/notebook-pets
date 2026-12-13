@@ -92,7 +92,10 @@ def run(command, before, after, workspace, *, timeout=45):
                     exe = temp / 'node.exe'
                     shutil.copyfile(node, exe)
                     # The staging tree contains regular files only. Avoid resolving inaccessible parent drives.
-                    args = [str(exe), *NODE_TEST.split()[1:]]
+                    # Node 22 requires the original spelling, also accepted by newer Node versions.
+                    # Keep the reviewed command in saved specs stable and adapt only the fixed argv.
+                    node_test = NODE_TEST.replace('--test-isolation=none', '--experimental-test-isolation=none')
+                    args = [str(exe), *node_test.split()[1:]]
                 exit_code, log = appcontainer(temp, args, root, timeout)
                 if command == PYTHON_TEST:
                     ran = bool(re.search(rb'(?m)^Ran [1-9]\d* tests? in ', log))

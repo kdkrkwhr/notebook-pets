@@ -139,7 +139,7 @@ The `likeness` object records posture, face depth, fringe, whiskers, and separat
 
 - 경로는 로컬 절대 경로로 검사합니다. Windows 재분석 지점, 하드링크 파일, 개인 공책과 숨김·민감 파일, 중첩 저장소는 제외합니다. 프로젝트 안에 따로 지정한 지시서 폴더는 스캔하지 않습니다. 프로젝트 내부의 CLI는 로그인 확인 전부터 차단합니다. 기존 소스는 파일당 128KiB 이하 UTF-8로 제한합니다. 최대 5천 항목에서 64개 소스를 선정하며 실제 요청 시 필요한 파일이 빠질 수 있습니다. 비밀을 담은 요청은 입력하지 마세요.
 - 구현 요청은 해당 Git 프로젝트에서 현재 CLI를 읽기 전용으로 실행합니다. 모델에는 승인한 지시서와 명시된 대상·참조의 코드만 제공합니다. CLI는 교체할 원문과 새 내용의 JSON을 반환합니다. 실행 파일이 바뀌거나 제안이 승인 범위를 벗어나면 멈춥니다. 코드 검토와 별도 프로젝트 테스트는 여전히 필요합니다.
-- 지시서 문자열을 셸로 전달하지 않습니다. `python -m unittest discover -s tests -v` 또는 `node --preserve-symlinks --preserve-symlinks-main --test --test-isolation=none`을 선별된 소스와 제안 변경의 복사본에서 실행합니다. [Windows AppContainer](https://learn.microsoft.com/en-us/windows/win32/secauthz/appcontainer-isolation)에 별도 네트워크 기능을 부여하지 않고 하위 프로세스 생성을 제한합니다. 패키지 설치·사용자 환경·프로젝트 훅에 의존하는 테스트는 실패할 수 있습니다. 실행 불가, 테스트 0건, 건너뜀, 오류, 시간 초과가 확인되면 변경과 지급을 중단합니다.
+- 지시서 문자열을 셸로 전달하지 않습니다. `python -m unittest discover -s tests -v` 또는 `node --preserve-symlinks --preserve-symlinks-main --test --test-isolation=none`을 선별된 소스와 제안 변경의 복사본에서 실행합니다. Node.js 검사는 저장된 지시서의 검증 명령을 유지하며, 실제 실행에는 Node.js 22와 26에서 모두 지원하는 같은 옵션의 별칭 `--experimental-test-isolation=none`을 씁니다. [Windows AppContainer](https://learn.microsoft.com/en-us/windows/win32/secauthz/appcontainer-isolation)에 별도 네트워크 기능을 부여하지 않고 하위 프로세스 생성을 제한합니다. 패키지 설치·사용자 환경·프로젝트 훅에 의존하는 테스트는 실패할 수 있습니다. 실행 불가, 테스트 0건, 건너뜀, 오류, 시간 초과가 확인되면 변경과 지급을 중단합니다.
 - 테스트를 찾지 못한 프로젝트는 임시 Git 인덱스에서 `git diff --check`만 수행합니다. 공백 검사 성공과 실제 테스트 통과는 구분합니다. 표시한 검사에 성공하고 파일을 적용한 경우에만 공용 지갑에 코인과 XP를 한 번 지급합니다. 프로세스 강제 종료로 `executing_spec` 상태가 남으면 자동으로 재실행하지 않습니다. 그때는 프로젝트 변경 내역을 먼저 확인합니다.
 
 ### 실제 Windows 검증

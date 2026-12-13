@@ -93,3 +93,16 @@ class Example(unittest.TestCase):
 });\n"""
             result = spec_checks.run(specforge.NODE_TEST, {}, {'tests/add.test.js': test}, self.repo)
             self.assertEqual((result['testExitCode'], result['testsPassed']), (0, True), result)
+
+        def test_real_node_check_distinguishes_failures_and_skips_from_launch_errors(self):
+            import spec_checks
+            cases = (
+                (b"require('node:test')('fails', () => { throw Error('fixture') });\n", 1),
+                (b"require('node:test').skip('pending', () => {});\n", 0),
+            )
+            for test, expected in cases:
+                with self.subTest(expected_exit=expected):
+                    result = spec_checks.run(specforge.NODE_TEST, {}, {'tests/add.test.js': test}, self.repo)
+                    self.assertTrue(result['testsRan'], result)
+                    self.assertEqual(result['testExitCode'], expected, result)
+                    self.assertFalse(result['testsPassed'], result)
