@@ -6,9 +6,9 @@ Draw a buddy in your notebook and meet it as a 3D character. Click the yard to w
 
 [Download NoteBuddy Atelier for Windows](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [Release notes](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.7.0)
 
-**Development preview** · In the hideout, press **F6** to cycle through morning, noon, sunset, night and local time.
+**Development preview** · Press **F6** at home or in Photo Mode to cycle through morning, noon, sunset, night and the theme’s normal lighting. Quiet Night uses 11 pm. The other six themes follow your PC clock.
 
-![The English home screen with the cottage, creek, and floating care controls](unity/Captures/diorama/home-en.png)
+![A crescent moon over the book roof and the porch light beside the front door](unity/Captures/world-themes/night-en.png)
 
 Open **Decorate** to place and rotate room or garden furniture. The portrait on the cabin wall opens the memory notebook with your original drawing, past evolutions, first guardian victories and saved conversations.
 
@@ -22,7 +22,9 @@ Open **Settings → General → Language** to switch between English and Korean.
 
 In the current source build, new notebooks use Basic Mode. You can create a buddy and chat offline, or enable a signed-in CLI under **Settings → AI connection**. Choose **About Basic Mode** to see what runs on your PC. [English Basic Mode settings](unity/Captures/diorama/basic-en.png)
 
-**Settings → General → Theme** offers seven palettes from the original Notebook Pets. Quiet Night is the default. [Theme picker](unity/Captures/diorama/themes-en.png) · [Drawing studio](unity/Captures/diorama/birth-en.png) · [Home in Quiet Night](unity/Captures/diorama/home-en.png)
+Choose one of seven notebooks under **Settings → General → Theme**. The choice changes the studio and journal, the sky above the cottage, and the scenery all the way to the village square. Compare the same yard in [Quiet Night](unity/Captures/world-themes/night-en.png) and [Ice Kingdom](unity/Captures/world-themes/icekingdom-en.png). Snow settles on the roof and trees while the path, furniture and buddy stay in place. Changing themes ends the F6 preview. The game remembers your theme between sessions.
+
+[Theme picker](unity/Captures/diorama/themes-en.png) · [Drawing studio](unity/Captures/diorama/birth-en.png)
 
 Music follows you between the cottage, yard, village, dungeon and Photo Mode. Adjust the music and effects separately in Settings. [English sound controls](unity/Captures/diorama/settings-lower-en.png)
 

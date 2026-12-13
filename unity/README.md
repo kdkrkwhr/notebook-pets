@@ -4,7 +4,7 @@ Windows용 Unity 3D 게임입니다. 공책에 그린 버디를 탄생시키고,
 
 공방이나 마이홈의 **설정 → 일반 → 표시 언어**에서 게임 언어를 바꿀 수 있습니다. 처음에는 Windows 표시 언어를 따르며, 이후에는 마지막 선택을 기억합니다. 버디 이름과 저장한 대화는 작성한 언어로 유지됩니다. [English game guide](../README.md)
 
-**설정 → 일반 → 테마**에서 원작 노트버디의 일곱 가지 공책을 고를 수 있습니다. 처음에는 **고요한 밤**으로 열립니다. 견본을 누르면 공방, 마이홈의 버튼과 하늘빛, 수첩 색이 바로 바뀌며 다음 실행에도 선택을 기억합니다. [테마 선택 화면](Captures/diorama/themes-ko.png) · [그림 공방](Captures/diorama/birth-ko.png) · [고요한 밤을 적용한 마이홈](Captures/diorama/home-ko.png)
+**설정 → 일반 → 테마**에서 공책을 고르면 공방과 수첩, 오두막 너머의 하늘, 마당과 마을의 풍경이 함께 바뀝니다. 처음에는 **고요한 밤**으로 열리며 다음 실행부터는 선택한 테마를 기억합니다. [테마 선택 화면](Captures/diorama/themes-ko.png) · [그림 공방](Captures/diorama/birth-ko.png) · [고요한 밤](Captures/world-themes/night-ko.png) · [얼음왕국](Captures/world-themes/icekingdom-ko.png)
 
 [마을 지도와 던전·산책 몬스터 도감](VILLAGE-AND-ENCOUNTERS.md)
 
@@ -30,7 +30,23 @@ Windows용 Unity 3D 게임입니다. 공책에 그린 버디를 탄생시키고,
 
 실내·앞마당·마을에서 **H** 또는 **설정 → 사진 모드**로 UI를 숨깁니다. 드래그·휠로 구도를 잡고 **Q/E**로 카메라를 기울입니다. **R**로 수평을 맞추고 **F9**로 사진 폴더의 NoteBuddy Atelier에 PNG를 저장합니다. **H/Esc**는 원래 카메라와 UI를 복원합니다.
 
-오두막·마당·마을·던전·포토 모드 사이를 오가면 음악이 부드럽게 바뀝니다. **설정 → 소리**에서 배경 음악과 효과음의 음량을 각각 조절할 수 있습니다. 발소리는 잔디·나무 바닥·다리에 맞춰 바뀌며, 창문·광장·분수 조명은 PC의 현지 시간을 따릅니다. 마이홈이나 사진 모드에서 **F6**을 누르면 아침, 낮, 노을, 밤, 현지 시간 순으로 바뀝니다. 미리보기 시간은 공책에 저장되지 않습니다. [오디오 파일과 재생 설정](Assets/Audio/README.md)
+오두막·마당·마을·던전·포토 모드 사이를 오가면 음악이 부드럽게 바뀝니다. **설정 → 소리**에서 배경 음악과 효과음의 음량을 각각 조절할 수 있습니다. 발소리는 잔디·나무 바닥·다리에 맞춰 바뀝니다. [오디오 파일과 재생 설정](Assets/Audio/README.md)
+
+### 공책에 따라 달라지는 풍경
+
+| 공책 | 마당에서 찾아볼 것 | 마을 광장에서 찾아볼 것 |
+|---|---|---|
+| 기본 공책 | 종이처럼 포개진 언덕, 초록 잔디 위를 구르는 잎 | 돌길과 초록 화단 |
+| 고요한 밤 | 초승달, 별자리, 현관등과 개울의 달빛 | 가로등 아래 퍼지는 불빛과 은빛 분수 |
+| 지옥문 | 일식과 화산 능선, 둔덕의 갈라진 검은 바위 | 붉은 등불과 피어오르는 불씨 |
+| 얼음왕국 | 오로라와 설산, 지붕과 소나무의 눈 | 분수 턱의 눈과 길가의 얼음 결정 |
+| 몽환의 숲 | 보랏빛 숲 아래 빛나는 버섯과 포자 | 화단의 연보라 꽃과 반딧불 |
+| 침몰한 왕궁 | 수면에서 비치는 빛, 산호와 기포 | 분수 가장자리의 진주와 바닥의 물결빛 |
+| 잊혀진 태엽도시 | 시계탑과 다리 옆에서 도는 황동 톱니 | 분수를 감싼 시계 눈금과 증기 |
+
+**F6**은 마이홈과 포토 모드에서 아침(07:00) → 낮(12:00) → 노을(18:15) → 밤(23:00) → 테마 기본 시간 순으로 빛을 바꿉니다. 고요한 밤의 기본 시간은 23시이고 나머지 여섯 테마는 PC 시각을 따릅니다. 같은 테마를 다시 누르거나 문을 오가도 미리보기는 이어집니다. 다른 테마를 고르면 약 0.85초에 걸쳐 새 테마의 기본 조명으로 바뀝니다. 미리보기 시각은 저장하지 않습니다.
+
+실내에는 창빛과 바깥 배경만 들어옵니다. 눈과 기포는 마당과 마을에서만 보이며 **H**로 포토 모드를 열고 **F9**로 찍은 사진에도 담깁니다. 쌓인 눈은 처음부터 보이는 장식입니다. 테마를 바꿔도 걸어갈 수 있는 길과 가구 배치는 같습니다.
 
 조작을 쉬면 버디가 아지트 안에서 짧게 산책합니다. 아래의 **밥 주기**나 **간식 주기**를 누르면 산책을 멈추고 그릇 앞으로 걸어가 먹습니다. 몸을 클릭하거나 문지르면 쓰다듬고, **놀아주기**와 **재우기** 버튼으로도 돌볼 수 있습니다. 왼쪽 위에 포만감과 친밀도가 표시됩니다. 사료 수량과 행동 쿨타임은 공용 Python 엔진이 계산합니다.
 
@@ -165,6 +181,44 @@ python -X utf8 unity/Tools/Smoke-Adventure.py --player "$env:LOCALAPPDATA/Progra
 처음 여는 빈 공책에는 **그림 준비 → 대화 설정(선택) → 첫 돌봄과 바탕화면** 안내가 보입니다. 건너뛰거나 완료한 뒤에는 **설정 → 일반 → 안내 다시 보기**로 다시 열 수 있습니다.
 
 [가구 회전](Captures/housing-rotation.png) · [배치 충돌](Captures/housing-blocked.png) · [액자의 첫 그림](Captures/memory-first-drawing.png) · [간직한 대사](Captures/memory-quote.png) · [첫 실행 안내](Captures/first-run-guide.png)
+
+## 일곱 테마 화면 검사
+
+저장소 루트에서 편집기를 닫고 PowerShell을 엽니다. `$env:UNITY_EDITOR`에는 프로젝트에 맞는 Unity.exe의 전체 경로를 지정합니다. 각 검사는 임시 공책으로 실행하며 직접 종료하므로 `-quit`를 붙이지 않습니다.
+
+```powershell
+$qa = (New-Item -ItemType Directory -Path ("unity/Artifacts/Themes-" + [guid]::NewGuid().ToString("N"))).FullName
+$prior = @{}
+foreach ($key in "NOTEBUDDY_UNITY_STORE","NOTEBUDDY_ART_OUTPUT","NOTEBUDDY_POLISH_CAPTURES") {
+    $prior[$key] = [Environment]::GetEnvironmentVariable($key)
+}
+try {
+    $env:NOTEBUDDY_ART_OUTPUT = "$qa/art"
+    $env:NOTEBUDDY_POLISH_CAPTURES = "$qa/polish"
+    foreach ($name in "AtelierArtChecks","AtelierPolishChecks") {
+        $env:NOTEBUDDY_UNITY_STORE = "$qa/store-$name"
+        $argsUnity = @("-batchmode","-force-d3d11","-projectPath",('"' + (Resolve-Path unity).Path + '"'),
+            "-executeMethod","NoteBuddy.UnityGame.$name.Run","-logFile",('"' + $qa + '/' + $name + '.log"'))
+        if ($name -eq "AtelierArtChecks") { $argsUnity += "-notebuddy-art-check" }
+        $job = Start-Process -FilePath $env:UNITY_EDITOR -ArgumentList $argsUnity -WindowStyle Hidden -Wait -PassThru
+        if ($job.ExitCode -ne 0) { throw "$name failed" }
+    }
+} finally {
+    foreach ($key in $prior.Keys) { [Environment]::SetEnvironmentVariable($key, $prior[$key]) }
+}
+```
+
+`art` 폴더에는 기존 시각·사진 비교 20장과 정오 입력으로 찍은 테마별 개울·실내·광장·포탈 28장이 생깁니다. `timing.csv`에서 1920×1080 렌더 시간의 중앙값과 95백분위수를, `themes.csv`에서 야간 조명과 실외 입자 수를 확인합니다. 월드 반복 검사는 F6, 문과 바탕화면 왕복, 빠른 선택, 예열 뒤 10바퀴의 리소스 수와 장면 해제를 확인합니다.
+
+아래 빌드 절차를 거친 뒤 설치한 플레이어로 한국어와 영어를 검사합니다. 별도 설치 경로를 썼다면 플레이어 경로를 맞춥니다.
+
+```powershell
+$player = "$env:LOCALAPPDATA/Programs/NoteBuddy Atelier/NoteBuddy Atelier.exe"
+& "unity/Artifacts/service-venv/Scripts/python.exe" -X utf8 unity/Tools/Smoke-HudPhoto.py --player $player --out "$qa/player"
+if ($LASTEXITCODE -ne 0) { throw "HUD and theme checks failed" }
+```
+
+설정에서 일곱 테마를 차례로 누르고 같은 마당에서 찍은 14장을 비교합니다. 하늘과 잔디를 따로 확인하고 재실행 시 선택 복원과 알 수 없는 테마의 고요한 밤 복귀도 검사합니다.
 
 ## 빌드
 

@@ -4,13 +4,15 @@
 
 공책에 그린 버디가 입체 캐릭터로 태어납니다. 마당 바닥을 클릭하면 버디가 개울을 건너고, 책 지붕 오두막의 현관을 누르면 처음 그린 그림이 걸린 방으로 들어갑니다.
 
-**개발판 미리보기** · 마이홈에서 **F6**을 누를 때마다 아침, 낮, 노을, 밤, PC의 현재 시간 순으로 바뀝니다.
+**개발판 미리보기** · 마이홈이나 포토 모드에서 **F6**을 누르면 아침 → 낮 → 노을 → 밤 → 테마 기본 시간 순으로 바뀝니다. 고요한 밤은 밤 11시, 나머지 여섯 테마는 PC 시각이 기본입니다.
 
-![책 지붕 오두막, 개울과 다리가 있는 마당에 서 있는 버디](unity/Captures/diorama/home-ko.png)
+![고요한 밤의 책 지붕 오른쪽에 걸린 초승달과 불이 켜진 현관](unity/Captures/world-themes/night-ko.png)
 
 현재 개발 빌드의 새 공책에서는 CLI 없이도 버디를 만들고 대화할 수 있습니다. **설정 → AI 연결**에서 기본 모드와 AI 모드를 선택합니다. **기본 모드 안내**를 누르면 이 PC에서 처리되는 항목을 확인할 수 있습니다. [기본 모드 설정](unity/Captures/diorama/basic-ko.png) · [손그림과 사진의 3D 회전 비교](unity/Captures/basic-mode/turntable-ko.jpg)
 
-기본 테마는 **고요한 밤**입니다. 공방이나 마이홈의 **설정 → 일반 → 테마**에서 원작의 일곱 가지 공책 중 하나를 고를 수 있습니다. [이전 버전 그림 공방의 일곱 테마 비교](unity/Captures/notebook-themes/comparison-ko.jpg) · [테마 선택 화면](unity/Captures/diorama/themes-ko.png) · [고요한 밤의 마이홈](unity/Captures/diorama/home-ko.png)
+처음에는 **고요한 밤**으로 열립니다. 공방이나 마이홈의 **설정 → 일반 → 테마**에서 **얼음왕국**을 골라 보세요. 다리 앞뒤로 눈이 내리고 오두막 지붕과 광장 분수에도 눈이 쌓여 있습니다. 버디와 가구는 제자리에 남습니다. 다른 테마를 고르거나 게임을 다시 열면 F6 미리보기가 끝나고 선택한 테마의 기본 시간이 적용됩니다.
+
+[같은 마당에서 본 고요한 밤](unity/Captures/world-themes/night-ko.png) · [얼음왕국](unity/Captures/world-themes/icekingdom-ko.png) · [테마 선택 화면](unity/Captures/diorama/themes-ko.png) · [이전 버전 그림 공방의 일곱 테마](unity/Captures/notebook-themes/comparison-ko.jpg)
 
 오두막·마당·마을·던전·포토 모드에서는 장소에 따라 음악이 바뀝니다. 설정에서 음악과 효과음 크기를 따로 조절할 수 있습니다. [한국어 소리 설정](unity/Captures/diorama/settings-lower-ko.png) · [노을이 진 마당](unity/Captures/diorama/creek-dusk.png) · [마을 광장](unity/Captures/diorama/square.png) · [통합 검증 보고서](DIORAMA_POLISH_REPORT.md)
 
