@@ -26,7 +26,7 @@ Windows용 Unity 3D 게임입니다. 공책에 그린 버디를 탄생시키고,
 
 ## 실제 플레이 화면
 
-[개발판 한국어 홈](Captures/diorama/home-ko.png) · [아틀리에 설정](Captures/diorama/settings-ko.png) · [English HUD](Captures/diorama/home-en.png) · [기본 모드 안내](Captures/diorama/basic-ko.png) · [개발판 연출 및 검사 결과](../DIORAMA_POLISH_REPORT.md)
+[한국어 홈](Captures/diorama/home-ko.png) · [아틀리에 설정](Captures/diorama/settings-ko.png) · [English HUD](Captures/diorama/home-en.png) · [기본 모드 안내](Captures/diorama/basic-ko.png) · [연출 및 검사 결과](../DIORAMA_POLISH_REPORT.md)
 
 실내·앞마당·마을에서 **H** 또는 **설정 → 사진 모드**로 UI를 숨깁니다. 드래그·휠로 구도를 잡고 **Q/E**로 카메라를 기울입니다. **R**로 수평을 맞추고 **F9**로 사진 폴더의 NoteBuddy Atelier에 PNG를 저장합니다. **H/Esc**는 원래 카메라와 UI를 복원합니다.
 

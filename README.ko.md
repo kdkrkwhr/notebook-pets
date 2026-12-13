@@ -1,14 +1,14 @@
 # 노트버디 아틀리에
 
-**Windows x64 · 게임 0.7.0 · Unity 6000.3.30f1**　[English](README.md)
+**Windows x64 · 게임 0.8.0 · Unity 6000.3.30f1**　[English](README.md)
 
 공책에 그린 버디가 입체 캐릭터로 태어납니다. 마당 바닥을 클릭하면 버디가 개울을 건너고, 책 지붕 오두막의 현관을 누르면 처음 그린 그림이 걸린 방으로 들어갑니다.
 
-**개발판 미리보기** · 마이홈이나 포토 모드에서 **F6**을 누르면 아침 → 낮 → 노을 → 밤 → 테마 기본 시간 순으로 바뀝니다. 고요한 밤은 밤 11시, 나머지 여섯 테마는 PC 시각이 기본입니다.
+**시간대 미리보기** · 마이홈이나 포토 모드에서 **F6**을 누르면 아침 → 낮 → 노을 → 밤 → 테마 기본 시간 순으로 바뀝니다. 고요한 밤은 밤 11시, 나머지 여섯 테마는 PC 시각이 기본입니다.
 
 ![고요한 밤의 책 지붕 오른쪽에 걸린 초승달과 불이 켜진 현관](unity/Captures/world-themes/night-ko.png)
 
-현재 개발 빌드의 새 공책에서는 CLI 없이도 버디를 만들고 대화할 수 있습니다. **설정 → AI 연결**에서 기본 모드와 AI 모드를 선택합니다. **기본 모드 안내**를 누르면 이 PC에서 처리되는 항목을 확인할 수 있습니다. [기본 모드 설정](unity/Captures/diorama/basic-ko.png) · [손그림과 사진의 3D 회전 비교](unity/Captures/basic-mode/turntable-ko.jpg)
+새 공책은 기본 모드로 시작합니다. CLI 없이도 버디를 만들고 대화할 수 있습니다. **설정 → AI 연결**에서 기본 모드와 AI 모드를 선택합니다. **기본 모드 안내**를 누르면 이 PC에서 처리되는 항목을 확인할 수 있습니다. [기본 모드 설정](unity/Captures/diorama/basic-ko.png) · [손그림과 사진의 3D 회전 비교](unity/Captures/basic-mode/turntable-ko.jpg)
 
 처음에는 **고요한 밤**으로 열립니다. 공방이나 마이홈의 **설정 → 일반 → 테마**에서 **얼음왕국**을 골라 보세요. 다리 앞뒤로 눈이 내리고 오두막 지붕과 광장 분수에도 눈이 쌓여 있습니다. 버디와 가구는 제자리에 남습니다. 다른 테마를 고르거나 게임을 다시 열면 F6 미리보기가 끝나고 선택한 테마의 기본 시간이 적용됩니다.
 
@@ -20,7 +20,7 @@
 
 오른쪽 위 **설정 → 일반 → 표시 언어**에서 한국어와 영어를 선택할 수 있습니다. 설정은 다음 실행에도 유지됩니다.
 
-돌다리 동쪽 나무 아치를 지나면 아틀리에 마을로 이어집니다. 주민을 클릭하거나 가까이서 **F**를 누르세요. 개발 빌드에서는 올리버의 업무 수첩에서 기본 모드 마을 의뢰 세 가지를 실행할 수 있습니다. 결과를 평가할 때 지능·감성·모험심을 골라 진화 경로를 여세요. [의뢰 화면](unity/Captures/village-work/commissions-ko.png) · [평가 화면](unity/Captures/village-work/feedback-ko.png)
+돌다리 동쪽 나무 아치를 지나면 아틀리에 마을로 이어집니다. 주민을 클릭하거나 가까이서 **F**를 누르세요. 올리버의 업무 수첩에서 기본 모드 마을 의뢰 세 가지를 실행할 수 있습니다. 결과를 평가할 때 지능·감성·모험심을 골라 진화 경로를 여세요. [의뢰 화면](unity/Captures/village-work/commissions-ko.png) · [평가 화면](unity/Captures/village-work/feedback-ko.png)
 
 새 자유서술 업무를 맡기려면 CLI 연결이 필요합니다. 결과를 평가하면 경험치와 코인을 받습니다. 좋은 평가 뒤에는 올리버에게 팁을 받을 수 있어요. 코인은 루나의 장신구점과 토리의 가구점에서 함께 사용합니다. 브람은 산책과 던전 지도를 엽니다. 출석 선물과 일일 퀘스트는 광장 게시판에서 확인할 수 있습니다.
 
@@ -28,11 +28,11 @@
 
 ## 처음 시작하기
 
-[전체 릴리스](https://github.com/kdkrkwhr/notebook-pets/releases) · [최신 설치 파일의 SHA-256](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256)
+[0.8.0 변경 사항](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.8.0) · [전체 릴리스](https://github.com/kdkrkwhr/notebook-pets/releases) · [최신 설치 파일의 SHA-256](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256)
 
 1. [Windows x64 설치 파일 다운로드](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) 후 설치하고 Windows 시작 메뉴에서 **NoteBuddy Atelier**를 엽니다. 설치 파일 하나에 게임과 로컬 Python 서비스가 들어 있습니다. 업데이트할 때는 게임을 종료한 뒤 새 설치 파일을 실행하세요. 공책과 진행 기록은 Windows 사용자 폴더에 보관됩니다. 소스에서 설치 파일을 만드는 방법은 [Windows 빌드 안내](unity/README.md#빌드)에 있습니다.
 2. **직접 그리기**로 스케치하거나 **이미지 업로드**에서 그림 파일을 선택합니다. PNG·JPEG·WebP 정지 이미지를 지원하며, 파일은 최대 16 MiB, 가로·세로 각각 최대 4096픽셀입니다. 가져온 그림은 비율을 유지해 최대 2048픽셀·4 MiB의 PNG로 저장합니다.
-3. 개발 빌드에서는 첫 안내의 **기본 모드**를 누른 뒤 그림으로 버디를 만드세요. 로컬 서비스가 체형과 파츠, 무늬와 두 색을 고릅니다. AI 도안을 원하면 **설정 → AI 연결**에서 로그인한 Claude Code 또는 Codex를 골라 **이 AI 사용하기**를 누르세요. 공개된 0.7.0 설치본에서 처음 도안을 만들 때는 CLI가 필요합니다.
+3. 첫 안내의 **기본 모드**를 누른 뒤 그림으로 버디를 만드세요. 로컬 서비스가 체형과 파츠, 무늬와 두 색을 고릅니다. AI 도안을 원하면 **설정 → AI 연결**에서 로그인한 Claude Code 또는 Codex를 골라 **이 AI 사용하기**를 누르세요.
 4. 미리보기를 드래그해 뒤쪽까지 살펴보고 이름·종족·속성을 확정하세요. 종족을 바꾸면 체형과 파츠가 바뀌며, 처음 종족으로 돌아가면 원래 저장한 조합이 복원됩니다. 속성은 가슴 배지를 바꿉니다. 0.5.3 미확정 기록은 **AI로 SD 만들기**에서 저장된 원본을 사용할 수 있습니다.
 
 | 그림 공방 | 아틀리에 설정 |
@@ -45,11 +45,11 @@
 
 ![침대 옆 독서등과 공책을 비추는 책상등 아래의 새싹이](unity/Captures/workshop-light/ko-night.png)
 
-[개발판 작업실의 낮과 밤 비교](unity/Captures/workshop-light/README.md) · [새싹이가 글을 쓰고 톱니를 맞추는 모습](unity/Captures/work-motion/README.md)
+[작업실의 낮과 밤 비교](unity/Captures/workshop-light/README.md) · [새싹이가 글을 쓰고 톱니를 맞추는 모습](unity/Captures/work-motion/README.md)
 
 [새싹이가 건넨 개발 지시서와 실행 전 확인 화면 비교](unity/Captures/spec-book/README.md)
 
-아래 돌봄 버튼으로 식사를 차려 주고, 놀아 주거나 재울 수 있습니다. 몸을 클릭하거나 문지르면 쓰다듬습니다. 입력창에서 **보내기**를 누르면 활성 AI가 버디의 최근 대화를 참고해 답하고, 머리 위에 말풍선이 뜹니다.
+아래 돌봄 버튼으로 식사를 차려 주고, 놀아 주거나 재울 수 있습니다. 몸을 클릭하거나 문지르면 쓰다듬습니다. 입력창에서 **보내기**를 누르면 머리 위 말풍선에 답이 뜹니다. 기본 모드에서는 버디의 상태와 최근 활동에 맞춰 대답합니다.
 
 **밖으로 부르기**를 누르면 버디가 Windows 작업 표시줄 위를 걷습니다. 버디를 드래그해 옮기거나 우클릭해서 밥·간식·대화를 선택하세요. **마이홈으로 돌아가기**를 누르면 원래 있던 곳으로 돌아갑니다.
 
@@ -57,7 +57,7 @@
 
 오른쪽 위에는 수첩·바탕화면·출입문·설정 버튼이 있습니다. 왼쪽 배지에서 포만·친밀 게이지와 코인을 확인하고, 하단 돌봄 버튼이나 대화창을 사용하세요.
 
-실내·마당·마을에서 **H**를 누르면 화면 UI가 사라지고 버디에 초점이 맞습니다. 드래그로 카메라를 돌리고 휠로 구도를 잡으세요. 개발판에서는 **Q/E**로 화면을 기울이고 **R**로 수평을 맞출 수 있습니다. **F9**는 Windows 사진 폴더의 **NoteBuddy Atelier**에 PNG를 저장하고, **H** 또는 **Esc**는 원래 시점으로 돌아갑니다.
+실내·마당·마을에서 **H**를 누르면 화면 UI가 사라지고 버디에 초점이 맞습니다. 드래그로 카메라를 돌리고 휠로 구도를 잡으세요. **Q/E**로 화면을 기울이고 **R**로 수평을 맞출 수 있습니다. **F9**는 Windows 사진 폴더의 **NoteBuddy Atelier**에 PNG를 저장하고, **H** 또는 **Esc**는 원래 시점으로 돌아갑니다.
 
 ![재봉사 루나와 F 키 대화 안내가 보이는 마을 광장](unity/Captures/diorama/luna-ko.png)
 

@@ -1,18 +1,18 @@
 # NoteBuddy Atelier
 
-**Windows x64 · Game 0.7.0 · Unity 6000.3.30f1**　[한국어](README.ko.md)
+**Windows x64 · Game 0.8.0 · Unity 6000.3.30f1**　[한국어](README.ko.md)
 
 Draw a buddy in your notebook and meet it as a 3D character. Click the yard to watch it find a path across the creek. Follow it through the book-roof cottage door to see your drawing framed on the wall.
 
-[Download NoteBuddy Atelier for Windows](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [Release notes](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.7.0)
+[Download NoteBuddy Atelier for Windows](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [Release notes](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.8.0)
 
-**Development preview** · Press **F6** at home or in Photo Mode to cycle through morning, noon, sunset, night and the theme’s normal lighting. Quiet Night uses 11 pm. The other six themes follow your PC clock.
+**Lighting preview** · Press **F6** at home or in Photo Mode to cycle through morning, noon, sunset, night and the theme’s normal lighting. Quiet Night uses 11 pm. The other six themes follow your PC clock.
 
 ![A crescent moon over the book roof and the porch light beside the front door](unity/Captures/world-themes/night-en.png)
 
 Open **Decorate** to place and rotate room or garden furniture. The portrait on the cabin wall opens the memory notebook with your original drawing, past evolutions, first guardian victories and saved conversations.
 
-Cross the footbridge and follow the wooden arch into Atelier Village. Press **F** near a villager or click them to talk. Mayor Oliver opens Buddy Work. In the development build, Basic Mode offers three local village commissions. Choose Insight, Empathy or Courage when rating the result to work toward an evolution path. Writing a free-form assignment uses a connected CLI. Rate your buddy’s written answer to earn XP and coins, then visit Oliver after a positive rating for a tip. Spend coins on Luna’s accessories or Tori’s furniture. Captain Bram keeps the walk journal and dungeon map. The notice board holds daily gifts and quests.
+Cross the footbridge and follow the wooden arch into Atelier Village. Press **F** near a villager or click them to talk. Mayor Oliver opens Buddy Work. Basic Mode offers three local village commissions. Choose Insight, Empathy or Courage when rating the result to work toward an evolution path. Writing a free-form assignment uses a connected CLI. Rate your buddy’s written answer to earn XP and coins, then visit Oliver after a positive rating for a tip. Spend coins on Luna’s accessories or Tori’s furniture. Captain Bram keeps the walk journal and dungeon map. The notice board holds daily gifts and quests.
 
 Walks can bring one of the 72 original species and element illustrations to the trail as a textured 3D figure. Dungeons have a resident enemy and a guardian for each region. [Village map, encounter guide and screenshots](unity/VILLAGE-AND-ENCOUNTERS.md)
 
@@ -20,7 +20,7 @@ Walks can bring one of the 72 original species and element illustrations to the 
 
 Open **Settings → General → Language** to switch between English and Korean. The first launch follows the Windows display language. Your choice and notebook carry over between launches. Names, drawings and conversations keep their original form.
 
-In the current source build, new notebooks use Basic Mode. You can create a buddy and chat offline, or enable a signed-in CLI under **Settings → AI connection**. Choose **About Basic Mode** to see what runs on your PC. [English Basic Mode settings](unity/Captures/diorama/basic-en.png)
+New notebooks use Basic Mode. You can create a buddy and chat offline, or enable a signed-in CLI under **Settings → AI connection**. Choose **About Basic Mode** to see what runs on your PC. [English Basic Mode settings](unity/Captures/diorama/basic-en.png)
 
 Choose one of seven notebooks under **Settings → General → Theme**. The choice changes the studio and journal, the sky above the cottage, and the scenery all the way to the village square. Compare the same yard in [Quiet Night](unity/Captures/world-themes/night-en.png) and [Ice Kingdom](unity/Captures/world-themes/icekingdom-en.png). Snow settles on the roof and trees while the path, furniture and buddy stay in place. Changing themes ends the F6 preview. The game remembers your theme between sessions.
 
@@ -34,7 +34,7 @@ Music follows you between the cottage, yard, village, dungeon and Photo Mode. Ad
 
 1. [Download the Windows x64 installer](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe), run it and open **NoteBuddy Atelier** from the Windows Start menu. The installer includes Unity’s player and the local Python service. To update an existing installation, close the game and run the new installer. Your notebook stays in your Windows user profile.
 2. Choose **Draw** to sketch, or **Upload Image** for a still PNG, JPEG or WebP. Files can be up to 16 MiB and 4096 pixels on each side. The game preserves the aspect ratio and prepares a PNG of up to 2048 pixels per side and 4 MiB.
-3. In the development build, choose **Basic Mode** during the first-run guide, then create a buddy from your picture. The local service selects the body, parts, markings and two colors on your PC. For an AI design, choose a signed-in Claude Code or Codex under **Settings → AI connection → Use this AI**. The public 0.7.0 installer requires a CLI for the first design.
+3. Choose **Basic Mode** during the first-run guide, then create a buddy from your picture. The local service selects the body, parts, markings and two colors on your PC. For an AI design, choose a signed-in Claude Code or Codex under **Settings → AI connection → Use this AI**.
 4. Drag the 3D preview to turn the figurine. Changing species previews a different fitted set. Returning to the suggested species restores the original selection. Changing element swaps the enamel badge. Choose a name and confirm. If you have an unfinished draft from an earlier version, use **Create SD with AI** on a 0.5.3 draft or **Redraw with AI** on an older local draft.
 
 | The sketchbook | Settings |
@@ -47,7 +47,7 @@ Hold **WASD** or the **arrow keys** to steer, or click the ground to walk to a s
 
 ![Sprout in the workshop at night, with a warm bedside shade and light falling on the open book](unity/Captures/workshop-light/en-night.png)
 
-[Compare the development build at noon and at night](unity/Captures/workshop-light/README.md#english) · [Watch Sprout write and fit a gear](unity/Captures/work-motion/README.md#english)
+[Compare the workshop at noon and at night](unity/Captures/workshop-light/README.md#english) · [Watch Sprout write and fit a gear](unity/Captures/work-motion/README.md#english)
 
 [Open Sprout’s project notebook and compare review and approval screens](unity/Captures/spec-book/README.md#english)
 
@@ -61,7 +61,7 @@ The upper-right dock holds the journal, desktop, door and settings. The upper-le
 
 ### Taking a photo
 
-Press **H** in the room, yard or village to hide the interface and focus the lens on your buddy. Drag to orbit and scroll to zoom. In the development build, **Q** and **E** tilt the camera and **R** levels it. Press **F9** to save a PNG under **Pictures/NoteBuddy Atelier**. **H** or **Esc** returns to the same camera view. Photo mode is also available in Settings.
+Press **H** in the room, yard or village to hide the interface and focus the lens on your buddy. Drag to orbit and scroll to zoom. **Q** and **E** tilt the camera and **R** levels it. Press **F9** to save a PNG under **Pictures/NoteBuddy Atelier**. **H** or **Esc** returns to the same camera view. Photo mode is also available in Settings.
 
 ![The village square with its fountain, market stalls and roadside plantings](unity/Captures/diorama/square.png)
 
