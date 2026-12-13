@@ -97,12 +97,24 @@ namespace NoteBuddy.UnityGame
                     Application.Quit(0);
                     return;
                 }
+                if (Array.IndexOf(args, "-notebuddy-theme-invalid") >= 0)
+                {
+                    HudExpect(NotebookTheme.Current.Id == "night", "Unknown theme did not fall back to Quiet Night.");
+                    Array.Find(NotebookTheme.All, t => t.Id == "dreamforest").Select();
+                    Debug.Log("Unknown notebook theme fallback passed.");
+                    Application.Quit(0);
+                    return;
+                }
                 if (Array.IndexOf(args, "-notebuddy-theme-resume") >= 0)
                 {
                     await ProbeUntil(() => !IsBusy && controls.ContainsKey("settings.open") && phase == "empty");
                     HudExpect(NotebookTheme.Current.Id == "dreamforest", "The saved theme was lost on restart.");
                     HudExpect(Mathf.Abs(AtelierAudio.Current.MusicVolume-.32f)<.002f &&
                         Mathf.Abs(AtelierAudio.Current.EffectsVolume-.64f)<.002f,"Volume settings were lost on restart.");
+                    // Only this token-checked, disposable profile is deliberately
+                    // given a missing catalog ID for the following launch.
+                    PlayerPrefs.SetString("atelier.notebook-theme.v1."+Hash128.Compute(source),"absent-theme");
+                    PlayerPrefs.Save();
                     Debug.Log("Notebook theme restart check passed.");
                     Application.Quit(0);
                     return;
@@ -120,14 +132,7 @@ namespace NoteBuddy.UnityGame
                 await PressHud("settings.themes");
                 await HudReady("settings.theme.notebook");
                 await CaptureHud("themes-" + language);
-                foreach (var palette in NotebookTheme.All)
-                {
-                    string id = "settings.theme." + palette.Id;
-                    HudLabel(id);
-                    await PressHud(id);
-                    HudExpect(NotebookTheme.Current == palette && record.draftId == identity &&
-                        world.ViewCamera.backgroundColor == palette.Page, "Failed to apply " + palette.Id);
-                }
+                await CheckWorldThemes(language,identity);
                 await PressHud("settings.theme.night");
                 await PressHud("settings.themes.done");
                 await HudReady("settings.language");
@@ -313,6 +318,49 @@ namespace NoteBuddy.UnityGame
             await CaptureHud("home");
         }
 
+        private async Task CheckWorldThemes(string language,string identity)
+        {
+            var hour=world.LightingHour;
+            var wander=world.CanWander;
+            var start=world.CurrentPosition;
+            var anchor=world.BuddyAnchor;
+            try
+            {
+                world.LightingHour = () => 12f;
+                world.CanWander = () => false;
+                foreach (var palette in NotebookTheme.All)
+                {
+                    string id="settings.theme."+palette.Id;
+                    await HudReady(id);
+                    HudLabel(id);
+                    await PressHud(id);
+                    HudExpect(NotebookTheme.Current==palette && record.draftId==identity &&
+                        world.ViewCamera.backgroundColor==palette.Page,"Failed to apply "+palette.Id);
+                    await PressHud("settings.themes.done");
+                    await PressHud("settings.close");
+                    await ProbeUntil(() => !settingsOpen && !world.ChangingLight);
+                    await HudReady("care.pet");
+                    var sky=world.GetComponentInChildren<DioramaSky>();
+                    var garden=world.GetComponentInChildren<AtelierThemeScenery>();
+                    HudExpect(sky && sky.SceneId==palette.Id && sky.HasCrescent==(palette.Id=="night") &&
+                        garden && garden.ActiveId==palette.Id && garden.Dressed &&
+                        world.EnvironmentSample.Id==palette.Id && world.CurrentPosition==start && world.BuddyAnchor==anchor,
+                        "Theme changed the buddy or failed to reach the yard: "+palette.Id);
+                    if (palette.Id=="icekingdom")
+                        await ProbeUntil(() => garden.WeatherCount>30);
+                    await CaptureHud(palette.Id+"-"+language);
+                    await PressHud("settings.open");
+                    await PressHud("settings.themes");
+                }
+                Debug.Log($"World theme checks passed ({language}, noon, {NotebookTheme.All.Length} themes).");
+            }
+            finally
+            {
+                world.LightingHour=hour;
+                world.CanWander=wander;
+            }
+        }
+
         private async Task CheckHomeHud(string language)
         {
             foreach (string id in new[] { "adventure.open", "desktop.open", "door", "settings.open", "care.feed",
@@ -348,6 +396,11 @@ namespace NoteBuddy.UnityGame
             // Exercise the real animation and camera in the isolated player. This
             // probe never submits a project, runs a CLI or grants work rewards.
             var hour = world.LightingHour;
+            // The original writing-desk comparison injects noon and 23:00.
+            var palette = NotebookTheme.Current;
+            Array.Find(NotebookTheme.All,t => t.Id=="notebook").Select();
+            world.RefreshNotebookBackdrop();
+            await ProbeUntil(() => !world.ChangingLight);
             world.SetActivityPaused(true);
             var origin = world.CurrentPosition;
             try
@@ -420,6 +473,9 @@ namespace NoteBuddy.UnityGame
             }
             await PressHud("door");
             await ProbeUntil(() => world.Zone == "yard" && !world.InteractionBusy && !IsBusy);
+            palette.Select();
+            world.RefreshNotebookBackdrop();
+            await ProbeUntil(() => !world.ChangingLight);
             Debug.Log($"Workshop interruptions released the drawing and door ({language}).");
         }
 
@@ -480,6 +536,8 @@ namespace NoteBuddy.UnityGame
                 world.EnterDesktop(camera.pixelRect.center);
                 var oval = world.transform.Find("Desktop paper");
                 bool showPaper = oval && oval.gameObject.activeInHierarchy && oval.GetComponent<MeshRenderer>().enabled;
+                HudExpect(!world.GetComponentInChildren<AtelierThemeScenery>() && !world.GetComponentInChildren<DioramaSky>(),
+                    "Outdoor weather reached the transparent desktop.");
                 HudExpect(showPaper == paper && camera.backgroundColor.a == 0f && !data.renderPostProcessing,
                     "The desktop backdrop, alpha or post-processing state is incorrect.");
                 float expected = camera.pixelHeight / (2f * 96f * DesktopAppearance.Scale);

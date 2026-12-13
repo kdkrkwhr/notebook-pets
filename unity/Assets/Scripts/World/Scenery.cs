@@ -44,8 +44,11 @@ namespace NoteBuddy.UnityGame
             material.renderQueue = (int)RenderQueue.Transparent;
         }
 
+        internal AtelierThemeScenery Themes { get; private set; }
+
         public void Load(string zone)
         {
+            if (zone == "yard") Themes = gameObject.AddComponent<AtelierThemeScenery>();
             var asset = Resources.Load<TextAsset>("Hideout/" + zone);
             if (!asset) throw new InvalidDataException(GameLanguage.Text("은신처 리소스를 찾을 수 없습니다: ", "Couldn't find the hideout assets for ") + zone);
             var timber = StorybookScenery.Surface(StorybookScenery.Finish.Timber, owned);
@@ -119,6 +122,7 @@ namespace NoteBuddy.UnityGame
                     var triangles = new int[corners];
                     for (int j = 0; j < corners; j++) triangles[j] = reader.ReadUInt16();
                     mesh.triangles = triangles;
+                    if (Themes) Themes.ReadSurface(path, positions, normals, colors, triangles);
                     var obj = new GameObject(path.Substring(path.LastIndexOf('/') + 1));
                     obj.transform.SetParent(transform, false);
                     obj.AddComponent<MeshFilter>().sharedMesh = mesh;

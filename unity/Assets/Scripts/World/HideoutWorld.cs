@@ -93,7 +93,7 @@ namespace NoteBuddy.UnityGame
         public event Action<string> CareRequested;
         public event Action CareCancelled;
         public event Action MemoryRequested;
-        public Func<bool> CanWander { private get; set; }
+        public Func<bool> CanWander { internal get; set; }
         public Func<bool> CanUseMovementKeys { private get; set; }
         internal float ManualSpeed => manualVelocity.magnitude;
         public bool InteractionBusy => carePhase != CarePhase.None;
@@ -219,6 +219,14 @@ namespace NoteBuddy.UnityGame
             sky.SetZone(Zone == "yard");
             if (desktop) homeBackground = theme.Page;
             else view.backgroundColor = theme.Page;
+            // Enter() also calls this method. A change of room must not discard
+            // an F6 preview or start another blend toward the same theme.
+            if (environment.Id != null && environment.Id != theme.Id)
+            {
+                previewHour = -1;
+                BeginLightTransition();
+            }
+            RefreshDaylight();
         }
 
         internal static Light MakeSun(Transform parent,int mask)
@@ -286,11 +294,10 @@ namespace NoteBuddy.UnityGame
             pet.Animator.ResetFacing(outside ? -14 : -35);
             pet.Pose(0, Vector3.zero);
             stage.localPosition = Vector3.up*(outside ? -.94f : -.63f);
-            RefreshNotebookBackdrop();
             var towardSun = outside ? new Vector3(-8,15,-9) : new Vector3(3,10,-7);
             sun.transform.rotation = Quaternion.LookRotation(-towardSun,Vector3.up);
             visuals.SetZone(zone, room ? room.transform : null);
-            RefreshDaylight();
+            RefreshNotebookBackdrop();
             yaw = outside ? .39f : .42f; elevation = outside ? .48f : .53f; zoom = 1;
             orbitTarget = new Vector2(yaw, elevation);
             hasCameraPose = false;
@@ -785,25 +792,37 @@ namespace NoteBuddy.UnityGame
         private static readonly float[] PreviewHours = { 7f, 12f, 18.25f, 23f };
         private int previewHour = -1;
         private float nextLightUpdate, lightTransition = -1f;
-        private AtelierDaylight daylight, previousLight;
+        private AtelierWorldTheme environment, previousLight;
+        internal AtelierWorldTheme EnvironmentSample => environment;
+        internal bool ChangingLight => lightTransition >= 0;
+        internal bool PreviewingHour => previewHour >= 0;
 
         internal void CycleDaylight()
         {
             previewHour = previewHour < PreviewHours.Length - 1 ? previewHour + 1 : -1;
-            previousLight = daylight;
-            lightTransition = Time.unscaledTime;
+            BeginLightTransition();
             RefreshDaylight();
+        }
+
+        private void BeginLightTransition()
+        {
+            previousLight = environment;
+            lightTransition = Time.unscaledTime;
         }
 
         private void RefreshDaylight()
         {
-            var target = AtelierDaylight.At(previewHour < 0 ? LightingHour() : PreviewHours[previewHour]);
-            float t = (Time.unscaledTime - lightTransition) / .85f;
-            daylight = t >= 1 ? target : AtelierDaylight.Blend(previousLight, target, t);
-            visuals.SetDaylight(daylight);
-            sky.SetDaylight(daylight);
-            if (village) village.SetDaylight(daylight);
-            nextLightUpdate = Time.unscaledTime + (t >= 1 ? .5f : 0);
+            string id = NotebookTheme.Current.Id;
+            float hour = AtelierWorldTheme.Hour(id, LightingHour(), previewHour < 0 ? -1 : PreviewHours[previewHour]);
+            var target = AtelierWorldTheme.At(id, AtelierDaylight.At(hour), PreviewingHour);
+            float t = ChangingLight ? (Time.unscaledTime - lightTransition) / .85f : 1f;
+            environment = AtelierWorldTheme.Blend(previousLight, target, t);
+            visuals.ApplyTheme(environment);
+            sky.ApplyTheme(environment);
+            if (village) village.ApplyTheme(environment);
+            if (yard) yard.Themes.ApplyTheme(environment, view);
+            if (t >= 1) lightTransition = -1;
+            nextLightUpdate = Time.unscaledTime + (ChangingLight ? 0 : .5f);
         }
 
         private void Update()

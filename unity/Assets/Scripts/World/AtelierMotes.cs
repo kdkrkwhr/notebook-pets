@@ -9,8 +9,10 @@ namespace NoteBuddy.UnityGame
     {
         private ParticleSystem particles;
         private Material material;
+        internal int Count => particles.particleCount;
 
-        internal static AtelierMotes Create(Transform parent, string title, int capacity, bool drift = false)
+        internal static AtelierMotes Create(Transform parent, string title, int capacity, bool drift = false,
+            Texture2D sprite = null)
         {
             var root = new GameObject(title) { layer = parent.gameObject.layer };
             root.transform.SetParent(parent, false);
@@ -42,18 +44,36 @@ namespace NoteBuddy.UnityGame
                 new Keyframe(.62f, .8f), new Keyframe(1, 0));
             size.size = new ParticleSystem.MinMaxCurve(1, curve);
             var renderer = root.GetComponent<ParticleSystemRenderer>();
-            renderer.sharedMaterial = motes.material = new Material(Resources.Load<Shader>("Hideout/WindowDust"));
+            // Snow and leaves use their own alpha. Existing dust and sparks stay additive.
+            renderer.sharedMaterial = motes.material = sprite
+                ? new Material(UnityEngine.UI.Graphic.defaultGraphicMaterial) {
+                    mainTexture = sprite, renderQueue = (int)RenderQueue.Transparent + 10 }
+                : new Material(Resources.Load<Shader>("Hideout/WindowDust"));
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             system.Play(false);
             return motes;
         }
 
-        internal void Emit(Vector3 local, Vector3 velocity, Color color, float radius, float lifetime)
+        internal void Emit(Vector3 local, Vector3 velocity, Color color, float radius, float lifetime,
+            float angle = 0, float spin = 0)
         {
             particles.Emit(new ParticleSystem.EmitParams {
-                position = local, velocity = velocity, startSize = radius, startLifetime = lifetime, startColor = color
+                position = local, velocity = velocity, startSize = radius, startLifetime = lifetime, startColor = color,
+                rotation = angle, angularVelocity = spin
             }, 1);
+        }
+
+        internal void SetSprite(Texture2D texture) => material.mainTexture = texture;
+
+        internal void SetEmitting(bool active)
+        {
+            if (!active)
+            {
+                if (!particles.isStopped || particles.particleCount > 0)
+                    particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+            else if (!particles.isPlaying) particles.Play(false);
         }
 
         private void OnDestroy()

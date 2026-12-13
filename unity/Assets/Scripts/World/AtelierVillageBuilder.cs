@@ -24,6 +24,8 @@ namespace NoteBuddy.UnityGame
         private Light portalLight;
         private Material portalPaint;
         private float night, sparkleDelay, fireflyDelay;
+        private string themeId;
+        private Color lampColor;
         private MeshRenderer plazaGlow;
         private static readonly Color Wood = C(120,84,63), Rail = C(181,133,89), Leaf = C(81,137,101),
             Brass = C(204,163,87), Cream = C(246,227,190), Stone = C(145,147,137), Aqua = C(107,177,174),
@@ -101,7 +103,7 @@ namespace NoteBuddy.UnityGame
             {
                 var p = VillageLayout.Ground(site);
                 Lamp(market,p);
-                lenses.Prism(p+V(0,1.96f,0),.386f,.365f,.386f,C(255,182,77),6,.85f);
+                lenses.Prism(p+V(0,1.96f,0),.386f,.365f,.386f,C(255,114,19),6,.85f);
             }
             lenses.Gem(center+V(0,1.32f,0),.278f,.41f,.278f,C(99,229,242));
             var radiance = new Material(Resources.Load<Shader>("Hideout/EvolutionGlow"));
@@ -109,7 +111,7 @@ namespace NoteBuddy.UnityGame
             plazaGlow = PlaceMesh("Lantern glass and fountain jewel",lenses,Vector3.zero,false,radiance);
             plazaGlow.shadowCastingMode = ShadowCastingMode.Off;
             plazaGlow.receiveShadows = false;
-            foreach(var p in VillageLayout.Trees) Tree(market,VillageLayout.Ground(p),random);
+            foreach(var p in VillageLayout.Trees) Tree(market,VillageLayout.Ground(p),random,yard.Themes);
             foreach(float x in new[]{11.4f,20.8f}) FlowerBed(market,G(x,-5.7f),random);
             Portal(market,VillageLayout.Ground(VillageLayout.Sites[(int)VillageRole.Portal]));
             PlaceMesh("Plaza, market and adventurers' hill",market,Vector3.zero);
@@ -302,7 +304,7 @@ namespace NoteBuddy.UnityGame
             lamps.Add(lamp);
         }
 
-        private static void Tree(DungeonMesh m,Vector3 p,System.Random r)
+        private static void Tree(DungeonMesh m,Vector3 p,System.Random r,AtelierThemeScenery themes)
         {
             float twist=(float)r.NextDouble()*6.28f;
             var fork=p+V(.11f*Mathf.Cos(twist),1.13f,.10f*Mathf.Sin(twist));
@@ -318,12 +320,12 @@ namespace NoteBuddy.UnityGame
                 var q=p+V(Mathf.Cos(angle)*.51f,1.64f+(i%3)*.24f,Mathf.Sin(angle)*.49f);
                 m.Limb(fork,q,.16f,.44f,Wood,6);
                 Crown(m,q,.66f+.09f*(float)r.NextDouble(),.88f,angle,
-                    Color.Lerp(Leaf,Moss,(float)r.NextDouble()*.58f));
+                    Color.Lerp(Leaf,Moss,(float)r.NextDouble()*.58f),themes);
             }
-            Crown(m,p+V(.08f,2.36f,-.05f),.81f,.93f,twist+.7f,Color.Lerp(Leaf,Moss,.67f));
+            Crown(m,p+V(.08f,2.36f,-.05f),.81f,.93f,twist+.7f,Color.Lerp(Leaf,Moss,.67f),themes);
         }
 
-        private static void Crown(DungeonMesh m,Vector3 p,float radius,float h,float phase,Color hue)
+        private static void Crown(DungeonMesh m,Vector3 p,float radius,float h,float phase,Color hue,AtelierThemeScenery themes)
         {
             // Scalloped outlines and broad connected planes of color keep the sunlit and shaded masses readable.
             const int sides=14;
@@ -345,6 +347,7 @@ namespace NoteBuddy.UnityGame
                 var e=Point(i,2); var f=Point(i+1,2);
                 m.Face(bottom,a,b,baseTone); m.Face(a,c,d,baseTone); m.Face(a,d,b,baseTone);
                 m.Face(c,e,f,hue); m.Face(c,f,d,hue); m.Face(top,f,e,light);
+                themes.SnowCap(top, f, e, d, c);
                 if(i%3!=0) continue;
                 var spot=(c+e+f)/3;
                 var outwards=new Vector3(spot.x-p.x,0,spot.z-p.z).normalized;
@@ -489,8 +492,8 @@ namespace NoteBuddy.UnityGame
                 var bulb = lamp.transform.localPosition + Vector3.up * .13f;
                 if (lightLevel > .02f)
                 {
-                    lanterns.Emit(bulb, Vector3.zero, new Color(1f,.68f,.27f,.29f*lightLevel), 1.42f, .81f);
-                    lanterns.Emit(bulb, Vector3.zero, new Color(1f,.87f,.53f,.56f*lightLevel), .61f, .78f);
+                    lanterns.Emit(bulb, Vector3.zero, new Color(lampColor.r,lampColor.g,lampColor.b,.29f*lightLevel), 1.42f, .81f);
+                    lanterns.Emit(bulb, Vector3.zero, new Color(lampColor.r,lampColor.g,lampColor.b,.56f*lightLevel), .61f, .78f);
                 }
                 float a = Sample(0, Mathf.PI*2);
                 var point = bulb + new Vector3(.43f*Mathf.Sin(a), Sample(-.59f,.16f), .34f*Mathf.Cos(a));
@@ -501,18 +504,35 @@ namespace NoteBuddy.UnityGame
 
         internal bool GroundHit(Ray ray,out RaycastHit hit) => ground.Raycast(ray,out hit,200f);
 
-        internal void SetDaylight(AtelierDaylight value)
+        internal void SetDaylight(AtelierDaylight value) =>
+            ApplyTheme(AtelierWorldTheme.At("notebook", value));
+
+        internal void ApplyTheme(AtelierWorldTheme value)
         {
-            night = value.Night;
-            lightLevel = value.LanternGlow;
-            float glow = value.LanternGlow;
+            if (themeId != value.Id)
+            {
+                themeId = value.Id;
+                fireflies.SetEmitting(false);
+                lanterns.SetEmitting(false);
+                if (isActiveAndEnabled) lanterns.SetEmitting(true);
+                lampDelay = fireflyDelay = 0;
+            }
+            // Do not mix fireflies with snow, underwater bubbles or embers.
+            night = themeId == "dreamforest" ? 1f :
+                themeId == "night" || themeId == "notebook" ? value.Light.Night : 0;
+            if (isActiveAndEnabled) fireflies.SetEmitting(night > .05f);
+            float glow = lightLevel = value.Glow;
+            lampColor = value.Lantern;
             foreach (var lamp in lamps)
             {
+                lamp.color = lampColor;
                 lamp.intensity = 4.35f * glow;
                 lamp.enabled = glow > .001f;
             }
             plazaGlow.enabled = glow > .001f;
-            plazaGlow.sharedMaterial.SetFloat("_Strength", 1.55f*glow);
+            plazaGlow.sharedMaterial.SetFloat("_Strength", 1.13f*glow);
+            fountainLight.color = themeId == "night" ? C(159,213,255) :
+                Color.Lerp(C(126,205,228), lampColor, themeId == "hellgate" ? 1 : .22f);
             fountainLight.intensity = 2.5f * glow;
             fountainLight.enabled = glow > .001f;
         }

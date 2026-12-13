@@ -5,6 +5,7 @@ Requires Python with pywin32 and Pillow. Captures use the player's rendered back
 import argparse
 from contextlib import closing
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -20,6 +21,28 @@ import win32con
 import win32event
 import win32process
 import win32service
+
+
+# Match the catalog even when this script runs outside the repository root.
+THEMES = tuple(row["id"] for row in json.loads(
+    (Path(__file__).resolve().parents[1] / "Assets/Resources/NotebookThemes.json").read_text(encoding="utf-8-sig")))
+
+
+def check_world_views(folder, language):
+    """Ignore HUD and margins. A UI-only change fails even if the files have unique hashes."""
+    samples = []
+    for theme in THEMES:
+        with Image.open(folder / f"{theme}-{language}.png") as frame:
+            # Wide empty sky to the left of the roof, lawn and cobbles under the cottage.
+            sky = tuple(frame.getpixel((x, y))[:3] for x in range(65, 400, 16) for y in range(162, 386, 16))
+            ground = tuple(frame.getpixel((x, y))[:3] for x in range(351, 1134, 11) for y in range(670, 757, 9))
+            for other, other_sky, other_ground in samples:
+                for label, points, prior in (("sky", sky, other_sky), ("ground", ground, other_ground)):
+                    changed = sum(max(abs(x-y) for x, y in zip(a, b)) >= 8 for a, b in zip(points, prior))
+                    if changed < len(points) * .24:
+                        raise RuntimeError(f"{language}: {theme} and {other} barely differ in {label} ({changed}/{len(points)})")
+            samples.append((theme, sky, ground))
+    print(f"Verified {len(samples)} world themes ({language}) at noon in separate sky and yard samples.")
 
 
 def run_on_private_desktop(command, cwd, environment, timeout):
@@ -94,12 +117,18 @@ def run(player, output, language, work_reel=False):
         code = run_on_private_desktop(restart, player.parent, env, 90)
         if code or "Notebook theme restart check passed." not in restart_log.read_text(encoding="utf-8"):
             raise RuntimeError(f"{language} theme was not restored on restart. See {restart_log}")
+        invalid_log = output / f"theme-fallback-{language}.log"
+        invalid = [*command[:-1], str(invalid_log), "-notebuddy-theme-invalid"]
+        code = run_on_private_desktop(invalid, player.parent, env, 90)
+        if code or "Unknown notebook theme fallback passed." not in invalid_log.read_text(encoding="utf-8"):
+            raise RuntimeError(f"{language} did not handle a missing theme. See {invalid_log}")
         files = [f"{screen}-{language}.png" for screen in
                  ("home", "settings", "themes", "settings-lower", "photo", "desk", "present", "bench", "birth")]
         if work_reel:
             files.extend([f"hat-desk-{language}.png", f"hat-bench-{language}.png"])
         if language == "en":
             files.extend(["journal-en.png", "album-en.png"])
+        files.extend(f"{theme}-{language}.png" for theme in THEMES)
         hashes = set()
         for filename in files:
             image = shots / filename
@@ -113,6 +142,7 @@ def run(player, output, language, work_reel=False):
                     raise RuntimeError(f"Repeated screen in {filename}")
                 hashes.add(digest)
             (output / filename).write_bytes(image.read_bytes())
+        check_world_views(output, language)
         lab = profile / "adventure-lab"
         archives = list((lab / "backups").glob("notebuddy-reset-*.sqlite3"))
         if len(archives) != 1:

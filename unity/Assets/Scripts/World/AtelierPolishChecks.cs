@@ -64,6 +64,8 @@ namespace NoteBuddy.UnityGame
 
         private static IEnumerator Check()
         {
+            var previousTheme = NotebookTheme.Current;
+            Array.Find(NotebookTheme.All, theme => theme.Id=="notebook").Select();
             foreach (var theme in NotebookTheme.All)
             {
                 var hud = theme.Hud;
@@ -136,6 +138,169 @@ namespace NoteBuddy.UnityGame
                 var cycle = CheckScene(i, i == 0 ? folder : null, report);
                 while (cycle.MoveNext()) yield return null;
             }
+            previousTheme.Select();
+        }
+
+        private static IEnumerator CheckEnvironment(HideoutWorld world,DioramaSky sky,List<Object> owner,bool thorough)
+        {
+            var yard=world.GetComponentInChildren<AtelierThemeScenery>();
+            var container=yard.transform.Find("Notebook scenery");
+            var anchor=world.BuddyAnchor;
+            var position=world.CurrentPosition;
+            var porch=container.Find("Porch light").GetComponent<Light>();
+            var weather=container.Find("Outdoor weather").GetComponent<ParticleSystem>();
+            var overlay=container.Find("Meadow tones").GetComponent<MeshRenderer>();
+            void Select(string id)
+            {
+                Array.Find(NotebookTheme.All,t=>t.Id==id).Select();
+                world.RefreshNotebookBackdrop();
+                Require(yard.ActiveId==id && sky.SceneId==id && world.EnvironmentSample.Id==id,
+                    "Mismatched theme target: "+id);
+            }
+            IEnumerator Settle()
+            {
+                float until=Time.unscaledTime+1.2f;
+                while (world.ChangingLight && Time.unscaledTime<until) yield return null;
+                Require(!world.ChangingLight,"A clock or zone update restarted the transition.");
+                yield return null;
+            }
+
+            Require(NotebookTheme.All.Length==7,"Expected seven notebook palettes.");
+            foreach(var entry in NotebookTheme.All)
+            {
+                foreach(float hour in new[]{0f,12f})
+                {
+                    var h=AtelierWorldTheme.Hour(entry.Id,hour,-1);
+                    Require(h==(entry.Id=="night" ? 23 : hour),"Wrong auto hour: "+entry.Id);
+                    var noon=AtelierWorldTheme.At(entry.Id,AtelierDaylight.At(12),true);
+                    Require(noon.Glow==0 && noon.Light.Night==0,"Noon preview left lamps enabled: "+entry.Id);
+                }
+            }
+
+            if (thorough)
+            {
+                Select("night");
+                var step=Settle();
+                while(step.MoveNext()) yield return null;
+                Require(sky.HasCrescent && porch.enabled && world.EnvironmentSample.Light.Night==1,"Quiet Night failed at local noon.");
+                foreach (float hour in new[]{7f,12f,18.25f,23f,-1f})
+                {
+                    world.CycleDaylight();
+                    step=Settle();
+                    while(step.MoveNext()) yield return null;
+                    var expected=AtelierDaylight.At(hour<0 ? 23 : hour);
+                    var actual=world.EnvironmentSample.Light;
+                    Require(world.PreviewingHour==(hour>=0) && actual.SunTint==expected.SunTint &&
+                        actual.Night==expected.Night && sky.HasCrescent==(hour<0 || hour==23) &&
+                        porch.enabled==(hour!=12),"F6 at "+hour);
+                    if (hour!=12) continue;
+                    Select("night");
+                    Require(world.PreviewingHour && !world.ChangingLight,"Same theme reset the preview.");
+                    Require(world.TryEnterPhotoMode() && world.PreviewingHour,"Photo mode interrupted F6.");
+                    world.ExitPhotoMode();
+                }
+                world.CycleDaylight();
+                Select("icekingdom");
+                step=Settle();
+                while(step.MoveNext()) yield return null;
+                Require(!world.PreviewingHour && !sky.HasCrescent && !porch.enabled && yard.WeatherCount>30,
+                    "Snow did not replace night and clear the preview.");
+                var flakes=new ParticleSystem.Particle[weather.main.maxParticles];
+                var positions=new Dictionary<uint,Vector3>();
+                int live=weather.GetParticles(flakes);
+                for(int i=0;i<live;i++) positions[flakes[i].randomSeed]=flakes[i].position;
+                float start=Time.time;
+                while(Time.time-start<1f) yield return null;
+                live=weather.GetParticles(flakes);
+                int fallen=0;
+                for(int i=0;i<live;i++)
+                    if (positions.TryGetValue(flakes[i].randomSeed,out var old) && old.y-flakes[i].position.y>.25f)
+                        fallen++;
+                Require(fallen>20,"Snow particles stopped or moved with the camera.");
+                Require(world.TryEnterPhotoMode() && yard.Dressed && yard.WeatherCount>0,"No snow in photos.");
+                world.ExitPhotoMode();
+                world.EnterDesktop(world.ViewCamera.pixelRect.center);
+                yield return null;
+                Require(!yard.Dressed && !sky.isActiveAndEnabled && yard.WeatherCount==0 &&
+                    world.ViewCamera.backgroundColor.a==0,"Weather leaked to desktop.");
+                world.ExitDesktop();
+                yield return null;
+                yield return null;
+                Require(yard.Dressed && yard.WeatherCount>0 && sky.isActiveAndEnabled,"Weather did not resume.");
+                live=weather.GetParticles(flakes);
+                positions.Clear();
+                for(int i=0;i<live;i++) positions[flakes[i].randomSeed]=flakes[i].position;
+                Select("hellgate");
+                Require(yard.WeatherCount==0,"First theme switch retained snow: "+yard.WeatherCount);
+                yield return null; // Schedule actual embers and bubbles, not just a change of ID.
+                Select("sunkenpalace");
+                yield return null;
+                Require(yard.WeatherCount>0,"Missing bubbles during rapid switch.");
+                Select("notebook");
+                Require(yard.WeatherCount==0,"Rapid switch retained bubbles.");
+                start=Time.time;
+                while (Time.time-start<1f) yield return null;
+                step=Settle();
+                while(step.MoveNext()) yield return null;
+                Require(!sky.HasCrescent && !overlay.enabled && !porch.enabled,
+                    $"Fast switch: moon={sky.HasCrescent}, grass={overlay.enabled}, porch={porch.enabled}, night={world.EnvironmentSample.Light.Night}, ground={world.EnvironmentSample.Ground.a}.");
+                live=weather.GetParticles(flakes);
+                for(int i=0;i<live;i++)
+                    Require(!positions.ContainsKey(flakes[i].randomSeed),"Snow survived rapid switches to notebook.");
+                Require(live>0 && live<=18,"Unexpected number of leaves after fast switch: "+live);
+                Debug.Log($"Theme clock, reset, photo, desktop and snowfall passed ({fallen} descending particles).");
+            }
+
+            HashSet<Object> Snapshot()
+            {
+                var assets=new List<Object>();
+                yard.CollectAssets(assets);
+                sky.CollectAssets(assets);
+                return new HashSet<Object>(assets);
+            }
+            int parts=0,systems=0;
+            HashSet<Object> first=null;
+            for(int round=0;round<=(thorough ? 10 : 0);round++)
+            {
+                foreach (var item in NotebookTheme.All)
+                {
+                    Select(item.Id);
+                    yield return null;
+                }
+                var current=Snapshot();
+                int nodes=container.GetComponentsInChildren<Transform>(true).Length;
+                int streams=container.GetComponentsInChildren<ParticleSystem>(true).Length;
+                if (round==0)
+                {
+                    parts=nodes; systems=streams; first=current;
+                    owner.AddRange(current);
+                }
+                Require(parts==nodes && systems==streams && first.SetEquals(current),"Resources grew after theme sweep "+round);
+            }
+            Require(!container.GetComponentInChildren<Collider>(true) && !sky.GetComponentInChildren<Collider>(true) &&
+                position==world.CurrentPosition && anchor==world.BuddyAnchor, "Changing themes affected physics or the buddy.");
+            if (thorough) Debug.Log($"10 theme sweeps passed: {parts} nodes, {systems} particle systems, {first.Count} cached assets.");
+            if (thorough)
+            {
+                Select("icekingdom");
+                world.CycleDaylight();
+                world.CycleDaylight();
+                world.UseDoor();
+                float end=Time.time+10;
+                while (world.Zone!="room" && Time.time<end) yield return null;
+                Require(world.Zone=="room" && !yard.Dressed && yard.WeatherCount==0 && world.PreviewingHour,
+                    "Door failed to retain the preview or snow entered the cottage.");
+                world.UseDoor();
+                end=Time.time+10;
+                while (world.Zone!="yard" && Time.time<end) yield return null;
+                yield return null;
+                Require(world.Zone=="yard" && world.PreviewingHour && yard.Dressed && yard.WeatherCount>0 &&
+                    world.BuddyAnchor==anchor, "Door did not return to the same snowy world and buddy.");
+                Debug.Log("Winter door round trip preserved F6, cleared indoor weather and restored snow.");
+            }
+            Select("notebook");
+            var reset=Settle();
+            while(reset.MoveNext()) yield return null;
         }
 
         private static IEnumerator CheckScene(int pass, string folder, string report)
@@ -199,13 +364,13 @@ namespace NoteBuddy.UnityGame
                 if (!owner.Contains(renderer.sharedMaterial)) owner.Add(renderer.sharedMaterial);
             }
             var master = camera.GetComponent<AtelierVisualMaster>();
-            master.SetDaylight(AtelierDaylight.At(22));
+            master.ApplyTheme(AtelierWorldTheme.At("notebook", AtelierDaylight.At(22)));
             var lamp = Array.Find(root.GetComponentsInChildren<Light>(), l => l.name == "Bedside lamp");
-            sky.SetDaylight(AtelierDaylight.At(22));
+            sky.ApplyTheme(AtelierWorldTheme.At("notebook", AtelierDaylight.At(22)));
             var stars = sky.transform.Find("Night sky").gameObject;
             Require(lamp && lamp.enabled && lamp.intensity > 0 && stars.activeSelf, "Missing room or sky lighting");
-            master.SetDaylight(default);
-            sky.SetDaylight(default);
+            master.ApplyTheme(AtelierWorldTheme.At("notebook", default));
+            sky.ApplyTheme(AtelierWorldTheme.At("notebook", default));
             Require(!lamp.enabled && !stars.activeSelf, "A bedside light or stars stayed on at noon");
             var normalSize = camera.orthographicSize;
             var start = world.CurrentPosition;
@@ -262,6 +427,8 @@ namespace NoteBuddy.UnityGame
 
             world.Open(AtelierArtChecks.Recipe, null, "yard", -.88f, 2.46f, null, "dragon", 1, "wind");
             var village = root.GetComponentInChildren<AtelierVillageBuilder>();
+            var sweep = CheckEnvironment(world,sky,owner,pass==0);
+            while (sweep.MoveNext()) yield return null;
             var actors = village.GetComponentsInChildren<PetVisualEnhancer>();
             Require(actors.Length == 6, "Missing resident shadows during unload test");
             foreach (var actor in actors)

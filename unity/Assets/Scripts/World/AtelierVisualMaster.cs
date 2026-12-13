@@ -24,7 +24,8 @@ namespace NoteBuddy.UnityGame
         private Light windowFill, readingLamp, deskLamp;
         private Scenery workshop;
         private Vector2 windowSlope;
-        private AtelierDaylight daylight;
+        private AtelierWorldTheme theme = AtelierWorldTheme.At("notebook", default);
+        private AtelierDaylight daylight => theme.Light;
         private Material beamMaterial, dustMaterial, aperture;
         private Color originalSunColor;
         private Quaternion zoneSun;
@@ -96,9 +97,9 @@ namespace NoteBuddy.UnityGame
             ApplySunlight();
         }
 
-        internal void SetDaylight(AtelierDaylight value)
+        internal void ApplyTheme(AtelierWorldTheme value)
         {
-            daylight = value;
+            theme = value;
             ApplySunlight();
         }
 
@@ -115,16 +116,17 @@ namespace NoteBuddy.UnityGame
             }
             sun.transform.rotation = zoneSun * daylight.SunOffset;
             sun.shadowStrength = daylight.ShadowStrength;
-            sun.color = (indoors ? new Color(1f,.89f,.77f) : new Color(1f,.94f,.83f)) * daylight.SunTint;
+            sun.color = (indoors ? new Color(1f,.89f,.77f) : new Color(1f,.94f,.83f)) * daylight.SunTint * (indoors ? Color.white : theme.Sun);
             sun.intensity = (indoors ? 1.15f : 1.24f) * daylight.SunIntensity;
             if (colorGrade)
             {
-                colorGrade.postExposure.value = dayExposure + daylight.ExposureOffset * (indoors ? .75f : 1f);
+                colorGrade.postExposure.value = dayExposure + daylight.ExposureOffset * (indoors ? .75f : 1f) +
+                    (indoors ? 0 : theme.Exposure);
                 // Indoors the moon is already blue at the window and in the shadows.
                 // A second blue pass over the bulbs turns even their highlights green.
                 colorGrade.colorFilter.Override(indoors
                     ? Color.Lerp(daylight.GradeTint, Color.white, daylight.Night)
-                    : daylight.GradeTint);
+                    : daylight.GradeTint * theme.Filter);
             }
             if (windowFill && indoors)
             {
@@ -132,9 +134,9 @@ namespace NoteBuddy.UnityGame
                 readingLamp.enabled = deskLamp.enabled = warmth > .001f;
                 readingLamp.intensity = warmth * 3.8f;
                 deskLamp.intensity = warmth * 1.35f;
-                windowFill.color = daylight.WindowTint;
+                var beam = daylight.WindowTint * Color.Lerp(Color.white, theme.Sun, .50f);
+                windowFill.color = beam;
                 windowFill.intensity = 4.2f * daylight.WindowIntensity;
-                var beam = daylight.WindowTint;
                 beam.a = daylight.WindowIntensity;
                 beamMaterial.SetColor("_BeamTint", beam);
                 var ray = new Vector4(windowSlope.x, windowSlope.y, warmth, daylight.Night);
@@ -318,8 +320,8 @@ namespace NoteBuddy.UnityGame
             previousDensity = RenderSettings.fogDensity;
             previousFogMode = RenderSettings.fogMode;
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = daylight.Ambient;
-            RenderSettings.fogColor = daylight.Mist;
+            RenderSettings.ambientLight = daylight.Ambient * (indoors ? Color.white : theme.Filter);
+            RenderSettings.fogColor = Color.Lerp(daylight.Mist, theme.Middle, .68f);
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogDensity = .0055f + .003f * daylight.Night;
             RenderSettings.fog = !indoors;

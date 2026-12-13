@@ -1,6 +1,7 @@
 #if UNITY_EDITOR || UNITY_STANDALONE_WIN
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using UnityEngine;
@@ -70,7 +71,12 @@ namespace NoteBuddy.UnityGame
             var positions = new[]{ new HideoutPaths(true).Spawn, new HideoutPaths(false).Spawn, new Vector2(16.1f, -.5f), new Vector2(25.7f, -.70f) };
             world.CanWander = () => false;
 #if !ATELIER_BASELINE
+            var original = NotebookTheme.Current;
+            var notebook = Array.Find(NotebookTheme.All, theme => theme.Id == "notebook");
+            notebook.Select();
             world.LightingHour = () => 12f;
+            string themes = Path.Combine(dir, "themes.csv");
+            File.WriteAllText(themes, "scene,theme,local_hour,night,lantern,exterior,particles,weather,accents\n");
 #endif
             for (int i = 0; i < zones.Length; i++)
             {
@@ -78,6 +84,9 @@ namespace NoteBuddy.UnityGame
                 Camera camera = world.ViewCamera;
                 camera.aspect = (float)Width / Height;
                 for (int j = 0; j < 45; j++) yield return null;
+#if !ATELIER_BASELINE
+                while (world.ChangingLight) yield return null;
+#endif
                 if ((world.CurrentPosition - positions[i]).sqrMagnitude > .001f) throw new InvalidOperationException("Unexpected art-check spawn " + labels[i]);
                 Color ambient = RenderSettings.ambientLight, fog = RenderSettings.fogColor;
                 bool hadFog = RenderSettings.fog;
@@ -93,17 +102,77 @@ namespace NoteBuddy.UnityGame
                     foreach (var hour in new[]{7f,18.25f,23f})
                     {
                         world.LightingHour = () => hour;
-                        float until = Time.realtimeSinceStartup + .7f;
-                        while (Time.realtimeSinceStartup < until) yield return null;
+                        world.RefreshNotebookBackdrop();
+                        while (world.ChangingLight) yield return null;
+                        yield return null;
                         Capture(camera,dir,labels[i]+(hour<10f ? "-morning" : hour<20f ? "-dusk" : "-night"),report);
                     }
                     world.LightingHour = () => 12f;
                 }
                 if (world.PhotoActive) throw new InvalidOperationException("Photo mode did not release the world camera.");
+                foreach (var palette in NotebookTheme.All)
+                {
+                    palette.Select();
+                    world.RefreshNotebookBackdrop();
+                    while (world.ChangingLight) yield return null;
+                    for (int frame=0; frame<12;frame++) yield return null;
+                    var visual = world.EnvironmentSample;
+                    var sky = world.GetComponentInChildren<DioramaSky>();
+                    var scenery = world.GetComponentInChildren<AtelierThemeScenery>();
+                    bool outside = zones[i]=="yard";
+                    if (!sky || sky.SceneId != palette.Id || visual.Id != palette.Id ||
+                        (visual.Light.Night > .99f) != (palette.Id == "night") ||
+                        (sky.HasCrescent != (palette.Id == "night")) ||
+                        (outside ? !scenery || !scenery.Dressed || scenery.ActiveId!=palette.Id : scenery))
+                        throw new InvalidOperationException("Theme was not applied to " + labels[i] + ": " + palette.Id);
+                    string label=palette.Id+"-"+labels[i];
+                    Capture(camera,dir,label,report);
+                    int count=0;
+                    if (outside) foreach(var ps in scenery.GetComponentsInChildren<ParticleSystem>()) count+=ps.particleCount;
+                    int weather=outside ? scenery.WeatherCount : 0;
+                    int accents=outside ? scenery.AccentCount : 0;
+                    if (outside && weather+accents==0) throw new InvalidOperationException("Missing ambient effects: "+label);
+                    File.AppendAllText(themes, FormattableString.Invariant($"{label},{palette.Id},12,{visual.Light.Night},{visual.Glow},{outside},{count},{weather},{accents}\n"));
+                    if (outside && palette.Id=="icekingdom" && (labels[i]=="creek" || labels[i]=="square"))
+                    {
+                        var motion=CheckFlurry(scenery,label);
+                        while (motion.MoveNext()) yield return null;
+                    }
+                    if (RenderSettings.fogColor != fog || RenderSettings.ambientLight != ambient || hadFog != RenderSettings.fog)
+                        throw new InvalidOperationException("Theme leaked through the camera: "+label);
+                }
+                notebook.Select();
 #endif
             }
+#if !ATELIER_BASELINE
+            original.Select();
+#endif
             Debug.Log("Atelier art camera checks passed.");
         }
+
+#if !ATELIER_BASELINE
+        private static IEnumerator CheckFlurry(AtelierThemeScenery yard, string label)
+        {
+            var flakes=yard.transform.Find("Notebook scenery/Outdoor weather").GetComponent<ParticleSystem>();
+            var data=new ParticleSystem.Particle[flakes.main.maxParticles];
+            var previous=new Dictionary<uint,Vector3>();
+            int count=flakes.GetParticles(data);
+            for(int i=0;i<count;i++) previous[data[i].randomSeed]=data[i].position;
+            var snow=yard.transform.Find("Notebook scenery/Garden icekingdom/Garden relief").GetComponent<MeshFilter>();
+            var mesh=snow.sharedMesh;
+            var fixedSurface=snow.transform.localToWorldMatrix;
+            float start=Time.time;
+            while(Time.time-start<1) yield return null;
+            int falling=0;
+            count=flakes.GetParticles(data);
+            for(int i=0;i<count;i++)
+                if (previous.TryGetValue(data[i].randomSeed,out var p) && p.y-data[i].position.y>.28f)
+                    falling++;
+            if (falling<20 || mesh!=snow.sharedMesh || fixedSurface!=snow.transform.localToWorldMatrix)
+                throw new InvalidOperationException("Snow motion or accumulation failed: "+label);
+            Debug.Log(FormattableString.Invariant($"{label} {falling} falling flakes in {Time.time-start:F3} s, settled cover stable."));
+        }
+#endif
 
         internal static void Capture(Camera camera, string dir, string label, string report)
         {
