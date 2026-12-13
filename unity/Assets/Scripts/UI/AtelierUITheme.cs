@@ -69,28 +69,21 @@ namespace NoteBuddy.UnityGame
             if (r.Contains(Event.current.mousePosition)) { hudTooltip = label; tooltipAnchor = r; }
         }
 
-        private bool HudButton(string id, Rect r, HudIcon icon, string caption, string tooltip, bool available = true)
+        private bool HudButton(string id, Rect r, HudIcon icon, string caption, string tooltip, bool available = true,
+            bool grouped = false)
         {
             bool enabled = GUI.enabled && available;
             bool hover = r.Contains(Event.current.mousePosition);
             Register(id,r);
             ObserveButtonLabel(id,tooltip);
-            if (hover && enabled) HoverHint(r,tooltip);
+            if (hover && enabled && (!grouped || caption != tooltip)) HoverHint(r,tooltip);
             using var motion = motions.Button(id, r, enabled);
             bool mini = icon == HudIcon.Send || icon == HudIcon.Speech;
-            HudPanel(r, hover && enabled, mini);
-            float art = Mathf.Min(22, r.height-10);
-            float tx = caption.Length == 0 ? r.center.x-art*.5f : r.x+7;
+            if (!grouped) HudPanel(r, hover && enabled, mini);
+            else if (hover && enabled) Frame(Inset(r, 3), Hud.Gold, Hud.Hover, 8);
             var prev = GUI.color;
             if (!enabled) GUI.color = new Color(prev.r, prev.g, prev.b, prev.a*.53f);
-            if (caption.Length != 0 && art >= 19)
-                Dot(tx+art*.5f, r.center.y-.55f, art*.5f+.8f, Hud.Inlay);
-            Icon(new Rect(tx,r.center.y-art/2-.55f,art,art),icon);
-            if (caption.Length != 0)
-            {
-                var text = new Rect(tx+art+2, r.y-1, r.xMax-tx-art-7, r.height);
-                ink.HudText(text, caption, HudCaptionSize(caption, text.width), Hud.Text, anchor:TextAnchor.MiddleCenter);
-            }
+            DrawHudCaption(id, r, icon, caption, grouped);
             GUI.color = prev;
             bool before = GUI.enabled;
             GUI.enabled = enabled;
@@ -103,23 +96,64 @@ namespace NoteBuddy.UnityGame
             return pressed;
         }
 
-        private int HudCaptionSize(string caption, float width)
+        private void DrawHudCaption(string id, Rect r, HudIcon icon, string caption, bool grouped)
         {
+            if (Event.current.type != EventType.Repaint) return;
+            float art = Mathf.Min(22, r.height-10);
+            if (caption.Length == 0)
+            {
+                if (grouped) art = r.height * .74f;
+                Icon(new Rect(r.center.x-art/2, r.center.y-art/2-.55f, art, art), icon);
+                return;
+            }
+
+            // Keep short and long translations centred as a single icon/label pair.
+            bool stacked = grouped && StackCareIcons;
+            int size = stacked ? 17 : (grouped && !GameLanguage.English ? 12 : 13);
+            float available = stacked ? r.width - 8 : r.width - art - (grouped ? 12 : 14);
             buttonCaption.text = caption;
-            int fontSize = 13;
-            while (fontSize > 10 && ink.Style(fontSize*2, true, sansOnly:true).CalcSize(buttonCaption).x > width*2)
-                fontSize--;
-            return fontSize;
+            float word = HudLabelWidth(size);
+            while (word > available && size > 10) word = HudLabelWidth(--size);
+            Rect text;
+            if (stacked)
+            {
+                Icon(new Rect(r.center.x-12, r.y+3, 24, 24), icon);
+                text = new Rect(r.x+4, r.y+25, available, r.height-26);
+            }
+            else
+            {
+                float tx = grouped ? r.center.x - (art + 4 + word)*.5f : r.x+7;
+                if (art >= 19) Dot(tx+art*.5f, r.center.y-.55f, art*.5f+.8f, Hud.Inlay);
+                Icon(new Rect(tx,r.center.y-art/2-.55f,art,art),icon);
+                text = grouped ? new Rect(tx+art+3, r.y-1, word+2, r.height)
+                               : new Rect(tx+art+2, r.y-1, available, r.height);
+            }
+            CheckDockCaption(id, r, text, caption, size);
+            ink.HudText(text, caption, size, Hud.Text, anchor:TextAnchor.MiddleCenter);
         }
+
+        private float HudLabelWidth(int size, bool bold = true)
+            => ink.Style(size*2, bold, sansOnly:true).CalcSize(buttonCaption).x * .5f;
 
         private void DrawHudTooltip()
         {
             if (string.IsNullOrEmpty(hudTooltip) || settingsOpen || resetOpen || AdventureOpen) return;
-            float width = Mathf.Min(vw - 20, ink.Style(13).CalcSize(new GUIContent(hudTooltip)).x+22);
+            bool chat = world.Zone == "room" && homeHint.Contains(tooltipAnchor.center);
+            int size = chat && StackCareIcons ? 16 : 13;
+            buttonCaption.text = hudTooltip;
+            float label = chat ? HudLabelWidth(size, false) : ink.Style(13).CalcSize(buttonCaption).x;
+            float width = Mathf.Min(vw - 20, label+22);
             float y = tooltipAnchor.center.y > vh*.5f ? tooltipAnchor.y-33 : tooltipAnchor.yMax+5;
             var box = new Rect(Mathf.Clamp(tooltipAnchor.center.x-width/2,8,vw-width-8),y,width,28);
+            if (chat)
+            {
+                // Keep the chat hint clear of the care actions, including Sleep.
+                if (homeHint.xMax + 6 + width <= vw-8)
+                    box.position = new Vector2(homeHint.xMax+6, tooltipAnchor.center.y-box.height/2);
+                else box.y = homeHint.y - box.height - 5;
+            }
             HudPanel(box);
-            ink.HudText(box, hudTooltip, 13, Hud.Text, false, TextAnchor.MiddleCenter);
+            ink.HudText(box, hudTooltip, size, Hud.Text, false, TextAnchor.MiddleCenter);
         }
 
         private void BadgeGlint(Rect bounds, AtelierMotion.Counter badge)

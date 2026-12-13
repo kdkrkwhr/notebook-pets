@@ -23,46 +23,52 @@ namespace NoteBuddy.UnityGame
         }
 
         partial void FocusHudCheckField();
+        partial void CheckDockCaption(string id, Rect button, Rect text, string caption, int size);
 
 #if UNITY_STANDALONE_WIN
         private string hudPendingButton, hudPendingFocus, hudDirectory, hudStep;
         private bool hudMeasureCaptions;
+        private int hudCaptionCount;
         private string hudCaptionError;
 
         partial void FocusHudCheckField()
         {
             if (Event.current.type != EventType.Repaint) return;
-            if (hudMeasureCaptions)
-            {
-                hudCaptionError = null;
-                CheckDockCaption("adventure.open", GameLanguage.Text("수첩", "Journal"));
-                CheckDockCaption("desktop.open", GameLanguage.Text("바탕화면", "Desktop"));
-                CheckDockCaption("door", world.Zone == "room" ? GameLanguage.Text("마당", "Yard") : GameLanguage.Text("실내", "Cabin"));
-                CheckDockCaption("care.feed", GameLanguage.Text("밥","Feed"));
-                CheckDockCaption("care.snack", GameLanguage.Text("간식","Snack"));
-                CheckDockCaption("care.pet", GameLanguage.Text("쓰다듬기","Pet"));
-                CheckDockCaption("care.play", GameLanguage.Text("놀기","Play"));
-                CheckDockCaption("care.sleep", GameLanguage.Text("재우기","Sleep"));
-                CheckDockCaption("housing.open", GameLanguage.Text("방 꾸미기","Decorate"));
-                hudMeasureCaptions = false;
-            }
+            hudMeasureCaptions = false;
             if (hudPendingFocus == null) return;
             GUI.FocusControl(hudPendingFocus.Length == 0 ? null : hudPendingFocus);
             hudPendingFocus = null;
         }
 
-        private void CheckDockCaption(string id, string caption)
+        // Inspect the actual rendered label and slot, including the icon spacing.
+        partial void CheckDockCaption(string id, Rect button, Rect text, string caption, int size)
         {
-            // Measure the same font in the live IMGUI scale, against the space the
-            // icon and the horizontal insets leave inside the registered button.
-            Rect button = controls[id];
-            float icon = Mathf.Min(22f, button.height / scale - 10f);
-            float textWidth = button.width/scale - (7f + icon + 7f);
-            int available = Mathf.FloorToInt(textWidth * scale);
-            var style = ink.Style(HudCaptionSize(caption,textWidth)*2, true, sansOnly:true);
-            int required = Mathf.CeilToInt(style.CalcSize(new GUIContent(caption)).x * scale*.5f);
-            if (available < required)
-                hudCaptionError = $"{id}: {caption} needs {required}px, only {available}px available.";
+            if (!hudMeasureCaptions) return;
+            hudCaptionCount++;
+            var style = ink.Style(size * 2, true, sansOnly:true);
+            var required = style.CalcSize(buttonCaption) * .5f;
+            if (text.xMin < button.xMin || text.xMax > button.xMax || required.x > text.width || required.y > text.height)
+                hudCaptionError = $"{id}: {caption} needs {required} inside {text.size}.";
+            if (world.Zone == "room" && id.StartsWith("care.", StringComparison.Ordinal))
+            {
+                if (caption != smokeLabels[id]) hudCaptionError = $"Incomplete workshop action: {caption}.";
+                if (Screen.width >= 640 && Screen.height >= 400 && (size * scale < 9 || button.height * scale < 24))
+                    hudCaptionError = $"{id}: {size * scale:F1}px type, {button.height * scale:F1}px target.";
+                if (id == "care.pet")
+                    Debug.Log($"Workshop HUD ({GameLanguage.Code}): {size * scale:F1}px type, {button.height * scale:F1}px target.");
+            }
+        }
+
+        private async Task CheckHomeCaptions()
+        {
+            hudStep = "measure " + world.Zone + " HUD captions";
+            hudCaptionCount = 0;
+            hudCaptionError = null;
+            hudMeasureCaptions = true;
+            await ProbeUntil(() => !hudMeasureCaptions);
+            HudExpect(hudCaptionError == null, hudCaptionError);
+            HudExpect(hudCaptionCount == (narrow ? 6 : 9), "Missing home button captions.");
+            Debug.Log($"HUD captions ({GameLanguage.Code}, {world.Zone}): {hudCaptionCount} fit at {Screen.width}x{Screen.height}.");
         }
 
         private async void StartHudChecks()
@@ -320,9 +326,7 @@ namespace NoteBuddy.UnityGame
             HudExpect(controls["chat.input"].width > 0 && controls["chat.input"].height > 0, "Empty chat field");
             foreach (string old in new[] { "reset.open", "language.toggle", "work.open" })
                 HudExpect(!controls.ContainsKey(old), "Unexpected home button " + old);
-            hudMeasureCaptions = true;
-            await ProbeUntil(() => !hudMeasureCaptions);
-            HudExpect(hudCaptionError == null, hudCaptionError);
+            await CheckHomeCaptions();
             await CaptureHud("home-" + language);
         }
 
@@ -330,8 +334,9 @@ namespace NoteBuddy.UnityGame
         {
             bool reel = Array.IndexOf(Environment.GetCommandLineArgs(), "-notebuddy-work-reel") >= 0;
             if (world.Zone == "yard") await PressHud("door");
-            hudStep = "pick the workshop drawing";
             await ProbeUntil(() => world.Zone == "room" && InteractionFree && !IsBusy && !world.InteractionBusy);
+            await CheckHomeCaptions();
+            hudStep = "pick the workshop drawing";
             HudExpect(world.TryMemoryScreenPoint(out var pixel), "The first drawing is outside the workshop view.");
             world.Pick(pixel);
             await ProbeUntil(() => adventurePanel == "memories" && !memoryLoading);

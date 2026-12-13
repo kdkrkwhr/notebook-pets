@@ -102,20 +102,38 @@ namespace NoteBuddy.UnityGame
             }
         }
 
+        // The longest inline caption fits at size 11. Stack before it drops
+        // below 9 physical pixels, using the same breakpoint in both languages.
+        private bool StackCareIcons => 11 * scale < 9;
+
         private void DrawCareDesk(float pad)
         {
-            float width = Mathf.Min(vw-2*pad,464), gap=5;
-            homeHint = new Rect((vw-width)/2,vh-pad-76,width,76);
-            float cell=(width-4*gap)/5;
+            bool workshop = world.Zone == "room";
+            bool stacked = workshop && StackCareIcons;
+            float width = Mathf.Min(workshop ? vw*.89f : vw-2*pad, 464), gap=5;
+            float row = stacked ? 53 : 32, chatHeight = stacked ? 42 : 35;
+            float height = row + 7 + chatHeight + 2;
+            homeHint = new Rect((vw-width)/2,vh-pad-height,width,height);
+            float cell = (width - (CareActions.Length-1)*gap) / CareActions.Length;
+            if (workshop)
+            {
+                HudPanel(new Rect(homeHint.x, homeHint.y, width, row));
+                var divider = Color.Lerp(Hud.Face, Hud.Gold, .3f);
+                for (int i=1; i<CareActions.Length; i++)
+                {
+                    float x = homeHint.x + i*(cell+gap) - gap*.5f;
+                    Fill(new Rect(x-.5f,homeHint.y+row*.23f,1,row*.5f), divider, .5f);
+                }
+            }
             for (int i=0;i<CareActions.Length;i++)
             {
                 string label = GameLanguage.Text(CareLabelsKo[i], CareLabelsEn[i]);
-                string caption = i == 0 ? GameLanguage.Text("밥","Feed") : i == 1 ? GameLanguage.Text("간식","Snack") :
-                    i == 2 ? GameLanguage.Text("쓰다듬기","Pet") : i == 3 ? GameLanguage.Text("놀기","Play") : GameLanguage.Text("재우기","Sleep");
-                if (HudButton("care."+CareActions[i], new Rect(homeHint.x+i*(cell+gap),homeHint.y,cell,32),
-                    (HudIcon)((int)HudIcon.Meal+i),caption,label,InteractionFree)) StartCare(CareActions[i]);
+                string caption = workshop || GameLanguage.English ? label :
+                    CareActions[i] switch { "feed" => "밥", "snack" => "간식", "play" => "놀기", _ => label };
+                if (HudButton("care."+CareActions[i], new Rect(homeHint.x+i*(cell+gap),homeHint.y,cell,row),
+                    (HudIcon)((int)HudIcon.Meal+i),caption,label,InteractionFree,grouped:workshop)) StartCare(CareActions[i]);
             }
-            var chat = new Rect(homeHint.x+16,homeHint.y+39,width-32,35);
+            var chat = new Rect(homeHint.x+16,homeHint.y+row+7,width-32,chatHeight);
             DrawChatInput(chat,true);
             string notice = !string.IsNullOrEmpty(interactionError) ? interactionError :
                 pendingInteraction?.op == "chat" ? GameLanguage.Text("버디가 답장을 쓰고 있어요…","Your buddy is writing back…") : "";
@@ -129,7 +147,9 @@ namespace NoteBuddy.UnityGame
 
         private void DrawChatInput(Rect area,bool home = false)
         {
-            float tail = home ? 82 : 69;
+            bool workshop = home && world.Zone == "room";
+            float unit = workshop ? area.height / 35 : 1;
+            float tail = home ? 82*unit : 69;
             Rect field = new Rect(area.x, area.y, area.width-tail,area.height);
             bool focused = GUI.GetNameOfFocusedControl() == "chat.input";
             var e = Event.current;
@@ -150,7 +170,9 @@ namespace NoteBuddy.UnityGame
                 Register("chat.input",field);
                 GUI.SetNextControlName("chat.input");
                 HudPanel(area, focused, true);
-                var style = ink.Style(14, sansOnly:true);
+                if (workshop)
+                    Fill(new Rect(area.xMax-46*unit, area.y+8*unit, 1, area.height-16*unit), Hud.Track, .5f);
+                var style = ink.Style(Mathf.RoundToInt(14*unit), sansOnly:true);
                 style.normal.textColor = style.focused.textColor = Hud.Text;
                 chatInput = GUI.TextField(new Rect(field.x+14,field.y,field.width-18,field.height),chatInput,300,style);
             }
@@ -159,14 +181,16 @@ namespace NoteBuddy.UnityGame
             {
                 var hint = GameLanguage.Text("버디에게 말 걸기…", "Talk to your buddy…");
                 var line = new Rect(field.x + 13, field.y-1, field.width - 23, field.height);
-                if (home) ink.HudText(line, hint, 13, Hud.Hint, false);
+                if (home) ink.HudText(line, hint, Mathf.RoundToInt(13*unit), Hud.Hint, bold:workshop);
                 else ink.Text(line, hint, 14, Dim);
             }
             GUI.enabled = previous;
             bool canSend = InteractionFree && !string.IsNullOrWhiteSpace(chatInput);
-            bool send = home ? HudButton("chat.send",new Rect(field.xMax+2,area.y+3,32,area.height-6),HudIcon.Send,"",GameLanguage.Text("보내기","Send"),canSend)
+            bool send = home ? HudButton("chat.send",new Rect(field.xMax+2,area.y+3,32*unit,area.height-6),
+                    HudIcon.Send,"",GameLanguage.Text("보내기","Send"),canSend,grouped:workshop)
                 : Action("chat.send",new Rect(field.xMax+5,area.y,64,area.height),GameLanguage.Text("보내기","Send"),canSend,primary:true);
-            if (home && HudButton("chat.history",new Rect(area.xMax-43,area.y+3,36,area.height-6),HudIcon.Speech,"",GameLanguage.Text("대화 기록","Chat history"),InteractionFree))
+            if (home && HudButton("chat.history",new Rect(area.xMax-43*unit,area.y+3,36*unit,area.height-6),
+                HudIcon.Speech,"",GameLanguage.Text("대화 기록","Chat history"),InteractionFree,grouped:workshop))
                 OpenMemoryPage(3,true);
             if (send || submit) StartChat();
         }
