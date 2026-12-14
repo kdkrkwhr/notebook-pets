@@ -1,6 +1,8 @@
 """Verify the production service boundary with disposable notebooks."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from dataclasses import replace
+from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
 import base64
@@ -9,6 +11,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from PIL import Image
 
@@ -142,6 +145,22 @@ class LifeServiceTests(unittest.TestCase):
         self.assertEqual(Image.open(BytesIO(base64.b64decode(saved))).size, (320, 180))
         before = self.core()
         self.assertEqual(self.mutate("photo", "repeat", image=picture(), automatic=True)["accepted"], False)
+        self.assertEqual(self.core(), before)
+
+    def test_live_clock_crosses_shop_opening_without_altering_the_notebook(self):
+        before = self.core()
+        at = datetime(2026, 12, 14, 0, 59, 59, tzinfo=timezone.utc).timestamp()
+        context = service.game_context()
+
+        def read(now):
+            with patch.object(service, "game_context", return_value=replace(context, now=now)):
+                return service.handle(self.store, dict(op="load"))["life"]
+
+        first = read(at)
+        second = read(at + 1)
+        self.assertEqual(first["minute"], 9 * 60 + 59)
+        self.assertEqual(second["minute"], 10 * 60)
+        self.assertEqual(second, dict(first, minute=600))
         self.assertEqual(self.core(), before)
 
     def test_damaged_thumbnail_keeps_the_day_readable_and_can_be_replaced(self):
