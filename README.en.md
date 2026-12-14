@@ -33,3 +33,9 @@ The installer includes the player and local service. To upgrade, close the game 
 Cross the footbridge east of the cottage to reach Atelier Village. Click a character or press **F** within three metres to talk. Meet Oliver to give your buddy written tasks and collect tips, then spend your earnings at the two market stalls. Bram will guide you to the trails and dungeons.
 
 [Village map, wild forms, dungeon residents and controls](unity/VILLAGE-AND-ENCOUNTERS.md)
+
+## 0.10.0 local preview
+
+Press **L** to open the daily journal. Choose a theme in Settings, then find three glowing objects to earn its stamp. Visit the library, observatory and garden through **Places**, then press **F** to interact. The **Village** tab lists today’s festival and shop hours. **Diary** shows your buddy’s recollections and recent snapshots. [Preview controls and rewards](README.md#daily-journal-in-the-0100-local-preview).
+
+![Attic telescope and a constellation of collected stamps](unity/Captures/living-world/attic-en.png)
