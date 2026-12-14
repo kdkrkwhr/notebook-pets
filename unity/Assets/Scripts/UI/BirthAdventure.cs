@@ -36,6 +36,7 @@ namespace NoteBuddy.UnityGame
         private void Update()
         {
             AnimateWallet();
+            UpdateLife();
             if (adventurePanel != "growth" && adventurePanel != "story" && adventurePanel != "routine") return;
             if (AdventureBusy || IsBusy || !InteractionFree || retryAdventure != null) return;
             var now = DateTime.UtcNow;
@@ -48,17 +49,7 @@ namespace NoteBuddy.UnityGame
 
         private bool villageVisitPending;
 
-        private static string ResidentId(VillageRole role)
-        {
-            switch (role)
-            {
-                case VillageRole.Mayor: return "oliver";
-                case VillageRole.Tailor: return "luna";
-                case VillageRole.Carpenter: return "tori";
-                case VillageRole.Captain: return "bram";
-                default: return null;
-            }
-        }
+        private static string ResidentId(VillageRole role) => VillageHours.Key(role);
 
         private static string FriendshipLine(ResidentProgress entry) => entry.points >= entry.target
             ? GameLanguage.Text($"해금한 도안 · {entry.blueprint}", $"Unlocked · {entry.blueprint}")
@@ -114,6 +105,7 @@ namespace NoteBuddy.UnityGame
             if (HudButton("adventure.open", adventureButton, HudIcon.Book, narrow ? "" : GameLanguage.Text("수첩","Journal"),
                 GameLanguage.Text("성장·탐험 수첩","Adventure Journal"), InteractionFree && world && !world.InteractionBusy))
             {
+                if (world.Visiting) world.ReturnFromAnnex();
                 ShowAdventurePanel("growth");
                 if (record.adventure.walk?.kind == "wild")
                     OpenWildEncounter(record.adventure.walk, "growth");
@@ -125,6 +117,7 @@ namespace NoteBuddy.UnityGame
         {
             if (adventurePanel != panel)
             {
+                if (adventurePanel == "life") ReleaseDiary();
                 if (adventurePanel == "album") CloseAlbumPreview();
                 if (adventurePanel == "catalog") CloseCatalogPreview();
                 if (adventurePanel == "wild") CloseWildEncounter();
@@ -139,6 +132,7 @@ namespace NoteBuddy.UnityGame
 
         private void CloseAdventure()
         {
+            ReleaseDiary();
             CloseDungeonScene();
             CloseWildEncounter();
             CloseAlbumPreview();
@@ -257,6 +251,7 @@ namespace NoteBuddy.UnityGame
             using var motion = motions.Panel(adventurePanel, new Rect(0, 0, vw, vh), .024f);
             switch (adventurePanel)
             {
+                case "life": DrawLifeJournal(); return;
                 case "memories": DrawMemoryNotebook(); return;
                 case "evolution": DrawEvolutionPanel(); return;
                 case "album": DrawGrowthAlbum(); return;

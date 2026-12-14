@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace NoteBuddy.UnityGame
 {
@@ -162,10 +163,54 @@ namespace NoteBuddy.UnityGame
             photoBubble = null;
         }
 
-        internal IEnumerator SavePhotoFrame(string file = null)
+        internal event Action<string> PhotoForDiary;
+
+        // Read only this camera's URP output (or the existing F9 game frame). No screen or desktop capture.
+        internal string DiaryThumbnail(Texture source = null)
+        {
+            if (!view || desktop || !view.isActiveAndEnabled) return null;
+            var previous = RenderTexture.active;
+            var target = RenderTexture.GetTemporary(320,180,24,RenderTextureFormat.ARGB32);
+            Texture2D small = null;
+            try
+            {
+                if (source)
+                {
+                    float ratio = source.width / (float)source.height / (16f/9);
+                    var crop = new Vector2(Mathf.Min(1,1/ratio),Mathf.Min(1,ratio));
+                    Graphics.Blit(source,target,crop,(Vector2.one-crop)*.5f);
+                }
+                else
+                {
+                    var request = new RenderPipeline.StandardRequest {destination = target};
+                    RenderPipeline.SubmitRenderRequest(view,request);
+                }
+                RenderTexture.active = target;
+                small = new Texture2D(320,180,TextureFormat.RGB24,false);
+                small.ReadPixels(new Rect(0,0,320,180),0,0,false);
+                small.Apply(false);
+                byte[] jpeg = small.EncodeToJPG(76);
+                if (jpeg.Length > 33750) jpeg = small.EncodeToJPG(52);
+                return jpeg.Length > 33750 ? null : Convert.ToBase64String(jpeg);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("Diary thumbnail unavailable · "+ex.Message);
+                return null;
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+                if (small) Destroy(small);
+            }
+        }
+
+        internal IEnumerator SavePhotoFrame(string file = null, bool attachToDiary = false)
         {
             // Never photograph our own feedback, including on repeated F9 presses.
             if (!PhotoActive || !view || capturing || ShutterFlash > 0) yield break;
+            attachToDiary |= file == null;
             capturing = true;
             yield return new WaitForEndOfFrame();
             capturing = false;
@@ -191,6 +236,7 @@ namespace NoteBuddy.UnityGame
                 AtelierAudio.Current?.Shutter();
                 LastPhotoMessage = GameLanguage.Text("사진 저장 완료", "Photo saved") + " · " + file;
                 Debug.Log(LastPhotoMessage);
+                if (attachToDiary) PhotoForDiary?.Invoke(DiaryThumbnail(frame));
             }
             catch (Exception ex)
             {

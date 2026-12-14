@@ -7,6 +7,7 @@ import re
 
 from PIL import Image
 import atelier_life as life
+import village_affinity
 from buddy_locale import language
 
 FAILURES = {
@@ -37,7 +38,7 @@ def thumbnail(data):
 
 
 def snapshot(core, context):
-    return life.view(core, context.now, language())
+    return dict(life.view(core, context.now, language()), residents=village_affinity.residents_view(core, language()))
 
 
 def interact(db, req, current_core, context):

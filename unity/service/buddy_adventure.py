@@ -357,12 +357,16 @@ def interact(db, req, current_core, context, lab):
             if result.get('code') == 'invalid_state':
                 raise ValueError(result['msg'])
             accepted, line = result['ok'], message(result, action)
+            # The old player may already have granted today's friendship without a journal.
+            if accepted and action == 'visit':
+                day = atelier_life.page(atelier_life.state(core), atelier_life.date_key(context.now)) or {}
+                event = 'visit_' + req['resident']
+                if event not in day.get('events', {}):
+                    atelier_life.record(candidate, context.now, event)
             if accepted and candidate != core:
                 core = candidate
                 event = {'walk': 'walk', 'enter': 'dungeon', 'train': 'train', 'evolve': 'evolve',
                          'claimquest': 'quest', 'buy': 'buy'}.get(action)
-                if action == 'visit':
-                    event = 'visit_' + req['resident']
                 if event:
                     atelier_life.record(core, context.now, event)
                 status = saved_status(core, context)

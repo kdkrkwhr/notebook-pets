@@ -216,7 +216,7 @@ namespace NoteBuddy.UnityGame
         private void DrawHome()
         {
             float pad = narrow ? 9 : 16;
-            string door = world.Zone == "room" ? GameLanguage.Text("마당","Yard") : GameLanguage.Text("실내","Cabin");
+            string door = world.Visiting ? GameLanguage.Text("돌아가기","Return") : world.Zone == "room" ? GameLanguage.Text("마당","Yard") : GameLanguage.Text("실내","Cabin");
             float journalWidth = DockWidth(GameLanguage.Text("수첩","Journal"));
             float desktopWidth = DockWidth(GameLanguage.Text("바탕화면","Desktop"));
             float doorWidth = DockWidth(door);
@@ -269,6 +269,7 @@ namespace NoteBuddy.UnityGame
             if (HudButton("settings.open",homeSettings,HudIcon.Settings,"",GameLanguage.Text("설정","Settings"),InteractionFree)) OpenSettings();
             DrawHousingButton();
             DrawCareDesk(pad);
+            DrawLifeDock();
             DrawHudTooltip();
         }
     }

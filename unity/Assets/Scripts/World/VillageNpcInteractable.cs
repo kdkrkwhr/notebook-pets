@@ -5,6 +5,38 @@ using UnityEngine.UI;
 
 namespace NoteBuddy.UnityGame
 {
+    // Hours are expressed in the service's daily clock. F6 only previews the lighting.
+    internal static class VillageHours
+    {
+        internal static string Key(VillageRole role) => role switch {
+            VillageRole.Mayor => "oliver", VillageRole.Tailor => "luna", VillageRole.Carpenter => "tori",
+            VillageRole.Captain => "bram", _ => null
+        };
+
+        internal static string Name(string id) => id switch {
+            "oliver" => GameLanguage.Text("올리버","Oliver"), "luna" => GameLanguage.Text("루나","Luna"),
+            "tori" => GameLanguage.Text("토리","Tori"), "bram" => GameLanguage.Text("브람","Bram"), _ => ""
+        };
+
+        internal static bool Orders(string id,int hour) =>
+            id=="luna" && (hour<10 || hour>=21) || id=="tori" && (hour<7 || hour>=19);
+
+        internal static string Now(string id,int hour)
+        {
+            if (Orders(id,hour)) return GameLanguage.Text("무인 주문", "Self-service");
+            bool morning = hour<12;
+            bool evening = hour>=18 || hour<6;
+            return id switch {
+                "tori" => morning ? GameLanguage.Text("목재 고르기","Selecting timber") : GameLanguage.Text("가구 제작","Making furniture"),
+                "luna" => hour<15 ? GameLanguage.Text("의상 피팅","Fittings") : GameLanguage.Text("자수 작업","Embroidery"),
+                "oliver" => evening ? GameLanguage.Text("축제 일지","Festival journal") :
+                    morning ? GameLanguage.Text("광장 순찰","Plaza rounds") : GameLanguage.Text("업무 접수","Taking requests"),
+                _ => evening ? GameLanguage.Text("별자리 관측","Stargazing") :
+                    morning ? GameLanguage.Text("길 안내","Trail guide") : GameLanguage.Text("탐험 훈련","Training")
+            };
+        }
+    }
+
     internal sealed class VillageNpcInteractable : MonoBehaviour
     {
         private RecipeBuddy actor;
@@ -25,6 +57,36 @@ namespace NoteBuddy.UnityGame
         private int nextStop;
         private float rest, greeting;
         private string line;
+        private int hour = -1;
+        private bool hosting;
+        private float shiftTimer;
+        private bool Ordering => hour>=0 && VillageHours.Orders(VillageHours.Key(role),hour);
+
+        internal void SetShift(int time,string host)
+        {
+            hour=time;
+            hosting = host == VillageHours.Key(role);
+            shiftTimer = .7f+(int)role;
+        }
+
+        private void WorkShift(float dt)
+        {
+            if (hour<0) return;
+            bool night = hour<6 || hour>=18;
+            float turn = hour<12 ? -.51f : .51f;
+            if (Ordering)
+                actor.Animator.Face(new Vector3(-turn,0,-1),dt);
+            else if (role==VillageRole.Captain)
+                actor.Animator.Face(new Vector3(night?-.9f:.94f,0,-.55f),dt);
+            else actor.Animator.Face(new Vector3(turn,0,-1),dt);
+            shiftTimer-=dt;
+            if (shiftTimer>0) return;
+            shiftTimer = 8f+(int)role;
+            if (Ordering) actor.Animator.PlayCare("sleep",5.4f);
+            else if (role==VillageRole.Captain && !night) actor.Animator.PlayHappyBounce();
+            else if (role==VillageRole.Mayor && !night || hosting) actor.Animator.Listen();
+            else actor.Animator.Nod();
+        }
 
         internal VillageRole Role => role;
         internal Vector2 Position => position;
@@ -166,6 +228,15 @@ namespace NoteBuddy.UnityGame
 
         internal string Greeting(int level, bool hasGear, bool affordable, bool eligibleTip, string recommendedItem = null)
         {
+            if (Ordering)
+                return role==VillageRole.Tailor ? GameLanguage.Text("루나의 무인 옷장 · 시착과 주문은 언제든 가능해요.", "Luna’s after-hours wardrobe. Try on or order anytime.")
+                    : GameLanguage.Text("토리의 무인 가구점 · 주문한 가구는 보관함으로 보내 드려요.", "Tori’s self-service counter. Orders go to home storage.");
+            if (hosting && !eligibleTip && role != VillageRole.Tailor)
+                return role switch {
+                    VillageRole.Carpenter => GameLanguage.Text("오늘은 정원 축제야! 텃밭을 돌봐 줄래?", "Garden festival today! Could you tend the plot?"),
+                    VillageRole.Captain => GameLanguage.Text("별빛 축제다! 다락에서 별을 관측해 보게.", "Starlight festival! Watch the stars from your attic."),
+                    _ => GameLanguage.Text("독서 축제란다. 2층에서 책을 골라 보렴.", "It's the reading festival! Pick a book upstairs.")
+                };
             switch (role)
             {
                 case VillageRole.Carpenter:
@@ -194,6 +265,8 @@ namespace NoteBuddy.UnityGame
 
         internal string Farewell(bool completed)
         {
+            if (Ordering) return completed ? GameLanguage.Text("주문을 받았어요. 수첩에서 확인하세요.", "Order received. Check your journal.")
+                : GameLanguage.Text("언제든 다시 주문할 수 있어요.", "You can order again anytime.");
             switch (role)
             {
                 case VillageRole.Carpenter:
@@ -227,6 +300,7 @@ namespace NoteBuddy.UnityGame
             if(actor)
             {
                 if(near || greeting>0) actor.Animator.Face(new Vector3(player.x-position.x,0,position.y-player.y),dt);
+                else WorkShift(dt);
                 actor.Pose(dt,Vector3.zero);
             }
             greeting = Mathf.Max(0, greeting-dt);
@@ -253,7 +327,7 @@ namespace NoteBuddy.UnityGame
                 caption.rectTransform.offsetMax = new Vector2(-32, -10);
             }
             caption.text = speaking ? line : Title;
-            actionText.text = HasActor ? GameLanguage.Text("대화","Talk") : GameLanguage.Text("열기","Open");
+            actionText.text = Ordering ? GameLanguage.Text("주문","Order") : HasActor ? GameLanguage.Text("대화","Talk") : GameLanguage.Text("열기","Open");
         }
 
         private void LateUpdate()

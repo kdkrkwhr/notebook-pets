@@ -10,6 +10,7 @@ namespace NoteBuddy.UnityGame
         public int minute, revision, coins;
         public bool taskDone, visited, claimed, paid;
         public LifeGarden garden;
+        public ResidentProgress[] residents;
         public string[] seals;
         public LifeProgress[] progress;
         public DiaryPage[] pages;

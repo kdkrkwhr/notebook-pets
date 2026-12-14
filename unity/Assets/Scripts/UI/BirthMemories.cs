@@ -66,7 +66,12 @@ namespace NoteBuddy.UnityGame
             Fill(new Rect(0, 0, vw, vh), Sage);
             float width = Mathf.Min(vw - 28, 770);
             float left = (vw - width) / 2;
-            ink.Text(new Rect(left + 3, 10, width - 120, 42), GameLanguage.Text("우리의 기억 노트", "Our Memory Book"), 27, Forest, true, true);
+            ink.Text(new Rect(left + 3, 10, width - 194, 42), GameLanguage.Text("우리의 기억 노트", "Our Memory Book"), narrow ? 19 : 27, Forest, true, true);
+            if (Action("memories.diary", new Rect(left + width - 182, 14, 86, 33), GameLanguage.Text("일기", "Diary"), !memoryLoading))
+            {
+                OpenLife(2);
+                return;
+            }
             if (Action("memories.home", new Rect(left + width - 90, 14, 90, 33), GameLanguage.Text("마이홈", "Home"), !memoryLoading))
             {
                 CloseAdventure();

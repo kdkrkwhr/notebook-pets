@@ -20,6 +20,15 @@ namespace NoteBuddy.UnityGame
         private VillageNpcInteractable destinationSite, speakingSite;
         private VillageRole? pendingFarewell;
         private Action afterFarewell;
+        private string hostToday;
+        private int shopHour;
+        internal void SetDailySchedule(string host,int hour)
+        {
+            hostToday=host;
+            shopHour=hour;
+            if (village) village.SetFestival(host,hour);
+        }
+
         private int villageLevel = 1;
         private string villageRecommendedItem;
         private bool villageHasGear, villageAffordable, villageEligibleTip, visitCompleted;
@@ -286,6 +295,7 @@ namespace NoteBuddy.UnityGame
             if (yard) yard.gameObject.SetActive(outside);
             if (room) room.gameObject.SetActive(!outside && !Visiting);
             if (outside && !village) village=AtelierVillageBuilder.Build(yard,yardPaths);
+            if (outside && !string.IsNullOrEmpty(hostToday)) village.SetFestival(hostToday,shopHour);
             destinationSite=speakingSite=null; chatCloseup=0; juice.ResetSpin();
             pendingFarewell=null; afterFarewell=null; pendingCoinReward=false;
             conversationTurn=conversationLift=0;

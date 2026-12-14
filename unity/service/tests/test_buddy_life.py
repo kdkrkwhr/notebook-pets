@@ -87,6 +87,33 @@ class LifeServiceTests(unittest.TestCase):
         self.assertEqual(service.handle(self.store, dict(op="load"))["life"]["seals"], ["night"])
         self.assertEqual(self.core()["coins"], self.status()["coins"])
 
+    def test_pre_upgrade_greeting_can_still_complete_festival(self):
+        day = self.status()
+        host = day["host"]
+        self.call(op="adventure", action="visit", resident=host, requestId="old")
+        core = self.core()
+        points = core["village"][host]["points"]
+        core.pop("atelierLife")
+        with closing(sqlite3.connect(self.db)) as db:
+            db.execute("UPDATE companion SET core=?", (json.dumps(core),))
+            db.commit()
+        self.call(op="adventure", action="visit", resident=host, requestId="new")
+        self.assertTrue(self.status()["visited"])
+        self.assertEqual(self.core()["village"][host]["points"], points)
+        self.call(op="adventure", action="visit", resident=host, requestId="again")
+        self.assertEqual(self.status()["pages"][0]["count"], 1)
+        if day["task"] == "pastime":
+            for step in range(1, 4):
+                self.mutate("find", "seek" + str(step), themeId="night", step=step)
+        elif day["task"] == "garden":
+            self.mutate("sow", "seed", cropId="berry")
+        else:
+            self.mutate(day["task"], "deed")
+        result = self.mutate("festival", "win")
+        self.assertEqual(result["awardedCoins"], 8)
+        saved = next(npc for npc in result["life"]["residents"] if npc["id"] == host)
+        self.assertEqual(saved["points"], points + 2)
+
     def test_actions_are_recorded_exactly_once_in_their_original_transaction(self):
         self.assertTrue(self.call(op="care", action="pet", requestId="once")["accepted"])
         self.call(op="care", action="pet", requestId="once")

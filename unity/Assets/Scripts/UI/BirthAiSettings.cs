@@ -98,6 +98,7 @@ namespace NoteBuddy.UnityGame
                 if (reply.notebookId != notebookId || reply.draftId != owner.draftId) return;
                 if (reply.housing != null) owner.housing = reply.housing;
                 if (reply.work != null) owner.work = reply.work;
+                SyncLife(reply.life);
                 SyncAdventureView(reply.adventure);
             }
             catch (Exception ex)

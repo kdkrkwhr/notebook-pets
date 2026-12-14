@@ -8,6 +8,54 @@ namespace NoteBuddy.UnityGame
 {
     internal sealed class AtelierVillageBuilder : MonoBehaviour
     {
+        private LifeModels festival;
+        private string festivalHost;
+        private int shiftHour = -1;
+        internal void SetFestival(string host,int hour)
+        {
+            if (host==festivalHost && hour==shiftHour) return;
+            festivalHost = host;
+            shiftHour = hour;
+            festival?.Dispose();
+            festival = new LifeModels(transform,"Plaza festival");
+            var display = new DungeonMesh();
+            var lamps = new DungeonMesh();
+            var tint = host switch {
+                "luna" => LifeModels.Rose, "oliver" => LifeModels.Honey, "bram" => LifeModels.Lilac, _ => LifeModels.Mint
+            };
+            foreach(var site in Targets)
+            {
+                site.SetShift(hour,host);
+                if (!site.HasActor) continue;
+                string id=VillageHours.Key(site.Role);
+                var pos=site.transform.localPosition;
+                if (id==host)
+                {
+                    // The banner marks the host without moving the interaction anchor or blocking a route.
+                    var staff = pos+V(-.72f,0,.25f);
+                    display.Limb(staff,staff+V(0,2.35f,0),.058f,1,LifeModels.Honey);
+                    display.Block(staff+V(-.32f,1.84f,0),.64f,.69f,.05f,tint);
+                    LifeModels.Star(lamps,staff+V(-.32f,1.88f,-.07f),.229f,LifeModels.Flame);
+                    LifeModels.Star(lamps,staff+V(0,2.45f,0),.19f,LifeModels.Brass);
+                }
+                if (!VillageHours.Orders(id,hour)) continue;
+                var stand = pos+V(.61f,0,.06f);
+                display.Block(stand+V(0,.39f,0),.54f,.72f,.47f,LifeModels.Pine);
+                display.Block(stand+V(0,.77f,0),.61f,.08f,.50f,LifeModels.Honey);
+                LifeModels.Book(display,stand+V(0,.83f,0),.56f);
+                LifeModels.Lantern(display,stand+V(0,.81f,.23f),.52f,LifeModels.Flame);
+            }
+            var center=VillageLayout.Ground(VillageLayout.Fountain);
+            for(int i=0;i<18;i++)
+            {
+                float a=i*Mathf.PI/9;
+                var p=center+V(1.42f*Mathf.Cos(a),.32f,1.42f*Mathf.Sin(a));
+                LifeModels.Bloom(display,p,.165f,i%2==0?tint:LifeModels.Ivory);
+            }
+            festival.Piece("Festival wreath and signs",display,Vector3.zero);
+            festival.Piece("Festival lights",lamps,Vector3.zero,true);
+        }
+
         private readonly List<Object> owned = new List<Object>();
         private readonly List<Light> lamps = new List<Light>();
         internal readonly List<VillageNpcInteractable> Targets = new List<VillageNpcInteractable>();
@@ -564,6 +612,6 @@ namespace NoteBuddy.UnityGame
             return closest;
         }
 
-        private void OnDestroy() { foreach(var obj in owned) if(obj) Destroy(obj); }
+        private void OnDestroy() { festival?.Dispose(); foreach(var obj in owned) if(obj) Destroy(obj); }
     }
 }
