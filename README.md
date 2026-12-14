@@ -1,10 +1,10 @@
 # NoteBuddy Atelier
 
-**Windows x64 · Public release 0.9.0 · Local preview 0.10.0 · Unity 6000.3.30f1**　[한국어](README.ko.md)
+**Windows x64 · Release 0.10.0 · Unity 6000.3.30f1**　[한국어](README.ko.md)
 
 Draw a buddy in your notebook and meet it as a 3D character. Click the yard to watch it find a path across the creek. Follow it through the book-roof cottage door to see your drawing framed on the wall.
 
-[Download NoteBuddy Atelier for Windows](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [Release notes](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.9.0)
+[Download NoteBuddy Atelier for Windows](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [Release notes](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.10.0)
 
 **Fine-tune your buddy before birth** · Select **Compare** to turn the figure beside your picture. Open **Adjust basic design** or **Adjust AI design** to change eye size, build, head, back, tail, markings and colors. **Back to Drawing** lets you change the picture. Adjustments run locally and save when you welcome the buddy. Existing companions keep their appearance and progress.
 
@@ -20,13 +20,13 @@ Cross the footbridge and follow the wooden arch into Atelier Village. Press **F*
 
 Walks can bring one of the 72 original species and element illustrations to the trail as a textured 3D figure. Dungeons have a resident enemy and a guardian for each region. [Village map, encounter guide and screenshots](unity/VILLAGE-AND-ENCOUNTERS.md)
 
-## Daily journal in the 0.10.0 local preview
+## Daily journal
 
 Press **L** at home. **Today** has one little game for each notebook theme. Click three glowing objects to finish a keepsake. In Ice Kingdom you build a snowman. In Quiet Night you make a wish on falling stars. **Places** takes you to the upstairs library, attic observatory or kitchen garden. Walk up to a work spot and press **F**. The door takes you back to the same spot at home.
 
 **Village** shows today’s festival host, errand and shop hours. **Diary** keeps the last 28 entries, with room for a snapshot on each of the seven most recent pages. Use **H**, then **F9**, to replace today’s picture. You can turn off automatic snapshots and idle routines separately in **Today**. Your first completed keepsake, harvest and festival each day earn 5, 3 and 8 coins respectively. A new day begins at midnight in Korea.
 
-**Settings → Updates** lets you check for a new public release. The public download above is still 0.9.0.
+Open **Settings → Updates** to check for a new release or turn on daily checks. Choose the download option to save a verified installer. Close the game before running it.
 
 ![Building a snowman beside the cottage in Ice Kingdom](unity/Captures/living-world/snowman-en.png)
 

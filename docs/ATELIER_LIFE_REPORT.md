@@ -1,10 +1,10 @@
 # 노트버디 아틀리에 0.10.0 생활 수첩
 
-Windows 로컬 체험판 · 2026년 12월 14일~15일 · [SpecForge 개발 지시서](../specs/2026-12-14-atelier-living-world.md) · [빌드와 조작 안내](../unity/README.md)
+Windows 정식 출시 전 검증 기록 · 2026년 12월 14일~15일 · [SpecForge 개발 지시서](../specs/2026-12-14-atelier-living-world.md) · [빌드와 조작 안내](../unity/README.md)
 
 ## 처음 3분
 
-바탕화면의 **NoteBuddy Atelier 0.10.0 체험판**을 열면 실험 공책의 버디와 바로 시작합니다. 기존 바로가기는 정식판 0.9.0과 원래 공책을 엽니다. 두 버전을 동시에 켜지 않고 하나씩 확인하는 편이 좋습니다.
+정식판은 [0.10.0 릴리스의 설치 파일과 SHA-256](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.10.0)을 이용하세요. 아래 내용은 출시 전 테스트 PC에서 별도의 체험판 바로가기와 실험 공책으로 검증한 기록입니다.
 
 1. **설정 → 일반 → 테마**에서 얼음왕국을 고르고 마이홈에서 **L**을 누르세요. **오늘 → 놀이 시작**을 고른 뒤 빛나는 물건 세 개를 클릭하면 눈사람이 완성됩니다.
 2. **L → 공간**에서 **작은 정원**에 가세요. **F**로 씨앗을 고르고 다시 **F**로 물을 주세요. 물을 준 뒤 45초가 지나면 수확할 수 있습니다.
@@ -83,6 +83,6 @@ PC 시계를 바꾸지 않고 설치본에 포함된 로컬 서비스와 별도�
 - 로컬 브랜치는 `feat/atelier-living-world`, 기준 커밋은 `de6eb39`입니다. 정식판 브랜치 병합과 외부 게시, Steam 제출은 진행하지 않았습니다.
 - 플레이어 소스는 커밋 `27f8bb2`까지 반영했습니다. 체험판과 검사 기록은 이 PC의 `unity/Artifacts/AtelierLife-20261214/`에 있습니다. `Preview-Living-World.cmd`로 실행하면 `PreviewNotebook/adventure-lab/`에만 게임 진행을 저장합니다. 검증용 `Player`를 직접 실행하면 경로 분리가 적용되지 않으므로 바로가기를 사용하세요.
 - 설치 전 보관본은 `%LOCALAPPDATA%\NotebookPets\Backups\Before-AtelierLife-20261214`에 있습니다. 백업과 실험 공책은 저장소에 넣지 않았습니다.
-- 정식 설치 경로를 사용하는 로컬 빌드는 `dist/NoteBuddy-Atelier-Setup.exe`입니다. 크기는 62,041,504바이트이고 SHA-256은 `73968a22bb9bdc6a77146e0c1d803161987b17012b4f9180c90b9a75f9f7737d`입니다. 기존 설치를 유지하려면 이 파일 대신 체험판 바로가기를 사용하세요.
+- 출시 전 테스트용 빌드는 62,041,504바이트였습니다. 정식판의 해시는 릴리스에 첨부한 `NoteBuddy-Atelier-Setup.exe.sha256`에서 확인하세요.
 - 이 PC의 검사 폴더 안에 있는 `Living-World-Gallery.html`에서 15개 장면을 한국어·영어로 비교할 수 있습니다. 1·2·3으로 분류를 고르고 왼쪽·오른쪽 방향키로 넘기세요. 같은 폴더의 `ChecksInstalled` 아래 원본 30장을 읽습니다.
 - [실제 설치 화면 20장](../unity/Captures/living-world)과 [한·영 검증 도구](../unity/Tools/Smoke-Life.py)를 함께 보관했습니다. 설치본 화면은 1920×1080 원본입니다.

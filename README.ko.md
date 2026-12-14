@@ -1,6 +1,6 @@
 # 노트버디 아틀리에
 
-**Windows x64 · 정식 버전 0.9.0 · 로컬 체험판 0.10.0 · Unity 6000.3.30f1**　[English](README.md)
+**Windows x64 · 정식 버전 0.10.0 · Unity 6000.3.30f1**　[English](README.md)
 
 공책에 그린 버디가 입체 캐릭터로 태어납니다. 마당 바닥을 클릭하면 버디가 개울을 건너고, 책 지붕 오두막의 현관을 누르면 처음 그린 그림이 걸린 방으로 들어갑니다.
 
@@ -30,13 +30,13 @@
 
 [마을 지도와 던전·산책 몬스터 도감](unity/VILLAGE-AND-ENCOUNTERS.md)
 
-## 0.10.0 로컬 체험판의 생활 수첩
+## 생활 수첩
 
 마이홈에서 **L**을 눌러 **오늘**을 펼쳐 보세요. 빛나는 물건 세 개를 누르면 얼음왕국에서는 눈사람이, 고요한 밤에서는 소원을 담은 별이 완성됩니다. 테마별 도장 7개를 모을 수 있어요. **공간**에서 2층 서재, 다락 천문대, 정원을 방문해 **F**로 책을 읽거나 별을 보고 작물을 길러 보세요. 문을 누르면 마이홈에서 출발한 자리로 돌아옵니다.
 
 **마을**에서 오늘의 축제 주인공과 부탁을 확인하세요. **일기**는 최근 28개 날짜의 글과 그중 가장 최근 7개 날짜의 사진을 간직합니다. **H**로 사진 모드를 열고 **F9**로 오늘의 사진을 바꿀 수 있어요. **오늘**에서 자율 생활과 자동 사진을 각각 끌 수 있습니다. 놀이와 수확, 축제를 하루에 한 번씩 마치면 총 16코인을 받습니다. 날짜는 한국 표준시 자정에 바뀝니다.
 
-**설정 → 업데이트**에서 새 정식 버전을 확인할 수 있어요. 아래 공개 설치 파일은 정식 버전 0.9.0입니다.
+**설정 → 업데이트**에서 새 버전을 직접 확인하거나 하루 한 번 확인하도록 설정할 수 있어요. 다운로드를 선택하면 설치 파일을 검증하고 저장합니다. 게임을 종료한 뒤 저장한 파일을 실행하세요.
 
 ![얼음왕국에서 마당에 만든 눈사람](unity/Captures/living-world/snowman-ko.png)
 
@@ -44,7 +44,7 @@
 
 ## 처음 시작하기
 
-[0.9.0 변경 사항](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.9.0) · [전체 릴리스](https://github.com/kdkrkwhr/notebook-pets/releases) · [최신 설치 파일의 SHA-256](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256)
+[0.10.0 변경 사항](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.10.0) · [전체 릴리스](https://github.com/kdkrkwhr/notebook-pets/releases) · [최신 설치 파일의 SHA-256](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256)
 
 1. [Windows x64 설치 파일 다운로드](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) 후 설치하고 Windows 시작 메뉴에서 **NoteBuddy Atelier**를 엽니다. 설치 파일 하나에 게임과 로컬 Python 서비스가 들어 있습니다. 업데이트할 때는 게임을 종료한 뒤 새 설치 파일을 실행하세요. 공책과 진행 기록은 Windows 사용자 폴더에 보관됩니다. 소스에서 설치 파일을 만드는 방법은 [Windows 빌드 안내](unity/README.md#빌드)에 있습니다.
 2. **직접 그리기**로 스케치하거나 **이미지 업로드**에서 그림 파일을 선택합니다. PNG·JPEG·WebP 정지 이미지를 지원하며, 파일은 최대 16 MiB, 가로·세로 각각 최대 4096픽셀입니다. 가져온 그림은 비율을 유지해 최대 2048픽셀·4 MiB의 PNG로 저장합니다.
