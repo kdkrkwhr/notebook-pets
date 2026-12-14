@@ -50,6 +50,7 @@ namespace NoteBuddy.UnityGame
         private bool BeginPhoto(bool fromSettings)
         {
             if (PhotoActive || !PhotoAvailable(fromSettings)) return false;
+            StopRoutine();
             PhotoActive = true;
             photoOpenedFromSettings = fromSettings;
             previousCameraPosition = view.transform.position;

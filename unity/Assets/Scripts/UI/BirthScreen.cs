@@ -182,6 +182,8 @@ namespace NoteBuddy.UnityGame
                         bubble.Spoke += world.Greet;
                         world.CareRequested += StartCare;
                         world.MemoryRequested += OpenMemoryNotebook;
+                    world.Condition = () => record?.care;
+                    world.Thought += text => { if (HomeKeysAvailable && !bubble.Visible) bubble.Say(text); };
                         world.VillageRequested += OpenVillageService;
                         world.HousingPointerOverUI = HousingUiAt;
                         world.HousingHint += value => housingMessage = value;

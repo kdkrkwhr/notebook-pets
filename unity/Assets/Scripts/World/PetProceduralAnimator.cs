@@ -157,8 +157,23 @@ namespace NoteBuddy.UnityGame
             else if (stillTime >= 3.2f && stillTime < 3.85f) target = new Vector2(.52f, -.22f);
             else if (stillTime >= 6.6f && stillTime < 8.6f) target = new Vector2(-.95f, .58f);
             else if (stillTime >= 11.4f && stillTime < 12.5f) target = new Vector2(.24f, .86f);
+            if (quietLook.HasValue && idle) target = quietLook.Value;
             Gaze = Vector2.SmoothDamp(Gaze, target, ref gazeVelocity, .09f, 14f, dt);
             tilt = Vector2.SmoothDamp(tilt, Gaze, ref tiltVelocity, idle ? .32f : .11f, 7f, dt);
+        }
+
+        private Vector2? quietLook;
+
+        internal void QuietPose(bool reading,float time)
+        {
+            quietLook = reading ? new Vector2(Mathf.Repeat(time*.95f,1f)*1.25f-.62f,-.9f)
+                : new Vector2(.88f*Mathf.Sin(time*1.27f),.78f);
+        }
+
+        internal void EndQuietPose()
+        {
+            quietLook = null;
+            if (reaction == Reaction.Sleeping || reaction == Reaction.Listening) Settle();
         }
 
         private void ApplyPose()

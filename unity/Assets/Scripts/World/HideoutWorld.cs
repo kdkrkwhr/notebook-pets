@@ -156,6 +156,7 @@ namespace NoteBuddy.UnityGame
                          Action<string,float,float> onPosition, string species = null, int growthStage = 1,
                          string growthElement = null, string[] equippedIds = null)
         {
+            StopRoutine();
             EndEvolution();
             var next = RecipeBuddy.Spawn(transform, recipeJson, species, 0, true, growthStage, growthElement);
             if (desktop) ExitDesktop();
@@ -263,6 +264,7 @@ namespace NoteBuddy.UnityGame
 
         private void Enter(string zone,Vector2 at,bool persist)
         {
+            StopRoutine();
             ExitPhotoMode();
             EndManualMovement();
             CancelCare();
@@ -432,6 +434,7 @@ namespace NoteBuddy.UnityGame
 
         private void StopWalking()
         {
+            StopRoutine();
             EndManualMovement();
             destinationSite=speakingSite=null;
             idleSeconds = 0;
@@ -556,6 +559,7 @@ namespace NoteBuddy.UnityGame
         private void Go(Vector2 end,bool throughDoor)
         {
             destinationSite=speakingSite=null;
+            StopRoutine();
             var next = Paths.Route(location,end);
             if (next == null || next.Count == 0) return;
             EndManualMovement();
@@ -567,6 +571,7 @@ namespace NoteBuddy.UnityGame
 
         internal void Pick(Vector2 pixel)
         {
+            StopRoutine();
             var ray = view.ScreenPointToRay(pixel);
             var scene = Zone == "yard" ? yard : room;
             if (Zone=="yard" && village)
@@ -664,6 +669,7 @@ namespace NoteBuddy.UnityGame
             }
             if (Input.GetMouseButtonDown(0))
             {
+                StopRoutine();
                 touch.Press(mouse, PetUnderScreenPoint(mouse));
                 initialYaw = orbitTarget.x; initialElevation = orbitTarget.y;
             }
@@ -746,6 +752,7 @@ namespace NoteBuddy.UnityGame
                 return false;
             }
             if (keys == Vector2.zero && (!manualController || !manualController.enabled)) return false;
+            StopRoutine();
             var scene = Zone == "yard" ? yard : room;
             if (!manualController || manualController.gameObject != pet.gameObject)
             {
@@ -835,6 +842,8 @@ namespace NoteBuddy.UnityGame
             if (Time.unscaledTime >= nextLightUpdate) RefreshDaylight();
             // Furniture and its ParticleSystem must advance on the same simulation clock.
             AnimateHousing(Mathf.Min(Time.deltaTime, .1f));
+            if (Routine != Habit.None && (!Application.isFocused || ActivityBlocked || !SelfDirected ||
+                CanWander?.Invoke() != true || Input.mouseScrollDelta.y != 0)) StopRoutine();
             if (UpdatePhotoCapture()) return;
             if (evolution != null) { AdvanceEvolution(); return; }
             if (WorkPose.Length > 0) { StepSpecWork(Mathf.Min(Time.unscaledDeltaTime, .1f)); return; }
@@ -952,27 +961,6 @@ namespace NoteBuddy.UnityGame
             next?.Invoke();
         }
 
-        private void WanderWhenIdle(float dt)
-        {
-            if (route.Count > 0 || InteractionBusy || touch.Pressed || !Application.isFocused || CanWander?.Invoke() != true)
-            {
-                idleSeconds = 0;
-                return;
-            }
-            idleSeconds += dt;
-            if (idleSeconds < 15f) return;
-            idleSeconds = 0;
-            // Short, unobstructed segments keep the buddy inside the current zone.
-            float angle = UnityEngine.Random.value * Mathf.PI * 2;
-            for (int i = 0; i < 8; i++, angle += Mathf.PI * .25f)
-            {
-                Vector2 target = location + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 1.35f;
-                if ((target - Paths.Door).sqrMagnitude < .55f || !Paths.Visible(location, target)) continue;
-                route.Add(target);
-                return;
-            }
-        }
-
         private void SavePosition()
         {
             if (desktop || !dirty || Zone == null || WorkPose.Length > 0) return;
@@ -983,7 +971,7 @@ namespace NoteBuddy.UnityGame
 
         private void OnApplicationFocus(bool focus)
         {
-            if (!focus) { EndManualMovement(); CancelHousingSelection(); touch.Clear(); SavePosition(); }
+            if (!focus) { StopRoutine(); EndManualMovement(); CancelHousingSelection(); touch.Clear(); SavePosition(); }
         }
 
         private void OnApplicationQuit()
@@ -1006,6 +994,7 @@ namespace NoteBuddy.UnityGame
 
         private void OnDestroy()
         {
+            readingSet?.Dispose();
             workProps?.Dispose();
             DisposeHousing();
             if (desktopPaperPaint) Destroy(desktopPaperPaint);

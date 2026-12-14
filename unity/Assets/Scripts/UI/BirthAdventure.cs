@@ -133,7 +133,7 @@ namespace NoteBuddy.UnityGame
                 adventureNotice = "";
             }
             adventurePanel = panel;
-            if (world) world.SetActivityPaused(true);
+            if (world) { world.StopRoutine(); world.SetActivityPaused(true); }
             if (bubble) bubble.Dismiss();
         }
 
