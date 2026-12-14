@@ -47,6 +47,7 @@ SpecForge · REPO_DOCS · 자율 실행 목표 · 2026-12-14 · Windows release-
 
 | 경로 | 작업 | 이유 | 요구 |
 |---|---|---|---|
+| `tests/test_offline_design.py` | MODIFY | 0.9.0 기본 생성기의 실제 프로필로 네 체형 회귀 검사. 기존 테스트만 profiles 누락으로 중단됨 | R8 |
 | `VERSION` | MODIFY | 개발 빌드 0.10.0 식별 | R0 |
 | [NEW] `engine/atelier_life.py` | CREATE | 날짜, 테마와 도장, 의뢰·축제·텃밭 규칙, 회고·보상 판정 | R2–R6 |
 | [NEW] `tests/test_atelier_life.py` | CREATE | 자정, 전이, 중복, 호감도, 도장, 텃밭, 기록 보존 | R2–R6 |
@@ -79,6 +80,7 @@ SpecForge · REPO_DOCS · 자율 실행 목표 · 2026-12-14 · Windows release-
 | [NEW] `unity/Assets/Scripts/World/AtelierAnnex.cs.meta` | Unity 자동 생성, 직접 편집 금지 | 소스와 쌍으로 보관 | R8 |
 | [NEW] `unity/Assets/Scripts/World/LifeModels.cs` | CREATE | 절차적 입체 소품과 재사용·정리 | R1–R6 |
 | [NEW] `unity/Assets/Scripts/World/LifeModels.cs.meta` | Unity 자동 생성, 직접 편집 금지 | 소스와 쌍으로 보관 | R8 |
+| `unity/Assets/Scripts/UI/BirthHudChecks.cs` | MODIFY | 기존 HUD 자동화의 실제 표시 문구 수와 생활 점검 진입점 | R8 |
 | `unity/Assets/Scripts/UI/BirthScreen.cs` | MODIFY | 초기화, 전환, 클릭 차단, 정리 | R1–R7 |
 | `unity/Assets/Scripts/UI/BirthReview.cs` | MODIFY | 일상 수첩 진입점 | R1–R6 |
 | `unity/Assets/Scripts/UI/BirthAdventure.cs` | MODIFY | 가용 상태, 주민과 영업 시간, 의뢰 화면 | R1–R6 |
@@ -104,6 +106,27 @@ SpecForge · REPO_DOCS · 자율 실행 목표 · 2026-12-14 · Windows release-
 | `unity/service/README.md` | MODIFY | 기본 모드와 데이터 경계 | R8 |
 | [NEW] `specs/2026-12-14-atelier-living-world.md` | CREATE | SpecForge 업무 지시서와 진행 기록 | R0–R8 |
 | [NEW] `docs/ATELIER_LIFE_REPORT.md` | CREATE | 확인 결과, 한계와 로컬 재현 방법 | R8 |
+
+| [NEW] `unity/Captures/living-world/creek-en.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
+| [NEW] `unity/Captures/living-world/creek-ko.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
+| [NEW] `unity/Captures/living-world/home-en.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
+| [NEW] `unity/Captures/living-world/home-ko.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
+| [NEW] `unity/Captures/living-world/today-en.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
+| [NEW] `unity/Captures/living-world/today-ko.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
+| [NEW] `unity/Captures/living-world/library-en.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
+| [NEW] `unity/Captures/living-world/library-ko.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
+| [NEW] `unity/Captures/living-world/attic-en.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
+| [NEW] `unity/Captures/living-world/attic-ko.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
+| [NEW] `unity/Captures/living-world/garden-en.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
+| [NEW] `unity/Captures/living-world/garden-ko.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
+| [NEW] `unity/Captures/living-world/diary-en.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
+| [NEW] `unity/Captures/living-world/diary-ko.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
+| [NEW] `unity/Captures/living-world/village-en.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
+| [NEW] `unity/Captures/living-world/village-ko.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
+| [NEW] `unity/Captures/living-world/snowman-en.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
+| [NEW] `unity/Captures/living-world/snowman-ko.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
+| [NEW] `unity/Captures/living-world/updates-en.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
+| [NEW] `unity/Captures/living-world/updates-ko.png` | CREATE | 전용 공책에서 다시 찍은 설치본 화면 | R8 |
 
 ## 5. 구현 순서 (Milestones)
 
@@ -148,6 +171,11 @@ SpecForge · REPO_DOCS · 자율 실행 목표 · 2026-12-14 · Windows release-
 
 - 002. 기본 설치를 검증된 정식 0.9.0으로 갱신했다. 공책 파일 6개의 원본·백업 해시와 SQLite 무결성을 확인했다.
 - 003. 생활 규칙, 서비스, 버전 검사에 실패하는 테스트를 추가한 뒤 구현했다. 동일한 요청 ID의 재전송, 공책 복구와 실물 0.9.0 다운로드의 SHA-256을 확인했다.
+
+- 004. 설정, 자율 행동, 추가 구역과 테마별 수집을 나누어 컴파일했다. 메모리 정리 메서드의 인터페이스 접근 범위를 바로잡은 뒤 세 묶음 모두 통과했다.
+- 005. 기존 버전에서 인사를 마친 사용자도 당일 축제에 참여하도록 방문 기록을 보완했다. 271개 엔진 검사 중 과거 도안 테스트 두 건의 입력이 실제 설치본과 달라 범위에 포함했다. 실제 생성기는 변경하지 않는다.
+
+- 006. 같은 형태 프로필 입력으로 오프라인 기본 모드의 네 체형과 저정보 도형 분기를 각각 검증했다. 엔진 272개, 서비스 136개, 도구 9개 통과. 생활 수첩·주민 일과·게임 카메라 사진 연동의 Unity 배치 컴파일도 오류 0건이다.
 
 ## 10. 결과 보고
 
