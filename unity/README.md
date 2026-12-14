@@ -207,7 +207,7 @@ python -X utf8 unity/Tools/Smoke-Adventure.py --player "$env:LOCALAPPDATA/Progra
 
 ### 생활 수첩 설치본 검사
 
-Windows에서 pywin32와 Pillow가 있는 Python으로 실행합니다. 별도 데스크톱과 임시 실험 공책을 쓰며 기본 검사는 외부 통신 없이 진행합니다. 정식 버전 확인 화면을 검사할 때만 --check-release 옵션을 붙입니다.
+Windows에서 pywin32와 Pillow가 있는 Python으로 실행합니다. 별도 데스크톱과 임시 실험 공책을 쓰며 기본 검사는 외부 통신 없이 진행합니다. 정식 버전 확인 화면을 검사할 때만 --check-release 옵션을 붙입니다. --compact 옵션으로 1220×867 창에서 16:9 자동 사진의 좌우 배경도 검사합니다.
 
     python unity/Tools/Smoke-Life.py --player "<설치된 NoteBuddy Atelier.exe>" --out "<빈 결과 폴더>"
 

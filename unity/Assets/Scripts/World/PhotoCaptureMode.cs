@@ -163,6 +163,8 @@ namespace NoteBuddy.UnityGame
             photoBubble = null;
         }
 
+        internal const int DiaryWidth = 320, DiaryHeight = 180;
+        internal const float DiaryAspect = (float)DiaryWidth / DiaryHeight;
         internal event Action<string> PhotoForDiary;
 
         // Read only this camera's URP output (or the existing F9 game frame). No screen or desktop capture.
@@ -170,13 +172,13 @@ namespace NoteBuddy.UnityGame
         {
             if (!view || desktop || !view.isActiveAndEnabled) return null;
             var previous = RenderTexture.active;
-            var target = RenderTexture.GetTemporary(320,180,24,RenderTextureFormat.ARGB32);
+            var target = RenderTexture.GetTemporary(DiaryWidth,DiaryHeight,24,RenderTextureFormat.ARGB32);
             Texture2D small = null;
             try
             {
                 if (source)
                 {
-                    float ratio = source.width / (float)source.height / (16f/9);
+                    float ratio = source.width / (float)source.height / DiaryAspect;
                     var crop = new Vector2(Mathf.Min(1,1/ratio),Mathf.Min(1,ratio));
                     Graphics.Blit(source,target,crop,(Vector2.one-crop)*.5f);
                 }
@@ -186,8 +188,8 @@ namespace NoteBuddy.UnityGame
                     RenderPipeline.SubmitRenderRequest(view,request);
                 }
                 RenderTexture.active = target;
-                small = new Texture2D(320,180,TextureFormat.RGB24,false);
-                small.ReadPixels(new Rect(0,0,320,180),0,0,false);
+                small = new Texture2D(DiaryWidth,DiaryHeight,TextureFormat.RGB24,false);
+                small.ReadPixels(new Rect(0,0,DiaryWidth,DiaryHeight),0,0,false);
                 small.Apply(false);
                 byte[] jpeg = small.EncodeToJPG(76);
                 if (jpeg.Length > 33750) jpeg = small.EncodeToJPG(52);
