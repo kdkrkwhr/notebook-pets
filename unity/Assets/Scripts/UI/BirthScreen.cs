@@ -92,6 +92,7 @@ namespace NoteBuddy.UnityGame
             VerifyVillagePlayer();
 #endif
             _ = Request(new GameRequest { op = "load" });
+            ConfigureUpdates();
         }
 
         private void OnDestroy()

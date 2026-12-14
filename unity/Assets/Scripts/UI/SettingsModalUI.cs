@@ -17,6 +17,11 @@ namespace NoteBuddy.UnityGame
             float width = Mathf.Min(vw-30,574), height = Mathf.Min(vh-32,650);
             var box = new Rect((vw-width)/2,(vh-height)/2,width,height);
             using var motion = motions.Panel(themePickerOpen ? "theme.panel" : "settings.panel", box);
+            if (updatesOpen)
+            {
+                DrawUpdateCenter(box);
+                return;
+            }
             if (themePickerOpen)
             {
                 DrawThemePicker(box);
@@ -29,9 +34,15 @@ namespace NoteBuddy.UnityGame
             }
             Frame(box,DarkLine,Paper,6,2);
             float margin = 20;
-            ink.Text(new Rect(box.x+margin,box.y+9,width-226,42),GameLanguage.Text("아틀리에 설정","Atelier settings"),width<490 ? 19 : 23,Forest,true,true);
+            ink.Text(new Rect(box.x+margin,box.y+9,width-322,42),GameLanguage.Text("아틀리에 설정","Atelier settings"),width<520 ? 14 : 20,Forest,true,true);
             bool prev = GUI.enabled;
             GUI.enabled = !IsBusy;
+            if (Action("settings.updates",new Rect(box.xMax-298,box.y+13,90,30),
+                GameLanguage.Text("업데이트","Updates"), primary:NewVersionAvailable))
+            {
+                updatesOpen = true;
+                GUI.FocusControl(null);
+            }
             if (Action("settings.project",new Rect(box.xMax-202,box.y+13,114,30),GameLanguage.Text("개발 폴더","Project files")))
                 EditProject();
             if (Action("settings.close",new Rect(box.xMax-82,box.y+13,62,30),GameLanguage.Text("닫기","Close")))
