@@ -26,6 +26,8 @@ namespace NoteBuddy.UnityGame
         private bool erasing;
         private AiSettings settings = new AiSettings();
         private bool settingsOpen, uploadMode, resetOpen;
+        private bool editingDraft, hasDrawingSource;
+        private bool ReviewingDraft => phase == "draft" && !editingDraft;
         private string notebookId, backupName;
         private string settingsProvider, settingsPath, settingsModel, settingsStatus, uploadName, uploadPng;
         private Texture2D uploaded;
@@ -198,6 +200,11 @@ namespace NoteBuddy.UnityGame
                         speciesIndex = Mathf.Max(0, Array.IndexOf(Species, reply.species));
                         elementIndex = Mathf.Max(0, Array.IndexOf(Elements, reply.element));
                     }
+                    if (!sameDraft || request.op == "analyze")
+                    {
+                        hasDrawingSource = request.op == "analyze";
+                        editingDraft = false;
+                    }
                     phase = "draft";
                     if (model == null) RefreshPreview();
                 }
@@ -245,6 +252,7 @@ namespace NoteBuddy.UnityGame
             speciesIndex = elementIndex = pigment = 0;
             brush = 1;
             erasing = uploadMode = false;
+            editingDraft = hasDrawingSource = false;
             scroll = Vector2.zero;
         }
 
@@ -384,7 +392,7 @@ namespace NoteBuddy.UnityGame
                     24, Forest, display:true, anchor:TextAnchor.MiddleCenter);
                 return;
             }
-            bool draft = phase == "draft";
+            bool draft = ReviewingDraft;
             float width = Mathf.Min(vw - (narrow ? 36 : 72), 1080);
             float left = (vw - width) * 0.5f;
             float top = narrow ? 14f : Mathf.Max(12f, (vh - 680) * 0.3f + 14);
@@ -413,8 +421,17 @@ namespace NoteBuddy.UnityGame
                 if (Action("mode.draw", new Rect(left + width - 205, top + 5, 94, 35), GameLanguage.Text("직접 그리기", "Draw"), selected:!uploadMode)) uploadMode = false;
                 if (Action("mode.upload", new Rect(left + width - 106, top + 5, 106, 35), GameLanguage.Text("이미지 업로드", "Upload Image"), selected:uploadMode)) uploadMode = true;
             }
-            bool hasBackup = !draft && !string.IsNullOrEmpty(backupName);
-            ink.Text(new Rect(left + 1, top + 47, width - (hasBackup ? 117 : 0), 23), draft ? GameLanguage.Text("그림에서 태어난 모습을 살펴보고 이름을 지어 주세요.", "Meet the buddy from your drawing and give them a name.") :
+            if (draft && Action("birth.back", new Rect(left + width - 150, top + 5, 150, 35),
+                GameLanguage.Text("그림으로 돌아가기", "Back to Drawing")))
+                SetDraftEditor(true);
+
+            bool hasBackup = phase == "empty" && !string.IsNullOrEmpty(backupName);
+            bool canResume = phase == "draft" && !draft;
+            if (canResume && Action("birth.resume", new Rect(left + width - 150, top + 44, 150, 28),
+                GameLanguage.Text("기존 미리보기 열기", "Open Saved Preview")))
+                SetDraftEditor(false);
+            ink.Text(new Rect(left + 1, top + 47, width - (canResume ? 160 : hasBackup ? 117 : 0), 23), draft ? GameLanguage.Text("그림에서 태어난 모습을 살펴보고 이름을 지어 주세요.", "Meet the buddy from your drawing and give them a name.") :
+                canResume ? GameLanguage.Text("그림을 수정하거나 교체할 수 있어요.", "Edit or replace your drawing.") :
                 hasBackup ? GameLanguage.Text("이전 공책을 백업했어요. 새 그림을 준비해 주세요.", "Your last notebook is backed up. Start a new drawing.") :
                 uploadMode ? GameLanguage.Text("준비한 이미지를 골라 3D 버디로 만들어 보세요.", "Choose an image to bring your 3D buddy to life.") : GameLanguage.Text("공책에 버디의 모습과 색을 담아 주세요.", "Sketch your buddy and give them some color."), 14, Dim);
             if (hasBackup && Action("reset.backup", new Rect(left + width - 108, top + 45, 108, 27), GameLanguage.Text("최근 백업 보기", "Latest Backup")))
@@ -448,7 +465,7 @@ namespace NoteBuddy.UnityGame
             if (narrow) return;
             float start = vw - pad - 428;
             string[] steps = { GameLanguage.Text("그리기", "Draw"), GameLanguage.Text("탄생 기록", "Birth"), GameLanguage.Text("은신처", "Hideout") };
-            int active = phase == "draft" ? 1 : 0;
+            int active = ReviewingDraft ? 1 : 0;
             for (int i = 0; i < steps.Length; i++)
             {
                 float x = start + i * 76;

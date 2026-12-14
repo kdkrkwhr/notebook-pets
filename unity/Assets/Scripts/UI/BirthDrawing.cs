@@ -144,6 +144,24 @@ namespace NoteBuddy.UnityGame
 
         }
 
+        private void SetDraftEditor(bool open)
+        {
+            if (open && !hasDrawingSource)
+            {
+                // A resumed notebook has the original PNG but no live canvas or undo stack.
+                var restored = DecodeImage(record.image);
+                if (uploaded) Destroy(uploaded);
+                uploaded = restored;
+                uploadPng = record.image;
+                uploadName = GameLanguage.Text("저장된 원본 그림", "Saved original drawing");
+                uploadMode = hasDrawingSource = true;
+            }
+            page.End();
+            GUI.FocusControl(null);
+            scroll = Vector2.zero;
+            editingDraft = open;
+        }
+
         private void DrawCreate(Rect second)
         {
             float x = second.x + 21, width = second.width - 42;
@@ -153,7 +171,9 @@ namespace NoteBuddy.UnityGame
             ink.Text(new Rect(x, second.y + (compact ? 44 : 64), width, 38),
                 GameLanguage.Text("내 그림으로 만든 아기 피규어", "A Baby Figurine from Your Drawing"), 17, Forest, true);
             string hint = ready
-                ? BasicMode ? GameLanguage.Text("기본 모드 · 이 PC에서 그림의 색과 실루엣으로 버디를 만들어요.",
+                ? editingDraft ? GameLanguage.Text("새 그림은 현재 모드로 분석해요. 같은 그림은 기존 미리보기를 열어요.",
+                    "New drawings use your current mode. An unchanged drawing opens its saved preview.")
+                : BasicMode ? GameLanguage.Text("기본 모드 · 이 PC에서 그림의 색과 실루엣으로 버디를 만들어요.",
                     "Basic mode · Shape your buddy on this PC from the drawing’s colors and silhouette.")
                 : GameLanguage.Text("활성 AI에 원본을 보내 이 버디의 얼굴, 색, 몸 모양을 3D로 그립니다.",
                     "Send the drawing to your active AI to design this buddy’s face, colors and shape in 3D.")
@@ -163,11 +183,15 @@ namespace NoteBuddy.UnityGame
             ink.Text(new Rect(x, second.y + hintY, width, second.height - hintY - 66), hint,
                 13, Dim, wrap:true);
             Rect submit = new Rect(x, second.yMax - 63, width, 45);
-            if (Action("analyze", submit, working == "analyze" ? GameLanguage.Text("버디 생성 중…", "Creating buddy…") : GameLanguage.Text("이 그림으로 버디 만들기", "Bring My Drawing to Life"), ready, primary:true))
+            string label = working == "analyze" ? GameLanguage.Text("버디 생성 중…", "Creating buddy…") :
+                editingDraft ? GameLanguage.Text("이 그림으로 미리보기", "Preview This Drawing") :
+                GameLanguage.Text("이 그림으로 버디 만들기", "Bring My Drawing to Life");
+            if (Action("analyze", submit, label, ready, primary:true))
             {
                 page.End();
-                _ = Request(new GameRequest { op = "analyze",
-                    image = uploadMode ? uploadPng : Convert.ToBase64String(ImageConversion.EncodeToPNG(page.Texture)) });
+                string image = uploadMode ? uploadPng : Convert.ToBase64String(ImageConversion.EncodeToPNG(page.Texture));
+                if (editingDraft && image == record.image) SetDraftEditor(false);
+                else _ = Request(new GameRequest { op = "analyze", image = image });
             }
         }
     }

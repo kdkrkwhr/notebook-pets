@@ -258,6 +258,12 @@ namespace NoteBuddy.UnityGame
                     "Basic buddy or conversation was lost on restart.");
                 return;
             }
+            if (Array.IndexOf(args, "-notebuddy-continue-draft") >= 0)
+            {
+                await CheckRestoredDraft();
+                await ConfirmOfflineBuddy();
+                return;
+            }
             await HudReady("tutorial.next");
             await PressHud("tutorial.next");
             await PressHud("tutorial.skip"); // Step two offers Basic Mode directly.
@@ -300,12 +306,62 @@ namespace NoteBuddy.UnityGame
             await HudReady("confirm");
             HudExpect(record.mapperVersion == 1 && record.image.Length > 0 && model && string.IsNullOrEmpty(previewError),
                 "Expected a rendered basic figurine.");
+            var initial = record;
+            var initialPage = page;
+            bool fromFile = uploadMode;
+            string initialName = chosenName;
+            chosenName = "Momo";
+            int species = speciesIndex = (speciesIndex + 1) % Species.Length;
+            int element = elementIndex = (elementIndex + 1) % Elements.Length;
+            await PressHud("birth.back");
+            await HudReady("birth.resume");
+            HudLabel("birth.resume");
+            HudExpect(uploadMode == fromFile && (fromFile ? uploadPng == initial.image : page == initialPage && page.CanUndo),
+                "Back lost the original input or its undo history.");
+            await PressHud("analyze");
+            await HudReady("birth.back");
+            HudLabel("birth.back");
+            HudExpect(record == initial && chosenName == "Momo" && speciesIndex == species && elementIndex == element,
+                "Unchanged art was reanalyzed or the birth selections were lost.");
+            chosenName = initialName;
+            speciesIndex = Array.IndexOf(Species, record.species);
+            elementIndex = Array.IndexOf(Elements, record.element);
             foreach (int angle in new[] { 0, 90, 180 })
             {
                 previewYaw = angle;
                 RefreshPreview();
                 await CaptureHud("draft-" + angle);
             }
+            if (Array.IndexOf(args, "-notebuddy-save-draft") < 0) await ConfirmOfflineBuddy();
+        }
+
+        private async Task CheckRestoredDraft()
+        {
+            await HudReady("birth.back");
+            var saved = record;
+            await PressHud("birth.back");
+            await HudReady("upload.edit");
+            HudExpect(uploadMode && uploaded && uploadPng == saved.image, "Reopened draft lost its source image.");
+            await CaptureHud("back-to-drawing");
+            await PressHud("upload.edit");
+            page.Begin(new Vector2(55, 80), new Color32(230, 90, 30, 255), 24, false);
+            page.End();
+            await PressHud("birth.resume");
+            await HudReady("confirm");
+            HudExpect(record == saved && !editingDraft, "Opening the saved preview applied unfinished edits.");
+            await PressHud("birth.back");
+            await PressHud("analyze");
+            await HudReady("confirm");
+            HudExpect(record.draftId != saved.draftId && record.image != saved.image, "Edited drawing did not get a new preview.");
+            await PressHud("birth.back");
+            await PressHud("mode.upload");
+            await PressHud("analyze");
+            await HudReady("confirm");
+            HudExpect(record.draftId == saved.draftId && record.image == saved.image, "Original preview could not be recovered.");
+        }
+
+        private async Task ConfirmOfflineBuddy()
+        {
             await PressHud("confirm");
             await HudReady("care.pet");
             if (TutorialVisible) await PressHud("tutorial.next");
