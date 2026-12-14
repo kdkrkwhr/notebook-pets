@@ -14,9 +14,10 @@ namespace NoteBuddy.UnityGame
         private Quaternion previousCameraRotation;
         private float previousCameraSize, photoSize, photoSizeVelocity, shutterTime;
         private Vector3 photoAngles, photoTarget, photoVelocity;
-        private bool capturing;
+        private bool capturing, shutterPending;
         internal float PhotoRoll => photoAngles.z;
-        internal float ShutterFlash => PhotoActive ? 1f - Mathf.SmoothStep(0, 1, (Time.unscaledTime - shutterTime) / .19f) : 0;
+        internal float ShutterFlash => !PhotoActive ? 0f : shutterPending ? 1f :
+            1f - Mathf.SmoothStep(0, 1, (Time.unscaledTime - shutterTime) / .19f);
         private Vector2 previousPhotoPointer;
         private bool photoDragging, photoMarkerVisible, photoEffectsVisible;
         private bool photoOpenedFromSettings;
@@ -59,6 +60,7 @@ namespace NoteBuddy.UnityGame
                 Mathf.Asin(Mathf.Clamp(offset.y, -1f, 1f)), 0);
             photoVelocity = Vector3.zero;
             photoSizeVelocity = 0;
+            shutterPending = false;
             shutterTime = -1f;
             touch.Clear();
 
@@ -85,6 +87,12 @@ namespace NoteBuddy.UnityGame
             bool focused = Application.isFocused;
             if (focused && Input.GetKeyDown(KeyCode.H) && HandlePhotoKey(KeyCode.H)) return true;
             if (!PhotoActive) return false;
+            // PNG encoding can take longer than the flash. Start its clock on the next visible frame.
+            if (shutterPending)
+            {
+                shutterPending = false;
+                shutterTime = Time.unscaledTime;
+            }
             if (focused && Input.GetKeyDown(KeyCode.Escape)) return HandlePhotoKey(KeyCode.Escape);
             if (!PhotoAvailable(photoOpenedFromSettings))
             {
@@ -178,7 +186,7 @@ namespace NoteBuddy.UnityGame
                         System.Globalization.CultureInfo.InvariantCulture) + ".png");
                 }
                 File.WriteAllBytes(file, frame.EncodeToPNG());
-                shutterTime = Time.unscaledTime;
+                shutterPending = true;
                 AtelierAudio.Current?.Shutter();
                 LastPhotoMessage = GameLanguage.Text("사진 저장 완료", "Photo saved") + " · " + file;
                 Debug.Log(LastPhotoMessage);

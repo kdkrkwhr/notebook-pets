@@ -647,6 +647,8 @@ namespace NoteBuddy.UnityGame
             world.StartCoroutine(world.SavePhotoFrame(picture));
             await ProbeUntil(() => File.Exists(picture));
             HudExpect(world.ShutterFlash > 0, "A saved photo should trigger the shutter feedback.");
+            await ProbeUntil(() => world.ShutterFlash <= 0);
+            HudExpect(world.PhotoActive, "The shutter flash should fade while photo mode stays open.");
             HudExpect(world.HandlePhotoKey(KeyCode.Escape) && !world.PhotoActive && world.CurrentPosition == at,
                 "Esc failed to restore the world.");
             for (int i = 0; i < canvases.Length; i++) HudExpect(canvases[i].enabled == flags[i], "A canvas did not restore.");
