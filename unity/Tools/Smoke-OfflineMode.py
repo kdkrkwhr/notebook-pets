@@ -78,7 +78,7 @@ def exercise(player, output, photo, language, kind):
             image, image_hash, model, version = db.execute('''SELECT image,image_hash,design,mapper_version
                 FROM drawings JOIN basic_figurines ON drawings.id=basic_figurines.draft_id
                 JOIN companion ON companion.draft_id=drawings.id WHERE companion.slot=1''').fetchone()
-            assert hashlib.sha256(image).hexdigest() == image_hash and version == 1
+            assert hashlib.sha256(image).hexdigest() == image_hash and version == 2
             conversations = db.execute("SELECT basic_reply,accepted,line FROM buddy_interactions WHERE op='chat'").fetchall()
             assert len(conversations) == 1 and conversations[0][:2] == (1, 1)
             dialogue = json.loads((Path(__file__).resolve().parents[2] / 'data/offline_dialogue.json').read_text('utf-8'))
@@ -88,7 +88,7 @@ def exercise(player, output, photo, language, kind):
             (output / 'design.json').write_text(json.dumps(json.loads(model), indent=2), 'utf-8')
         check_commissions(player, profile, language, env)
         views = set()
-        for name in ('settings', 'settings-guide', 'original', 'draft-0', 'draft-90', 'draft-180', 'back-to-drawing', 'home'):
+        for name in ('settings', 'settings-guide', 'original', 'draft-0', 'draft-90', 'draft-180', 'fit-compare', 'back-to-drawing', 'home'):
             frame = images / (name + '.png')
             with Image.open(frame) as rendered:
                 assert rendered.size == (1920, 1080)

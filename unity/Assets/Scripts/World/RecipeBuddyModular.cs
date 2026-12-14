@@ -21,6 +21,15 @@ namespace NoteBuddy.UnityGame
             var material = new Material(skin.GetComponent<MeshRenderer>().sharedMaterial);
             owned.Add(material);
             material.SetColor("_CoatAccent", modular.MarkColor);
+            var fit = modular.Fit;
+            if (fit.Strength > 0)
+            {
+                var coat = fit.Coat();
+                owned.Add(coat);
+                material.SetTexture("_ReferenceField",coat);
+                material.SetVector("_ReferenceFit",new Vector4(fit.Strength,fit.EyeLine,
+                    modular.HeightFraction(modular.EyeY),fit.Ink ? 2f : fit.Portrait ? 1f : 0f));
+            }
             material.SetFloat("_ReferenceCoat", modular.HasLikeness ? 1f : 0f);
             material.SetFloat("_CoiledCoat", modular.Posture == "UprightCoil" ? 1f : 0f);
             material.SetFloat("_CoatPattern", System.Array.IndexOf(
@@ -35,8 +44,11 @@ namespace NoteBuddy.UnityGame
                     BuildCoiledLimb(layer,limb);
                     continue;
                 }
-                BabyPart(layer, (string)limb["name"], (string)limb["joint"], modular.Primary,
-                    modular.LimbCenter(limb), ModularBuddyCatalog.Point(limb["s"]), ((string)limb["joint"]).StartsWith("leg") ? "Chibi paw" : "Chibi egg");
+                bool paw = ((string)limb["joint"]).StartsWith("leg");
+                var size = ModularBuddyCatalog.Point(limb["s"]);
+                if (paw) size.y *= fit.Legs;
+                BabyPart(layer, (string)limb["name"], (string)limb["joint"], paw ? fit.Paws : modular.Primary,
+                    modular.LimbCenter(limb), size, paw ? "Chibi paw" : "Chibi egg");
             }
             BuildCatalogFace(layer);
             if (modular.HasLikeness) BuildReferenceFeatures(layer);
@@ -51,7 +63,9 @@ namespace NoteBuddy.UnityGame
             var rose = Color.Lerp(new Color32(246,146,156,255), modular.Primary,.14f);
             foreach (int side in new[]{-1,1})
             {
-                float azimuth = side * (observed ? 32f : 24f);
+                bool fitted = modular.Fit.Field != null;
+                float azimuth = side * (fitted ? 27f : observed ? 32f : 24f) * modular.Fit.Spacing;
+                if (modular.Fit.Field != null) iris = side < 0 ? modular.Fit.Left : modular.Fit.Right;
                 var outward = modular.Outward(azimuth,modular.EyeY);
                 var level = new Vector3(outward.x,0,outward.z).normalized;
                 var normal = Quaternion.LookRotation(-Vector3.RotateTowards(level,outward,.19f,0f),Vector3.up);
@@ -59,8 +73,8 @@ namespace NoteBuddy.UnityGame
                 string label = side < 0 ? "Eye L " : "Eye R ";
                 if (observed)
                 {
-                    float eyeWidth = taperedEyes ? 16.5f : 13.5f;
-                    float eyeHeight = taperedEyes ? .075f : .091f;
+                    float eyeWidth = (fitted ? 12.4f / modular.Fit.Head : taperedEyes ? 16.5f : 13.5f)*modular.Fit.Eyes;
+                    float eyeHeight = (fitted ? .098f : taperedEyes ? .075f : .091f)*modular.Fit.Eyes;
                     void PaintEye(string part, Color paint, float shift, float dy, float w, float h, float depth)
                     {
                         float a=azimuth+shift, y=modular.EyeY+dy;
@@ -109,7 +123,7 @@ namespace NoteBuddy.UnityGame
                 new Vector3(.013f,-.009f,-.003f),new Vector3(.045f,.01f,0)};
             Sculpt(layer,"Smile","body",Ink,BuddyGeometry.Stroke(smile,.008f,24,true),mouth);
             // A small interchangeable enamel badge makes the element visible without recoloring the coat.
-            float y = modular.EyeY*.51f;
+            float y = modular.EyeY*(modular.Fit.Ink ? .34f : .51f);
             var facing = modular.Outward(0,y);
             var centerBadge = modular.Surface(0,y) + facing*.014f;
             var badgeShape = ModularOrnaments.ElementBadge(elementKey);
@@ -217,6 +231,24 @@ namespace NoteBuddy.UnityGame
                 Vector3 anchor = modular.Socket(slot);
                 var group = new List<Transform>();
                 modulePieces[slot] = group;
+                if (id == "Headset")
+                {
+                    foreach (int side in new[]{-1,1})
+                    {
+                        var ear = modular.Surface(90*side,modular.EyeY);
+                        for (int i=0;i<3;i++)
+                        {
+                            float rim = .33f-i*.065f;
+                            group.Add(BabyPart(layer,"Headset disc "+side+" "+i,bone,
+                                i==1 ? modular.Accent : i==0 ? Ink : modular.Primary,
+                                ear+Vector3.right*side*(.012f+.036f*i),new Vector3(.105f,rim,rim)));
+                        }
+                        for (int i=-1;i<=1;i++)
+                            group.Add(BabyPart(layer,"Headset grille "+side+" "+i,bone,modular.Accent,
+                                ear+new Vector3(side*.133f,0,i*.041f),new Vector3(.018f,.094f,.018f)));
+                    }
+                    continue;
+                }
                 if (id == "BackSpines" && modular.Posture == "UprightCoil")
                 {
                     for (int i=0;i<9;i++)
@@ -249,7 +281,8 @@ namespace NoteBuddy.UnityGame
                     group.Add(Sculpt(layer,id+" sweep",bone,modular.Primary,mesh,anchor));
                     continue;
                 }
-                foreach (var part in ModularOrnaments.Pieces(id,modular.Primary,modular.Accent))
+                var tint = slot == "head" && id.EndsWith("Ears") ? modular.Fit.EarTint : modular.Primary;
+                foreach (var part in ModularOrnaments.Pieces(id,tint,modular.Accent))
                 {
                     Transform obj;
                     if (part.Mesh)
@@ -257,6 +290,14 @@ namespace NoteBuddy.UnityGame
                     else
                         obj = BabyPart(layer, id+" "+part.Name, bone, part.Color, anchor+part.Center,
                             part.Size, part.Shape, part.Roll, part.Yaw, part.Pitch);
+                    if (modular.Fit.Field != null)
+                    {
+                        var scale = slot == "head" ? new Vector3(modular.Fit.Head,modular.Fit.Ears,1) :
+                            slot == "tail" ? new Vector3(modular.Fit.Tail,1,modular.Fit.Tail) :
+                            new Vector3(modular.Fit.Width,1,1);
+                        obj.localPosition = anchor + Vector3.Scale(obj.localPosition-anchor,scale);
+                        obj.localScale = Vector3.Scale(obj.localScale,scale);
+                    }
                     group.Add(obj);
                 }
             }

@@ -8,9 +8,11 @@ namespace NoteBuddy.UnityGame
         private void DrawPreview(Rect board)
         {
             Frame(board, DarkLine, Paper, 5);
-            ink.Text(new Rect(board.x + 19, board.y + 12, board.width - 38, 31), GameLanguage.Text("3D 미리보기", "3D Preview"), 17, Forest, true);
-            ink.Text(new Rect(board.xMax - 160, board.y + 12, 140, 31),
+            ink.Text(new Rect(board.x + 15, board.y + 12, board.width*.34f, 31), GameLanguage.Text("3D 미리보기", "3D Preview"), 17, Forest, true);
+            ink.Text(new Rect(board.xMax - 137, board.y + 12, 124, 31),
                 GameLanguage.Text("좌우로 끌어 회전", "Drag to rotate"), 12, Dim, anchor:TextAnchor.MiddleRight);
+            if (Action("preview.compare",new Rect(board.center.x-55,board.y+9,110,33),
+                GameLanguage.Text("원본 비교","Compare"),selected:compareSource)) compareSource=!compareSource;
             Rect stage = new Rect(board.x + 12, board.y + 50, board.width - 24, board.height - 62);
             if (!studioPaper) studioPaper = MakeStudioPaper();
             GUI.DrawTexture(stage, studioPaper, ScaleMode.StretchToFill, false);
@@ -18,6 +20,12 @@ namespace NoteBuddy.UnityGame
             float modelSize = Mathf.Min(stage.width - thumb * 0.58f, stage.height - 6);
             Rect pose = new Rect(stage.center.x - modelSize/2 + thumb*0.21f, stage.center.y - modelSize/2 - 6,
                 modelSize, modelSize);
+            if (compareSource)
+            {
+                thumb = Mathf.Min(stage.width*.46f,stage.height-44);
+                modelSize = Mathf.Min(stage.width-thumb-12,stage.height-8);
+                pose = new Rect(stage.xMax-modelSize,stage.center.y-modelSize*.5f,modelSize,modelSize);
+            }
             if (model != null)
             {
                 Register("preview.orbit", pose);
@@ -55,6 +63,7 @@ namespace NoteBuddy.UnityGame
                         anchor:TextAnchor.UpperCenter, wrap:true);
             }
             Rect card = new Rect(board.x + 18, board.yMax - thumb - 47, thumb + 12, thumb + 30);
+            if (compareSource) card.center = new Vector2(stage.x+thumb*.5f+7,stage.center.y);
             Fill(new Rect(card.x + 2, card.y + 3, card.width, card.height), Line, 2);
             Frame(card, Line, Paper, 2);
             Rect src = new Rect(card.x + 6, card.y + 6, thumb, thumb);
@@ -90,9 +99,17 @@ namespace NoteBuddy.UnityGame
         {
             Frame(area, Line, Paper, 12);
             float x = area.x + 22, w = area.width - 44;
+            if (canFit && fittingOpen) { DrawFitting(area); return; }
             ink.Text(new Rect(x, area.y + 14, w, 32), GameLanguage.Text("동료 정보", "Buddy Details"), 20, Forest, true);
-            if (!BasicMode && record.canRemap && Action("draft.redraw", new Rect(area.xMax-160,area.y+12,138,33),
-                    GameLanguage.Text("AI로 SD 만들기", "Create SD with AI"), !IsBusy))
+            if (canFit && Action("fit.open",new Rect(x,area.y+169,w,35),
+                GameLanguage.Text(record.mapperVersion > 0 ? "기본 도안 다듬기" : "AI 도안 다듬기",
+                                  record.mapperVersion > 0 ? "Adjust basic design" : "Adjust AI design")))
+            {
+                fittingOpen=true;
+                GUI.FocusControl(null);
+            }
+            if (record.canRemap && (!BasicMode || record.mapperVersion==1) && Action("draft.redraw", new Rect(area.xMax-160,area.y+12,138,33),
+                    BasicMode ? GameLanguage.Text("새 도안 적용","Refit drawing") : GameLanguage.Text("AI로 SD 만들기", "Create SD with AI"), !IsBusy))
                 _ = Request(new GameRequest { op="refresh-design", draftId=record.draftId });
             ink.Text(new Rect(x, area.y + 61, w, 25), GameLanguage.Text("이름", "Name"), 14, Ink, true);
             Rect box = new Rect(x, area.y + 90, w, 46);
@@ -107,7 +124,7 @@ namespace NoteBuddy.UnityGame
             chosenName = GUI.TextField(fieldArea, chosenName, 80, field);
             if (!focused && chosenName.Length == 0) ink.Text(fieldArea, GameLanguage.Text("동료의 이름", "Your buddy's name"), 16, Dim);
             Fill(new Rect(x, area.y + 159, w, 1), Line);
-            ink.Text(new Rect(x, area.y + 171, w, 30), record.mapperVersion > 0 ? GameLanguage.Text("기본 모드 도안","Basic mode design") :
+            if (!canFit) ink.Text(new Rect(x, area.y + 171, w, 30), record.mapperVersion > 0 ? GameLanguage.Text("기본 모드 도안","Basic mode design") :
                 GameLanguage.Text("그림에서 읽은 특징", "Traits from Your Drawing"), 16, Ink, true);
             Rect submit = new Rect(x, area.yMax - 66, w, 46);
             Rect hint = new Rect(x, submit.y - 49, w, 41);
@@ -135,11 +152,11 @@ namespace NoteBuddy.UnityGame
             {
                 GUI.FocusControl(null);
                 _ = Request(new GameRequest { op = "birth", draftId = record.draftId, name = chosenName.Trim(),
-                    species = Species[speciesIndex], element = Elements[elementIndex] });
+                    species = Species[speciesIndex], element = Elements[elementIndex], appearanceTuning = appearanceTuning });
             }
         }
 
-        private int Selector(string id, string caption, string[] options, int selected, Rect area)
+        private int Selector(string id, string caption, string[] options, int selected, Rect area, int offset=0)
         {
             float labelWidth = GameLanguage.English ? 68 : 51;
             ink.Text(new Rect(area.x, area.y, labelWidth - 2, area.height), caption, 14, Ink, true);
@@ -152,11 +169,12 @@ namespace NoteBuddy.UnityGame
             using (motions.Button(id + ".prev", prev, true)) Arrow(prev.center.x, prev.center.y, -1, Green);
             using (motions.Button(id + ".next", next, true)) Arrow(next.center.x, next.center.y, 1, Green);
             if (id == "element") Dot(control.center.x - 37, control.center.y, 5, ElementColors[selected]);
-            ink.Text(control, options[selected], 16, Ink, true, anchor:TextAnchor.MiddleCenter);
+            int count=options.Length-offset;
+            ink.Text(control, options[selected+offset], 16, Ink, true, anchor:TextAnchor.MiddleCenter);
             Register(id + ".prev", prev);
             Register(id + ".next", next);
-            if (BookButton(prev)) selected = (selected + options.Length - 1) % options.Length;
-            if (BookButton(next)) selected = (selected + 1) % options.Length;
+            if (BookButton(prev) || HudProbePressed(id + ".prev", GUI.enabled)) selected = (selected + count - 1) % count;
+            if (BookButton(next) || HudProbePressed(id + ".next", GUI.enabled)) selected = (selected + 1) % count;
             return selected;
         }
 

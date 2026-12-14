@@ -28,6 +28,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--editor', required=True, type=Path)
     parser.add_argument('--out', required=True, type=Path)
+    parser.add_argument('--pictures',nargs='*',type=Path,default=[])
     parser.add_argument('--record', type=Path, help='Optional additional service reply with a real modular design')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -50,6 +51,11 @@ def main():
             reply = buddy_service.handle(scratch/row[2],dict(op='analyze',image=base64.b64encode(stream.getvalue()).decode()),
                                          infer=lambda *args:json.dumps(design))
             (captures/(row[2]+'.json')).write_text(json.dumps({k:reply[k] for k in ('recipeJson','species','element')}),'utf8')
+        for number, picture in enumerate(args.pictures):
+            data = base64.b64encode(picture.read_bytes()).decode()
+            prepared = buddy_service.handle(scratch/'input',dict(op='prepare-image',image=data))
+            reply = buddy_service.handle(scratch/'input',dict(op='analyze',image=prepared['image']))
+            (captures/f'input-{number}.json').write_text(json.dumps({k:reply[k] for k in ('recipeJson','species','element')}),'utf8')
         if args.record:
             record = json.loads(args.record.read_text('utf8'))
             (captures/'reference.json').write_text(json.dumps({k:record[k] for k in ('recipeJson','species','element')}),'utf8')

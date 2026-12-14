@@ -26,6 +26,14 @@ Windows 플레이어는 `BuddyService.exe --store "<개인 저장 폴더>"`를 �
 
 `image`는 PNG 원본의 base64 문자열이며 최대 4 MiB, 한 변 최대 2048픽셀입니다. `provider`는 `claude` 또는 `codex`입니다. 종족과 속성 키는 저장소의 `data/game_data.json`을 사용합니다. 새 공책은 기본 모드로 열리고 기존 공책에 활성 CLI가 있으면 AI 모드로 열립니다. 기본 도안은 `basic_figurines`에 해시와 매퍼 버전으로 저장하며 기존 모듈러 렌더러를 사용합니다. 모델 응답을 검증한 뒤 도안 ID와 해시를 `ai_drawing_designs`에 저장합니다. 새 선택 ID와 색상은 `modular_figurines`에 해시와 함께 저장합니다. Unity에 돌려주는 `recipeJson`에는 `designSource: modular-v1`과 `modular`가 들어갑니다. 기존 자유 좌표 도안은 `ai-reference-v1`로 복원합니다.
 
+### 0.9.0 도안
+
+기본 도안 버전 2는 누적 게임 상태와 분리해 저장합니다. 기본 모드에서 `engine/reference_fit.py`가 배경과 전경을 구분하고 종족별 평균 윤곽과 내부 선을 비교합니다. `python unity/Tools/Fit-Silhouettes.py`로 72개 프로젝트 그림에서 만든 평균값 파일을 확인하고, 매번 한 장씩 제외한 결과를 확인할 수 있습니다. 기준 그림을 바꿀 때만 `--write`로 평균값을 갱신하세요. 이 검사는 같은 화풍의 그림에 대한 분류 결과만 측정합니다.
+
+AI는 선택적으로 `proportions`에 0.8~1.2 범위의 width, head, depth, eyes, spacing, ears, tail, legs 값과 왼쪽·오른쪽 눈, 귀, 발 색상(leftIris, rightIris, earTint, paws)을 제안합니다. 누락되거나 범위를 벗어난 값에는 로컬 추정치를 사용합니다. 8개 높이의 윤곽 보정값과 40×40 RGB 색 분포는 로컬에서 계산합니다. 서비스가 반환한 `modular.fit`은 Unity가 몸체·눈·장식·표면을 생성할 때 사용합니다.
+
+탄생 시 선택 사항인 `appearanceTuning`은 8개 항목의 JSON 문자열입니다. style, paint는 0~2, eyes, width는 0~4이며 headPart, backPart, tailPart, marking은 카탈로그 순서로 1부터 시작합니다. 0은 자동입니다. 외형 조정은 탄생과 함께 한 트랜잭션으로 저장합니다. 같은 요청은 저장된 결과를 반환하며 이미 탄생한 버디에 다른 선택을 덮어쓸 수 없습니다. 이전 도안은 자동으로 변환하지 않습니다.
+
 새 AI 응답 예시입니다.
 
 ```json

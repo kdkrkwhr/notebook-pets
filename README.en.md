@@ -2,9 +2,13 @@
 
 [Read the full English game guide](README.md) · [한국어](README.ko.md)
 
-Draw or upload a picture and raise your buddy in a 3D cottage or on your Windows desktop. Version 0.8.0 starts new notebooks in Basic Mode. You can also connect a signed-in Claude Code or Codex CLI to design a figure from your picture. The game saves the drawing and 3D design locally and supports English and Korean.
+Draw or upload a picture and raise your buddy in a 3D cottage or on your Windows desktop. Version 0.9.0 starts new notebooks in Basic Mode. You can also connect a signed-in Claude Code or Codex CLI to design a figure from your picture. The game saves the drawing and 3D design locally and supports English and Korean.
 
 [Download the latest public Windows installer](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [SHA-256 checksum](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256) · [All releases](https://github.com/kdkrkwhr/notebook-pets/releases)
+
+**Fine-tune your buddy before birth** · Select **Compare** to turn the figure beside your picture. Open **Adjust basic design** or **Adjust AI design** to change eye size, build, head, back, tail, markings and colors. **Back to Drawing** lets you change the picture. Adjustments run locally and save when you welcome the buddy. Existing companions keep their appearance and progress.
+
+[Compare a picture and its 3D preview in the Windows player](unity/Captures/fitting/compare-en.png)
 
 **Lighting preview** · Press **F6** at home or in Photo Mode to cycle through morning, noon, sunset, night and the theme’s normal lighting. Quiet Night uses 11 pm. The other six themes follow your PC clock. [Compare the workshop at noon and at night](unity/Captures/workshop-light/README.md#english)
 

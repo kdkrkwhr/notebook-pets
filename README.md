@@ -1,10 +1,14 @@
 # NoteBuddy Atelier
 
-**Windows x64 · Game 0.8.0 · Unity 6000.3.30f1**　[한국어](README.ko.md)
+**Windows x64 · Game 0.9.0 · Unity 6000.3.30f1**　[한국어](README.ko.md)
 
 Draw a buddy in your notebook and meet it as a 3D character. Click the yard to watch it find a path across the creek. Follow it through the book-roof cottage door to see your drawing framed on the wall.
 
-[Download NoteBuddy Atelier for Windows](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [Release notes](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.8.0)
+[Download NoteBuddy Atelier for Windows](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [Release notes](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.9.0)
+
+**Fine-tune your buddy before birth** · Select **Compare** to turn the figure beside your picture. Open **Adjust basic design** or **Adjust AI design** to change eye size, build, head, back, tail, markings and colors. **Back to Drawing** lets you change the picture. Adjustments run locally and save when you welcome the buddy. Existing companions keep their appearance and progress.
+
+[Compare a picture and its 3D preview in the Windows player](unity/Captures/fitting/compare-en.png)
 
 **Lighting preview** · Press **F6** at home or in Photo Mode to cycle through morning, noon, sunset, night and the theme’s normal lighting. Quiet Night uses 11 pm. The other six themes follow your PC clock.
 
@@ -34,8 +38,8 @@ Music follows you between the cottage, yard, village, dungeon and Photo Mode. Ad
 
 1. [Download the Windows x64 installer](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe), run it and open **NoteBuddy Atelier** from the Windows Start menu. The installer includes Unity’s player and the local Python service. To update an existing installation, close the game and run the new installer. Your notebook stays in your Windows user profile.
 2. Choose **Draw** to sketch, or **Upload Image** for a still PNG, JPEG or WebP. Files can be up to 16 MiB and 4096 pixels on each side. The game preserves the aspect ratio and prepares a PNG of up to 2048 pixels per side and 4 MiB.
-3. Choose **Basic Mode** during the first-run guide, then create a buddy from your picture. The local service selects the body, parts, markings and two colors on your PC. For an AI design, choose a signed-in Claude Code or Codex under **Settings → AI connection → Use this AI**.
-4. Drag the 3D preview to turn the figurine. Changing species previews a different fitted set. Returning to the suggested species restores the original selection. Changing element swaps the enamel badge. Choose a name and confirm. If you have an unfinished draft from an earlier version, use **Create SD with AI** on a 0.5.3 draft or **Redraw with AI** on an older local draft.
+3. Choose **Basic Mode** during the first-run guide, then create a buddy from your picture. The local service uses the silhouette, interior lines, eye positions and regional colors on your PC. For an AI design, choose a signed-in Claude Code or Codex under **Settings → AI connection → Use this AI**.
+4. Drag the 3D preview to turn the figurine. Changing species previews a different fitted set. Returning to the suggested species restores the original selection. Changing element swaps the enamel badge. Choose a name and confirm. For an unfinished Basic Mode 1 draft, choose **Refit drawing** in Basic Mode to use the new proportions.
 
 | The sketchbook | Settings |
 | --- | --- |

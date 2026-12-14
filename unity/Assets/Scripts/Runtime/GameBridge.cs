@@ -12,7 +12,7 @@ namespace NoteBuddy.UnityGame
     public sealed class GameRequest
     {
         public string op, language, image, provider, cliPath, model, name, species, element, draftId, zone, notebookId, expectedPhase;
-        public string requestId, action, message;
+        public string requestId, action, message, appearanceTuning;
         public string choiceId, routeId, dungeonId, sourceStore;
         public string itemId, day, turnId, speaker;
         public string workId, mode, rating, jobId, feedback, resident;

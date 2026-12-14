@@ -177,7 +177,7 @@ def snapshot(db):
         render_recipe = json.dumps(dict(recipe, designSource='ai-reference-v1'), ensure_ascii=False, separators=(',', ':'))
     result = dict(ok=True, error='', phase='draft', draftId=row['id'], name=recipe['name'],
                   recipeJson=render_recipe, mapperVersion=mapper, needsAiDesign=not (marked or mapper),
-                  canRemap=bool((marked or mapper) and 'likeness' not in (model or {}) and row['core'] is None),
+                  canRemap=bool((mapper or (marked and 'likeness' not in (model or {}))) and row['core'] is None),
                   image=base64.b64encode(row['image']).decode('ascii'),
                   species=row['species'], element=row['element'], zone=row['zone'], x=row['x'], z=row['z'])
     if row['core'] is not None:
@@ -336,12 +336,14 @@ def analyze(db, req, previous, infer, pending):
         try:
             output = infer(provider, reference, prompt, profile['path'], profile['model'])
             recipe, species, element, model = parse_analysis(output, catalog)
+            from reference_fit import measure
+            model['fit'] = measure(offline_design.reference(image), model, model.pop('proportions', {}))
         except (ValueError, OSError, TimeoutError):
             if redraw:
                 raise
             use_ai = False
     if not use_ai:
-        if redraw and not previous['needsAiDesign']:
+        if redraw and not previous['needsAiDesign'] and previous['mapperVersion'] != 1:
             return
         name, species, element, model = offline_design.design(image, modular_catalog.catalog(), buddy_locale.language())
         traits(species, element, catalog)
@@ -364,12 +366,23 @@ def birth(db, req, previous):
     name = label(req.get('name'))
     species, element = req.get('species'), req.get('element')
     traits(species, element, rules())
+    raw = req.get('appearanceTuning')
+    tuning = modular_catalog.validate_tuning(json.loads(raw)) if raw else {}
     if previous['phase'] == 'born':
+        saved = modular_catalog.load(db,previous['draftId']) or {}
+        if saved.get('tuning', {}) != tuning:
+            raise ValueError('저장된 외형과 다른 요청이에요. 공책을 다시 열어 주세요.')
         core = born_core(db.execute('SELECT core FROM companion WHERE slot=1').fetchone()['core'], previous['draftId'])
         original = core['processed_requests']['birth:' + previous['draftId']]['result']['image']
         if (name, species, element) != (previous['name'], original['species'], original['element']):
             raise ValueError('이미 다른 선택으로 탄생한 버디입니다.')
         return
+    if tuning:
+        model = modular_catalog.load(db, previous['draftId'])
+        if not model or 'fit' not in model:
+            raise ValueError('이전 도안은 원래 외형을 유지합니다.')
+        modular_catalog.save(db,dict(id=previous['draftId'],mapperVersion=previous['mapperVersion'],
+                                     modular=dict(model,tuning=tuning)))
     # Reuse the exact drawing birth transition, including corrected artwork
     # keys on the canonical start receipt. This function only handles JSON;
     # it never opens an Anna account or any Anna save.

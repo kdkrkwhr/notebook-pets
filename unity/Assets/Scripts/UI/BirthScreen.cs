@@ -161,6 +161,12 @@ namespace NoteBuddy.UnityGame
                     if (chosenName == record.name) chosenName = reply.name;
                     CloseBirthPreview();
                 }
+                if (!sameDraft || newDesign)
+                {
+                    fittingOpen = compareSource = false;
+                    ResetFitting();
+                    canFit = Newtonsoft.Json.Linq.JObject.Parse(reply.recipeJson)["modular"]?["fit"] != null;
+                }
                 record = reply;
                 if (reply.phase == "born")
                 {
@@ -273,7 +279,7 @@ namespace NoteBuddy.UnityGame
             {
                 previewError = null;
                 birthTurntable ??= new GrowthTurntable();
-                model = birthTurntable.Render(record.recipeJson, Species[speciesIndex], 1, Elements[elementIndex], previewYaw);
+                model = birthTurntable.Render(fitPreview ?? record.recipeJson, Species[speciesIndex], 1, Elements[elementIndex], previewYaw);
                 if (model == null) throw new InvalidOperationException(GameLanguage.Text("미리보기 이미지를 만들지 못했어요.", "Couldn't create the preview image."));
             }
             catch (Exception ex) { model = null; previewError = ex.Message; }

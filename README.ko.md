@@ -1,8 +1,12 @@
 # 노트버디 아틀리에
 
-**Windows x64 · 게임 0.8.0 · Unity 6000.3.30f1**　[English](README.md)
+**Windows x64 · 게임 0.9.0 · Unity 6000.3.30f1**　[English](README.md)
 
 공책에 그린 버디가 입체 캐릭터로 태어납니다. 마당 바닥을 클릭하면 버디가 개울을 건너고, 책 지붕 오두막의 현관을 누르면 처음 그린 그림이 걸린 방으로 들어갑니다.
+
+**탄생 전 외형 다듬기** · 미리보기의 **원본 비교**에서 그림과 버디를 나란히 놓고 돌려 보세요. **기본 도안 다듬기** 또는 **AI 도안 다듬기**에서 눈 크기, 체형, 머리, 등, 꼬리, 무늬와 색감을 조절할 수 있어요. **그림으로 돌아가기**로 원본을 바꿀 수도 있습니다. 조절은 PC에서 처리하며 **탄생 확정하기**를 누를 때 저장됩니다. 이미 탄생한 버디의 모습과 성장 기록은 그대로 유지됩니다.
+
+[손그림·사진·용 그림의 업데이트 전후 비교](unity/Captures/fitting/README.md) · [설치판 외형 조절 화면](unity/Captures/fitting/compare-ko.png)
 
 **시간대 미리보기** · 마이홈이나 포토 모드에서 **F6**을 누르면 아침 → 낮 → 노을 → 밤 → 테마 기본 시간 순으로 바뀝니다. 고요한 밤은 밤 11시, 나머지 여섯 테마는 PC 시각이 기본입니다.
 
@@ -28,11 +32,11 @@
 
 ## 처음 시작하기
 
-[0.8.0 변경 사항](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.8.0) · [전체 릴리스](https://github.com/kdkrkwhr/notebook-pets/releases) · [최신 설치 파일의 SHA-256](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256)
+[0.9.0 변경 사항](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.9.0) · [전체 릴리스](https://github.com/kdkrkwhr/notebook-pets/releases) · [최신 설치 파일의 SHA-256](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256)
 
 1. [Windows x64 설치 파일 다운로드](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) 후 설치하고 Windows 시작 메뉴에서 **NoteBuddy Atelier**를 엽니다. 설치 파일 하나에 게임과 로컬 Python 서비스가 들어 있습니다. 업데이트할 때는 게임을 종료한 뒤 새 설치 파일을 실행하세요. 공책과 진행 기록은 Windows 사용자 폴더에 보관됩니다. 소스에서 설치 파일을 만드는 방법은 [Windows 빌드 안내](unity/README.md#빌드)에 있습니다.
 2. **직접 그리기**로 스케치하거나 **이미지 업로드**에서 그림 파일을 선택합니다. PNG·JPEG·WebP 정지 이미지를 지원하며, 파일은 최대 16 MiB, 가로·세로 각각 최대 4096픽셀입니다. 가져온 그림은 비율을 유지해 최대 2048픽셀·4 MiB의 PNG로 저장합니다.
-3. 첫 안내의 **기본 모드**를 누른 뒤 그림으로 버디를 만드세요. 로컬 서비스가 체형과 파츠, 무늬와 두 색을 고릅니다. AI 도안을 원하면 **설정 → AI 연결**에서 로그인한 Claude Code 또는 Codex를 골라 **이 AI 사용하기**를 누르세요.
+3. 첫 안내의 **기본 모드**를 누른 뒤 그림으로 버디를 만드세요. 그림의 윤곽과 선, 눈 위치와 색 분포를 바탕으로 3D 도안을 만듭니다. AI 도안을 원하면 **설정 → AI 연결**에서 로그인한 Claude Code 또는 Codex를 골라 **이 AI 사용하기**를 누르세요.
 4. 미리보기를 드래그해 뒤쪽까지 살펴보고 이름·종족·속성을 확정하세요. 종족을 바꾸면 체형과 파츠가 바뀌며, 처음 종족으로 돌아가면 원래 저장한 조합이 복원됩니다. 속성은 가슴 배지를 바꿉니다. 0.5.3 미확정 기록은 **AI로 SD 만들기**에서 저장된 원본을 사용할 수 있습니다.
 
 | 그림 공방 | 아틀리에 설정 |

@@ -8,6 +8,8 @@ Shader "NoteBuddy/Buddy Toon"
         _Satin ("Satin finish", Range(0,1)) = 0
         _HitFlash ("Impact flash", Range(0,1)) = 0
         _CoatPattern ("Coat marking", Float) = 0
+        _ReferenceField ("Pigment field", 2D) = "white" {}
+        _ReferenceFit ("Reference anchors", Vector) = (0,0,0,0)
         _ReferenceCoat ("Reference markings", Float) = 0
         _CoiledCoat ("Coiled body markings", Float) = 0
         _MuzzleHeight ("Muzzle center", Float) = 0
@@ -25,6 +27,7 @@ Shader "NoteBuddy/Buddy Toon"
             float _OutlinePixels;
             half4 _CoatAccent;
             float _CoatPattern;
+            float4 _ReferenceFit;
             float _VertexPigment;
             float _Satin;
             float _HitFlash;
@@ -32,6 +35,8 @@ Shader "NoteBuddy/Buddy Toon"
             float _CoiledCoat;
             float _MuzzleHeight;
         CBUFFER_END
+        TEXTURE2D(_ReferenceField);
+        SAMPLER(sampler_ReferenceField);
         struct Attributes { float3 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; half4 paint : COLOR; };
         struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1; float2 uv : TEXCOORD2; half3 pigment : TEXCOORD3; };
         Varyings Vertex(Attributes input)
@@ -79,6 +84,31 @@ Shader "NoteBuddy/Buddy Toon"
                 half rim = pow(1.h - saturate(dot(view, n)), 3.h) * saturate(.4h + facing);
                 // A little warm paper lifts saturated pigment while preserving ink and white catchlights.
                 half3 pigment = _BaseColor.rgb * lerp(half3(1,1,1),input.pigment,_VertexPigment);
+                // Front-facing UVs follow the curved skin, with the source and model eyes aligned.
+                // Fade to the coat at the flanks instead of repeating a face on the back.
+                if (_ReferenceFit.x > 0.)
+                {
+                    float a = (input.uv.x-.5)*6.283185;
+                    float h = input.uv.y;
+                    float d = h-_ReferenceFit.z;
+                    float ratio = d > 0 ? _ReferenceFit.y / max(.1,1.-_ReferenceFit.z) :
+                        (1.-_ReferenceFit.y) / max(.1,_ReferenceFit.z);
+                    float2 source = float2(.5+.36*sin(a),_ReferenceFit.y-d*ratio);
+                    float weight = smoothstep(.02,.56,cos(a));
+                    if (_ReferenceFit.w > 1.5)
+                    {
+                        source = float2(.5+.62*sin(a),.5+(.405-h)*4.3);
+                        weight *= 1.-smoothstep(.45,.5,max(abs(source.x-.5),abs(source.y-.5)));
+                    }
+                    else
+                    {
+                        // Suppress residual eyes and mouth while keeping independent cheek pigments.
+                        weight *= .25+.75*smoothstep(.037,.14,abs(d)+.16*abs(a));
+                        if (_ReferenceFit.w > .5) weight *= smoothstep(.35,.65,h);
+                    }
+                    half3 dye = SAMPLE_TEXTURE2D(_ReferenceField,sampler_ReferenceField,saturate(source)).rgb;
+                    pigment = lerp(pigment,dye,weight*_ReferenceFit.x);
+                }
                 if (_CoatPattern > .5)
                 {
                     float2 p = float2(abs(input.uv.x-.5)*2., input.uv.y);
