@@ -254,7 +254,7 @@ namespace NoteBuddy.UnityGame
             if (Array.IndexOf(args, "-notebuddy-resume") >= 0)
             {
                 await HudReady("care.feed");
-                HudExpect(phase == "born" && BasicMode && record.mapperVersion == 1 && record.care.history.Length == 1,
+                HudExpect(phase == "born" && BasicMode && record.mapperVersion == 2 && record.care.history.Length == 1,
                     "Basic buddy or conversation was lost on restart.");
                 return;
             }
@@ -304,7 +304,7 @@ namespace NoteBuddy.UnityGame
             await CaptureHud("original");
             await PressHud("analyze");
             await HudReady("confirm");
-            HudExpect(record.mapperVersion == 1 && record.image.Length > 0 && model && string.IsNullOrEmpty(previewError),
+            HudExpect(record.mapperVersion == 2 && record.image.Length > 0 && model && string.IsNullOrEmpty(previewError),
                 "Expected a rendered basic figurine.");
             var initial = record;
             var initialPage = page;
@@ -332,6 +332,17 @@ namespace NoteBuddy.UnityGame
                 RefreshPreview();
                 await CaptureHud("draft-" + angle);
             }
+            previewYaw=0;
+            await PressHud("preview.compare");
+            await PressHud("fit.open");
+            await PressHud("fit.style.next");
+            await PressHud("fit.eyes.next");
+            HudExpect(compareSource && fittingOpen && fitPreview!=null && fitPreview!=record.recipeJson,
+                "Adjustments did not update the comparison.");
+            await CaptureHud("fit-compare");
+            await PressHud("fit.reset");
+            HudExpect(fitPreview==null && appearanceTuning==null, "Reset lost the original.");
+            await PressHud("fit.done");
             if (Array.IndexOf(args, "-notebuddy-save-draft") < 0) await ConfirmOfflineBuddy();
         }
 
@@ -362,8 +373,13 @@ namespace NoteBuddy.UnityGame
 
         private async Task ConfirmOfflineBuddy()
         {
+            await PressHud("fit.open");
+            await PressHud("fit.style.next");
+            await PressHud("fit.done");
             await PressHud("confirm");
             await HudReady("care.pet");
+            HudExpect((int)Newtonsoft.Json.Linq.JObject.Parse(record.recipeJson)["modular"]["tuning"]["style"] == 1,
+                "Lost confirmed appearance.");
             if (TutorialVisible) await PressHud("tutorial.next");
             await PressHud("care.pet");
             await ProbeUntil(() => InteractionFree && !world.InteractionBusy);

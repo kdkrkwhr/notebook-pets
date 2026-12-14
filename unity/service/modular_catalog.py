@@ -13,7 +13,10 @@ FIELDS = ('baseBody', 'headPart', 'backPart', 'tailPart')
 @lru_cache(maxsize=1)
 def catalog():
     root = Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).resolve().parents[1] / 'Assets/Resources'
-    return json.loads((root / 'ModularBuddyCatalog.json').read_text('utf-8'))
+    data = json.loads((root / 'ModularBuddyCatalog.json').read_text('utf-8'))
+    resources = root if getattr(sys, 'frozen', False) else root.parents[2]
+    data['profiles'] = json.loads((resources / 'data/shape_profiles.json').read_text('utf-8'))
+    return data
 
 
 def checked(item):
@@ -49,6 +52,10 @@ def checked(item):
                 raise ValueError('Invalid feature color: ' + key)
             clean[key] = color.upper()
         result['likeness'] = clean
+    if 'fit' in item:
+        result['fit'] = validate_fit(item['fit'])
+    if 'tuning' in item:
+        result['tuning'] = validate_tuning(item['tuning'])
     return result
 
 
@@ -118,7 +125,7 @@ def load_entry(db, draft_id):
             row = db.execute(f'SELECT design,design_hash,{version} FROM {table} WHERE draft_id=?', (draft_id,)).fetchone()
             if row:
                 raw, signature, mapper = row
-                if sha256(raw.encode()).hexdigest() != signature or (table == 'basic_figurines' and mapper != 1):
+                if sha256(raw.encode()).hexdigest() != signature or (table == 'basic_figurines' and mapper not in (1, 2)):
                     raise ValueError('저장된 3D 도안의 무결성을 확인할 수 없어요.')
                 return checked(json.loads(raw)), mapper
     return None, 0
@@ -126,3 +133,47 @@ def load_entry(db, draft_id):
 
 def load(db, draft_id):
     return load_entry(db, draft_id)[0]
+
+
+def proportions(values):
+    from reference_fit import COLORS, RATIOS
+    if not isinstance(values,dict):
+        raise ValueError('Bad measurements')
+    result = {}
+    for key in RATIOS:
+        value = values.get(key)
+        if type(value) in (float,int) and .8 <= value <= 1.2:
+            result[key] = round(value,3)
+    for key in COLORS:
+        value = values.get(key)
+        if isinstance(value,str) and re.fullmatch('#[0-9a-fA-F]{6}',value):
+            result[key] = value.upper()
+    return result
+
+
+def validate_fit(value):
+    import base64
+    from reference_fit import COLORS, RATIOS
+    result = proportions(value)
+    line = value.get('eyeLine')
+    field = value.get('pigment')
+    sections = value.get('contour')
+    if (len(result) != len(COLORS)+len(RATIOS) or value.get('version') != 2
+            or not isinstance(sections,list) or len(sections)!=8
+            or any(type(n) not in (float,int) or not .88<=n<=1.12 for n in sections)
+            or type(line) not in (float,int) or not .1 <= line <= .7
+            or any(type(value.get(k)) is not bool for k in ('portrait','ink'))
+            or not isinstance(field,str) or len(field)!=6400
+            or len(base64.b64decode(field,validate=True))!=4800):
+        raise ValueError('Invalid saved surface')
+    return dict(result,version=2,contour=sections,pigment=field,eyeLine=line,portrait=value['portrait'],ink=value['ink'])
+
+
+def validate_tuning(values):
+    limits = dict(style=2,eyes=4,width=4,paint=2)
+    for field in ('headPart','backPart','tailPart','marking'):
+        limits[field] = len(catalog()[field])
+    if not isinstance(values,dict) or any(k not in limits or type(v) is not int or not 0<=v<=limits[k]
+                                         for k,v in values.items()):
+        raise ValueError('Invalid appearance options')
+    return {k:v for k,v in values.items() if v}

@@ -26,7 +26,7 @@ class BasicModeTests(unittest.TestCase):
     def test_basic_birth_chat_and_recovery_never_call_a_model(self):
         nope = Mock(side_effect=AssertionError('Unexpected model call'))
         draft = self.call(self.request, infer=nope)
-        self.assertEqual((draft['settings']['mode'], draft['mapperVersion']), ('basic', 1))
+        self.assertEqual((draft['settings']['mode'], draft['mapperVersion']), ('basic', 2))
         self.assertFalse(draft['needsAiDesign'])
         birth = dict(op='birth', draftId=draft['draftId'], species=draft['species'], element=draft['element'], name='콩이')
         self.assertEqual(self.call(birth)['recipeJson'], draft['recipeJson'])
@@ -45,7 +45,7 @@ class BasicModeTests(unittest.TestCase):
             infer = Mock(side_effect=error)
             req = dict(self.request, image=drawing((20+i, 120, 145)))
             draft = self.call(req, infer=infer)
-            self.assertEqual(draft['mapperVersion'], 1)
+            self.assertEqual(draft['mapperVersion'], 2)
             self.assertEqual(self.call(req, infer=infer), draft)
             infer.assert_called_once()
             redraw = dict(op='refresh-design', draftId=draft['draftId'], notebookId=draft['notebookId'])
@@ -65,7 +65,7 @@ class BasicModeTests(unittest.TestCase):
                 image.save(buffer, fmt)
                 prepared = self.call(dict(op='prepare-image', image=base64.b64encode(buffer.getvalue()).decode('ascii')))
                 draft = self.call(dict(op='analyze', image=prepared['image']), infer=Mock(side_effect=AssertionError))
-                self.assertEqual((draft['phase'], draft['mapperVersion']), ('draft', 1))
+                self.assertEqual((draft['phase'], draft['mapperVersion']), ('draft', 2))
 
     def test_fallback_journal_replays_after_interrupted_first_save(self):
         self.call(dict(op='set-ai', provider='codex'))
@@ -77,7 +77,7 @@ class BasicModeTests(unittest.TestCase):
         with closing(sqlite3.connect(self.store / service.DB_NAME)) as db, db:
             db.execute('DROP TRIGGER fail_insert')
         draft = self.call(dict(op='load'))
-        self.assertEqual((draft['mapperVersion'], draft['image']), (1, self.request['image']))
+        self.assertEqual((draft['mapperVersion'], draft['image']), (2, self.request['image']))
         self.assertEqual(self.call(self.request, infer=infer)['recipeJson'], draft['recipeJson'])
         infer.assert_called_once()
 

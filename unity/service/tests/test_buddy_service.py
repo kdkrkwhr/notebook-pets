@@ -415,7 +415,7 @@ class BuddyTests(unittest.TestCase):
             self.infer.return_value = json.dumps(item)
             calls = self.infer.call_count
             fallback = self.call(bad)
-            self.assertEqual(fallback['mapperVersion'], 1)
+            self.assertEqual(fallback['mapperVersion'], 2)
             self.assertEqual(self.infer.call_count, calls + 1)
             self.assertEqual(self.call({'op': 'load'}), fallback)
             self.assertEqual(self.call(self.request), saved)

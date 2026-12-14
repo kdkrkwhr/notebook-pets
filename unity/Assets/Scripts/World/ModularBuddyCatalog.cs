@@ -17,6 +17,7 @@ namespace NoteBuddy.UnityGame
         internal readonly Color Primary, Accent, Detail, Iris, MarkColor;
         internal readonly string Face, Fringe, Whiskers, Posture;
         internal readonly bool HasLikeness;
+        internal readonly ReferenceFit Fit;
 
         internal ModularBuddyCatalog(JToken design, string species)
         {
@@ -42,6 +43,11 @@ namespace NoteBuddy.UnityGame
             Iris = HasLikeness ? Paint((string)likeness["irisColor"]) : Accent;
             Detail = HasLikeness ? Paint((string)likeness["detailColor"]) : Accent;
             MarkColor = HasLikeness ? Paint((string)likeness["markColor"]) : Accent;
+            Fit = new ReferenceFit(design, Primary, Iris);
+            Head = Fit.Choice(library,"headPart",Head);
+            Back = Fit.Choice(library,"backPart",Back);
+            Tail = Fit.Choice(library,"tailPart",Tail);
+            Marking = Fit.Choice(library,"marking",Marking);
             var shapes = library["postureProfiles"];
             profile = Posture == "UprightCoil" ? shapes["UprightCoil"] :
                 HasLikeness && BodyId == "QuadrupedCute" ? shapes["CompactQuadruped"] : Body;
@@ -53,6 +59,10 @@ namespace NoteBuddy.UnityGame
                 var row = (JArray)rows[i];
                 rings[i] = new Vector4((float)row[0], (float)row[1], (float)row[2], (float)row[3]);
                 centersX[i] = row.Count > 4 ? (float)row[4] : 0f;
+                float t = Mathf.InverseLerp((float)rows[0][0],(float)rows[rows.Count-1][0],rings[i].x);
+                rings[i].y *= Fit.Breadth(t);
+                rings[i].z *= Fit.Depth;
+                rings[i].w *= Fit.Depth;
                 if (Posture == "LowSlung")
                 {
                     rings[i].z *= 1.24f;
@@ -67,7 +77,12 @@ namespace NoteBuddy.UnityGame
         internal static Vector3 Point(JToken v) => new Vector3((float)v[0], (float)v[1], (float)v[2]);
         internal Vector3 Socket(string name)
         {
-            if (name == "head") return Point(profile[name]);
+            if (name == "head")
+            {
+                var root = Point(profile[name]);
+                root.z *= Fit.Depth;
+                return root;
+            }
             // Fit the root to the actual silhouette at this height, including deep four-legged bodies.
             float y = (float)profile[name];
             return Surface(180f,y) + Vector3.back * (name == "back" ? .074f : .043f);
@@ -128,7 +143,7 @@ namespace NoteBuddy.UnityGame
                 {
                     float theta = 2*Mathf.PI*j/sides;
                     float dx = Mathf.Cos(theta)*radius;
-                    float dy = Mathf.Sin(theta)*radius*(1-.23f*Mathf.Abs(dx));
+                    float dy = Mathf.Sin(theta)*radius*(1-(Fit.Field==null ? .23f : .05f)*Mathf.Abs(dx));
                     float a = angle+dx*across, h = y+dy*height + dx*height*.12f*Mathf.Sign(angle);
                     var n = Outward(a,h);
                     vertices.Add(Surface(a,h)-center + n*(lift+bulge*(1-radius*radius)));
@@ -146,6 +161,9 @@ namespace NoteBuddy.UnityGame
         internal Vector3 LimbCenter(JToken limb)
         {
             var p = Point(limb["p"]);
+            p.x *= Fit.Breadth(HeightFraction(p.y));
+            p.z *= Fit.Depth;
+            if (((string)limb["joint"]).StartsWith("leg")) p.y *= Fit.Legs;
             if (Posture == "LowSlung") p.z *= 1.24f;
             if (Posture != "UprightCoil") return p;
             bool fore = ((string)limb["joint"]).StartsWith("arm") || ((string)limb["joint"]).StartsWith("legF");

@@ -27,6 +27,11 @@ Choose the closest face depth, cheek fringe (Flowing for long locks/fins) and wh
 Keep the original iris, mane/secondary detail and contrasting coat marking colors in irisColor, detailColor
 and markColor inside likeness. Use actual subject colors, including dark stripes, rather than averaging them
 with the paper. If a color is hidden, use a harmonious subject pigment. All colors must be #RRGGBB.
+Include a proportions object with width, head, depth, eyes, spacing, ears, tail and legs.
+These are relative body width, head width, body depth, eye size, eye spacing, ear length,
+tail length and leg length. Use numbers from 0.8 to 1.2, with 1.0 for neutral or hidden.
+Also include leftIris, rightIris (viewer left and right), earTint and paws in proportions.
+Use #RRGGBB colors, preserving odd eyes and contrasting feet. For unobserved feet or ears use primaryColor.
 Use the supplied case-sensitive IDs. Do not send geometry, explanations or markdown."""
 
 
@@ -146,7 +151,11 @@ def parse_analysis(reply, rules):
             raise ValueError('Expected catalog selections.')
         if 'likeness' not in item:
             raise ValueError('Missing reference anatomy.')
+        if any(key in item for key in ('fit','tuning')):
+            raise ValueError('Only local observations may supply surface data.')
         model = modular_catalog.checked(item)
+        if 'proportions' in item:
+            model['proportions'] = modular_catalog.proportions(item['proportions'])
         recipe = modular_catalog.compatible_recipe(label(item.get('name')), model)
         return recipe_json(recipe), item['species'], item['element'], model
     except (ValueError, TypeError, RecursionError, KeyError) as exc:
