@@ -149,7 +149,7 @@ namespace NoteBuddy.UnityGame
         }
 #endif
         private readonly HideoutPaths yardPaths = new HideoutPaths(true), roomPaths = new HideoutPaths(false);
-        private HideoutPaths Paths => Zone == "yard" ? yardPaths : roomPaths;
+        private HideoutPaths Paths => annexPaths ?? (Zone == "yard" ? yardPaths : roomPaths);
         private static Vector3 Place(Vector2 at, float height) => new Vector3(at.x,height,-at.y);
 
         public void Open(string recipeJson, Texture2D portrait, string zone, float x, float z,
@@ -162,6 +162,7 @@ namespace NoteBuddy.UnityGame
             if (desktop) ExitDesktop();
             CancelCare();
             SavePosition();
+            ClearAnnex();
             if (pet) { pet.gameObject.SetActive(false); Destroy(pet.gameObject); }
             pet = next;
             SetEquipment(equippedIds);
@@ -217,7 +218,7 @@ namespace NoteBuddy.UnityGame
         {
             if (!view || !sky) return;
             var theme = NotebookTheme.Current;
-            sky.SetZone(Zone == "yard");
+            sky.SetZone(Zone == "yard" || Annex == "garden");
             if (desktop) homeBackground = theme.Page;
             else view.backgroundColor = theme.Page;
             // Enter() also calls this method. A change of room must not discard
@@ -265,6 +266,7 @@ namespace NoteBuddy.UnityGame
         private void Enter(string zone,Vector2 at,bool persist)
         {
             StopRoutine();
+            EndTrail();
             ExitPhotoMode();
             EndManualMovement();
             CancelCare();
@@ -282,7 +284,7 @@ namespace NoteBuddy.UnityGame
                 else { room = scene; room.SetPortrait(drawing); }
             }
             if (yard) yard.gameObject.SetActive(outside);
-            if (room) room.gameObject.SetActive(!outside);
+            if (room) room.gameObject.SetActive(!outside && !Visiting);
             if (outside && !village) village=AtelierVillageBuilder.Build(yard,yardPaths);
             destinationSite=speakingSite=null; chatCloseup=0; juice.ResetSpin();
             pendingFarewell=null; afterFarewell=null; pendingCoinReward=false;
@@ -298,7 +300,7 @@ namespace NoteBuddy.UnityGame
             stage.localPosition = Vector3.up*(outside ? -.94f : -.63f);
             var towardSun = outside ? new Vector3(-8,15,-9) : new Vector3(3,10,-7);
             sun.transform.rotation = Quaternion.LookRotation(-towardSun,Vector3.up);
-            visuals.SetZone(zone, room ? room.transform : null);
+            visuals.SetZone(Annex == "garden" ? "yard" : zone, room ? room.transform : null);
             RefreshNotebookBackdrop();
             yaw = outside ? .39f : .42f; elevation = outside ? .48f : .53f; zoom = 1;
             orbitTarget = new Vector2(yaw, elevation);
@@ -310,7 +312,7 @@ namespace NoteBuddy.UnityGame
 
         private void PlacePet()
         {
-            if (desktop) { pet.SetGround(Place(location, 0), Vector3.up); return; }
+            if (desktop || Visiting) { pet.SetGround(Place(location, 0), Vector3.up); return; }
             var scene = Zone == "yard" ? yard : room;
             var ground = scene.SampleFloor(Place(location, Paths.Height(location)), out var normal);
             pet.SetGround(ground, normal);
@@ -418,7 +420,7 @@ namespace NoteBuddy.UnityGame
             {
                 var normal = Vector3.up;
                 Vector3 ground = Place(mealLocation, 0);
-                if (!desktop)
+                if (!desktop && !Visiting)
                 {
                     var scene = Zone == "yard" ? yard : room;
                     ground = scene.SampleFloor(Place(mealLocation, Paths.Height(mealLocation)), out normal);
@@ -434,6 +436,7 @@ namespace NoteBuddy.UnityGame
 
         private void StopWalking()
         {
+            headingToDesk = false;
             StopRoutine();
             EndManualMovement();
             destinationSite=speakingSite=null;
@@ -560,6 +563,7 @@ namespace NoteBuddy.UnityGame
         {
             destinationSite=speakingSite=null;
             StopRoutine();
+            headingToDesk = false;
             var next = Paths.Route(location,end);
             if (next == null || next.Count == 0) return;
             EndManualMovement();
@@ -573,6 +577,7 @@ namespace NoteBuddy.UnityGame
         {
             StopRoutine();
             var ray = view.ScreenPointToRay(pixel);
+            if (AnnexHit(ray) || TrailHit(ray)) return;
             var scene = Zone == "yard" ? yard : room;
             if (Zone=="yard" && village)
             {
@@ -584,8 +589,8 @@ namespace NoteBuddy.UnityGame
                     Go(new Vector2(point.x,-point.z),false); return;
                 }
             }
-            if (scene.MemoryFrame && scene.MemoryFrame.Contains(ray)) { MemoryRequested?.Invoke(); return; }
-            if (scene.DoorBounds.IntersectRay(ray)) { UseDoor(); return; }
+            if (!Visiting && scene.MemoryFrame && scene.MemoryFrame.Contains(ray)) { MemoryRequested?.Invoke(); return; }
+            if (!Visiting && scene.DoorBounds.IntersectRay(ray)) { UseDoor(); return; }
             var floor = new Plane(Vector3.up,Vector3.zero);
             if (floor.Raycast(ray,out float distance))
             {
@@ -772,7 +777,8 @@ namespace NoteBuddy.UnityGame
                 entering = false;
                 marker.SetActive(false);
                 manualController.enabled = true;
-                scene.IgnoreSampledFloors(manualController);
+                headingToDesk = false;
+                if (!Visiting) scene.IgnoreSampledFloors(manualController);
             }
             idleSeconds = 0;
             float movementYaw=yaw+conversationTurn*Mathf.Deg2Rad;
@@ -781,7 +787,8 @@ namespace NoteBuddy.UnityGame
             var delta = ManualDisplacement(ref manualVelocity, ref manualAcceleration,
                 Place(direction * pet.Speed, 0), pet.Speed, dt);
             var target = Paths.Slide(location, new Vector2(delta.x, -delta.z));
-            var ground = scene.SampleFloor(Place(target, Paths.Height(target)), out var normal);
+            var normal = Vector3.up;
+            var ground = Visiting ? Place(target,0) : scene.SampleFloor(Place(target, Paths.Height(target)), out normal);
             Vector2 previous = location;
             manualController.Move(transform.TransformPoint(ground) - pet.transform.position);
             var actual = pet.transform.localPosition;
@@ -850,6 +857,8 @@ namespace NoteBuddy.UnityGame
             float dt = Mathf.Min(Time.deltaTime,.12f);
             juice.Advance(dt); chatCloseup=Mathf.Max(0,chatCloseup-dt);
             bool available = !HousingEditing && !ActivityBlocked && !InteractionBusy && (CanUseMovementKeys?.Invoke() ?? true);
+            TickAnnex(dt,available);
+            TickTrail(dt,available);
             if (available && pendingCoinReward)
             {
                 pendingCoinReward=false;
@@ -936,7 +945,8 @@ namespace NoteBuddy.UnityGame
                         marker.SetActive(false);
                         if (entering)
                         {
-                            if (Zone == "yard") Enter("room",roomPaths.Spawn,true);
+                            if (Visiting) ReturnFromAnnex();
+                            else if (Zone == "yard") Enter("room",roomPaths.Spawn,true);
                             else Enter("yard",new Vector2(-2.53f,1.26f),true);
                             return;
                         }
@@ -963,7 +973,7 @@ namespace NoteBuddy.UnityGame
 
         private void SavePosition()
         {
-            if (desktop || !dirty || Zone == null || WorkPose.Length > 0) return;
+            if (desktop || Visiting || !dirty || Zone == null || WorkPose.Length > 0) return;
             dirty = false;
             checkpointTime = Time.unscaledTime;
             save?.Invoke(Zone,location.x,location.y);
@@ -994,6 +1004,8 @@ namespace NoteBuddy.UnityGame
 
         private void OnDestroy()
         {
+            ClearAnnex();
+            EndTrail();
             readingSet?.Dispose();
             workProps?.Dispose();
             DisposeHousing();

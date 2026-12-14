@@ -10,7 +10,7 @@ namespace NoteBuddy.UnityGame
         internal enum Habit { None, Walk, Read, Window, Nap, Inspect }
         internal Habit Routine { get; private set; }
         internal bool SelfDirected { get; set; } = true;
-        private bool AllowLifeDrift => !VillageConversationBusy;
+        private bool AllowLifeDrift => !VillageConversationBusy && !Visiting && !OnTrail;
         internal Func<CareState> Condition;
         internal event Action<string> Thought;
         private float routineAge, routineDuration, nextThought;
