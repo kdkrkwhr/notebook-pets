@@ -45,6 +45,39 @@ namespace NoteBuddy.UnityGame
             return part.transform;
         }
 
+        // Each contact patch is one quad. A scene shares the radial falloff, mesh and material.
+        internal void ContactShadows(params (Vector3 point,float x,float z)[] shadows)
+        {
+            var vertices=new Vector3[shadows.Length*4];
+            var coords=new Vector2[vertices.Length];
+            var triangles=new int[shadows.Length*6];
+            int v=0,t=0;
+            foreach(var (point,x,z) in shadows)
+            {
+                vertices[v]=point+P(-x,0,-z);
+                vertices[v+1]=point+P(-x,0,z);
+                vertices[v+2]=point+P(x,0,z);
+                vertices[v+3]=point+P(x,0,-z);
+                coords[v]=Vector2.zero;
+                coords[v+1]=Vector2.up;
+                coords[v+2]=Vector2.one;
+                coords[v+3]=Vector2.right;
+                triangles[t++]=v;
+                triangles[t++]=v+1;
+                triangles[t++]=v+2;
+                triangles[t++]=v;
+                triangles[t++]=v+2;
+                triangles[t++]=v+3;
+                v+=4;
+            }
+            var mesh=new Mesh { name="Contact shadows",vertices=vertices,uv=coords,triangles=triangles };
+            var shadow=new Material(Resources.Load<Shader>("Hideout/PetContactShadow"));
+            shadow.color=new Color(.16f,.07f,.12f,.47f);
+            owned.Add(shadow);
+            mesh.UploadMeshData(true);
+            StorybookScenery.Mount(Root,owned,mesh,shadow,false);
+        }
+
         public void Dispose()
         {
             if (Root) { Root.gameObject.SetActive(false); Object.Destroy(Root.gameObject); }

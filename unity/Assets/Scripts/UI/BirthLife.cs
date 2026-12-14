@@ -77,6 +77,7 @@ namespace NoteBuddy.UnityGame
         {
             if (phase!="born" || !world || record==null || !LifeFree || failure!=null || resetOpen || recoveryNotice!=null ||
                 (desktop && desktop.Active) || world.PhotoActive || world.HousingEditing || villageShop) return;
+            if (AdventureOpen && !LifePanel) return;
             if (Time.unscaledTime >= clockRetry && !lifeRefreshing && (LifePanel || HomeKeysAvailable))
             {
                 clockRetry=Time.unscaledTime+1;
@@ -118,14 +119,17 @@ namespace NoteBuddy.UnityGame
             memoryBook = null;
             ShowAdventurePanel("life");
             lifeMessage="";
-            SelectLifePage(section);
+            // An event outside the journal may have added a newer day since the last visit.
+            ReleaseDiary();
             _ = RefreshLife();
+            SelectLifePage(section);
         }
 
         private void SelectLifePage(int section)
         {
             journalSection=section;
             journalText=diaryScroll=Vector2.zero;
+            lifeMessage="";
             if (section!=2) ReleaseDiary();
             else if (!lifeRefreshing && Book?.pages?.Length>0) ShowEntry(Book.pages[0].day);
         }

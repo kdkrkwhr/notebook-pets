@@ -99,6 +99,8 @@ namespace NoteBuddy.UnityGame
         private void OnDestroy()
         {
             ReleaseDiary();
+            foreach (var stamp in stampInk.Values) if (stamp) Destroy(stamp);
+            stampInk.Clear();
             motions.Clear();
             if (current == this) current = null;
             CloseDungeonScene();

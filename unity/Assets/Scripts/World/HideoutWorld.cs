@@ -227,7 +227,7 @@ namespace NoteBuddy.UnityGame
         {
             if (!view || !sky) return;
             var theme = NotebookTheme.Current;
-            sky.SetZone(Zone == "yard" || Annex == "garden");
+            sky.SetZone(Zone == "yard");
             if (desktop) homeBackground = theme.Page;
             else view.backgroundColor = theme.Page;
             // Enter() also calls this method. A change of room must not discard
@@ -322,7 +322,7 @@ namespace NoteBuddy.UnityGame
 
         private void PlacePet()
         {
-            if (desktop || Visiting) { pet.SetGround(Place(location, 0), Vector3.up); return; }
+            if (desktop || Visiting) { pet.SetGround(Place(location, Visiting ? AnnexFloor(location) : 0), Vector3.up); return; }
             var scene = Zone == "yard" ? yard : room;
             var ground = scene.SampleFloor(Place(location, Paths.Height(location)), out var normal);
             pet.SetGround(ground, normal);
@@ -351,7 +351,8 @@ namespace NoteBuddy.UnityGame
             var follow = Place(location,Paths.Height(location)+.85f);
             focus = Vector3.Lerp(focus,follow,villageMix);
             float width = outside ? Mathf.Lerp(8.9f,7.2f,villageMix) : 5.96f;
-            float size = Mathf.Max(outside ? Mathf.Lerp(6.65f,5.6f,villageMix) : 4.75f,width/Mathf.Max(.25f,view.aspect))/zoom;
+            float roomSize = Annex=="attic" ? 5.96f : Visiting ? 5.38f : 4.75f;
+            float size = Mathf.Max(outside ? Mathf.Lerp(6.65f,5.6f,villageMix) : roomSize,width/Mathf.Max(.25f,view.aspect))/zoom;
             float shotTurn = 0, shotLift = 0;
             if (workProps != null)
                 FrameSpecWork(ref focus, ref size, ref shotTurn, ref shotLift);
@@ -429,7 +430,7 @@ namespace NoteBuddy.UnityGame
             if (serving)
             {
                 var normal = Vector3.up;
-                Vector3 ground = Place(mealLocation, 0);
+                Vector3 ground = Place(mealLocation, Visiting ? AnnexFloor(mealLocation) : 0);
                 if (!desktop && !Visiting)
                 {
                     var scene = Zone == "yard" ? yard : room;
@@ -798,7 +799,7 @@ namespace NoteBuddy.UnityGame
                 Place(direction * pet.Speed, 0), pet.Speed, dt);
             var target = Paths.Slide(location, new Vector2(delta.x, -delta.z));
             var normal = Vector3.up;
-            var ground = Visiting ? Place(target,0) : scene.SampleFloor(Place(target, Paths.Height(target)), out normal);
+            var ground = Visiting ? Place(target,AnnexFloor(target)) : scene.SampleFloor(Place(target, Paths.Height(target)), out normal);
             Vector2 previous = location;
             manualController.Move(transform.TransformPoint(ground) - pet.transform.position);
             var actual = pet.transform.localPosition;

@@ -99,7 +99,7 @@ namespace NoteBuddy.UnityGame
             Frame(box, DarkLine, Paper, 7, 2);
             float x = box.x + 21, y = box.y + 14, w = box.width - 42;
             ink.Text(new Rect(x,y,w-85,36), GameLanguage.Text("Windows 업데이트","Windows updates"), 21,Forest,true);
-            if (Action("updates.back",new Rect(x+w-78,y,78,33),GameLanguage.Text("뒤로","Back")) ||
+            if (Action("settings.updates.back",new Rect(x+w-78,y,78,33),GameLanguage.Text("뒤로","Back")) ||
                 Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape)
             {
                 updatesOpen = false;
@@ -109,17 +109,17 @@ namespace NoteBuddy.UnityGame
             Frame(new Rect(x,y+77,w,54),Line,Mint,7);
             ink.Text(new Rect(x+13,y+82,w-26,44),UpdateStatus(),15,Forest,true,wrap:true);
             float split = w * .42f;
-            if (Action("updates.check",new Rect(x,y+145,split,37),GameLanguage.Text("버전 확인","Check now"),
+            if (Action("settings.updates.check",new Rect(x,y+145,split,37),GameLanguage.Text("버전 확인","Check now"),
                     !updating,primary:!NewVersionAvailable)) _ = RequestUpdate(false);
             var right = new Rect(x+split+8,y+145,w-split-8,37);
             if (latestBuild?.status == "saved")
             {
-                if (Action("updates.reveal",right,GameLanguage.Text("폴더에서 보기","Show in folder"),!updating,true)) RevealInstaller();
+                if (Action("settings.updates.reveal",right,GameLanguage.Text("폴더에서 보기","Show in folder"),!updating,true)) RevealInstaller();
             }
             else
             {
                 string size = NewVersionAvailable ? $"  {latestBuild.size/1048576f:F0} MB" : "";
-                if (Action("updates.download",right,GameLanguage.Text("설치 파일 받기","Download")+size,
+                if (Action("settings.updates.download",right,GameLanguage.Text("설치 파일 받기","Download")+size,
                     !updating && NewVersionAvailable,primary:NewVersionAvailable)) _ = RequestUpdate(true);
             }
 
@@ -137,7 +137,7 @@ namespace NoteBuddy.UnityGame
             ink.Text(new Rect(0,0,textW,textH),notes,14,Ink,wrap:true,anchor:TextAnchor.UpperLeft);
             GUI.EndScrollView();
             y = box.yMax-142;
-            if (Action("updates.auto",new Rect(x,y,w,33),GameLanguage.Text("하루 한 번 자동 확인","Daily check") +
+            if (Action("settings.updates.auto",new Rect(x,y,w,33),GameLanguage.Text("하루 한 번 자동 확인","Daily check") +
                 (automaticChecks ? GameLanguage.Text("  ·  켜짐","  ·  On") : GameLanguage.Text("  ·  꺼짐","  ·  Off")),!updating,automaticChecks))
             {
                 automaticChecks = !automaticChecks;
@@ -146,9 +146,9 @@ namespace NoteBuddy.UnityGame
                 if (automaticChecks) _ = RequestUpdate(false);
             }
             ink.Text(new Rect(x,y+40,w,93), GameLanguage.Text(
-                "GitHub에서 정식 배포 정보만 확인하며 공책 내용은 보내지 않아요. 설치 파일은 직접 받기를 눌러야 저장됩니다. 설치하려면 게임을 닫고 저장한 파일을 직접 실행하세요.",
+                "GitHub에서 정식 배포 정보만 확인하며 공책 내용은 보내지 않아요. ‘설치 파일 받기’를 누르면 저장합니다. 설치하려면 게임을 닫고 저장한 파일을 직접 실행하세요.",
                 "Checks public releases on GitHub. No notebook content is sent. Files are saved only when you choose Download. Close the game and run the saved installer to update."),
-                13,Dim,wrap:true,anchor:TextAnchor.UpperLeft);
+                13,Ink,wrap:true,anchor:TextAnchor.UpperLeft);
             GUI.enabled = before;
         }
     }

@@ -20,6 +20,14 @@ namespace NoteBuddy.UnityGame
         private float lifeResponse;
         private string cropStage, cropKind;
         private static readonly Vector2 DeskStop = new Vector2(0,.31f);
+        private float AnnexFloor(Vector2 at)
+        {
+            if (Mathf.Abs(at.x+.25f)<.9f && at.y>2.55f) return .10f;
+            if (Annex=="garden") return 0;
+            float x=at.x/2.56f,z=(at.y-.02f)/1.9f;
+            return .043f*Mathf.SmoothStep(1,0,Mathf.InverseLerp(.92f,1.07f,x*x+z*z));
+        }
+
         internal bool AtDesk => Visiting && (location-DeskStop).sqrMagnitude < .85f;
         internal bool NearExit => Visiting && (location-Paths.Door).sqrMagnitude < .35f;
         internal bool CanTravel => pet && !desktop && !HousingEditing && !InteractionBusy && !PhotoActive &&
@@ -73,6 +81,7 @@ namespace NoteBuddy.UnityGame
 
         private void ClearAnnex()
         {
+            if (Visiting) dirty=false;
             extension?.Dispose();
             gardenPlants?.Dispose();
             extension = gardenPlants = null;
@@ -191,6 +200,85 @@ namespace NoteBuddy.UnityGame
             if (garden) BuildGarden(baseModel);
             else BuildStudy(baseModel,loft,state);
             extension.Piece("Handcrafted floor and fixtures",baseModel,Vector3.zero);
+            extension.ContactShadows((P(0,.054f,1.25f),2.32f,1.32f),(P(0,.054f,1.28f),1.79f,.84f),
+                (P(-3.33f,.045f,2.07f),1.34f,1.64f),(P(3.33f,.045f,2.07f),1.34f,1.64f),
+                (P(-3.7f,.052f,-.1f),.98f,1.34f),(P(3.46f,.052f,-.1f),.87f,1.10f),
+                (exit+P(-1.18f,.038f,-.3f),.38f,.38f),(exit+P(1.18f,.038f,-.3f),.38f,.38f));
+        }
+
+        private static void SideTable(DungeonMesh g,int side,bool loft)
+        {
+            var p=P(side*3.64f,0,.02f);
+            if (side<0 && !loft)
+            {
+                // Cushioned reading nook beneath the bookcase.
+                g.Prism(p+P(0,.16f,0),1.15f,.32f,1.24f,Walnut,14);
+                g.Oval(p+P(0,.36f,0),P(1.24f,.43f,1.28f),Rose);
+                Ring(g,p+P(0,.377f,0),.616f,.039f,Honey);
+                g.Oval(p+P(-.36f,.66f,0),P(.37f,.87f,1.26f),Rose);
+                g.Oval(p+P(-.18f,.72f,-.14f),P(.29f,.5f,.65f),Ivory);
+                for(int i=0;i<3;i++)
+                {
+                    var offset=P(.24f,.074f+i*.15f,-1.02f);
+                    g.Block(p+offset,.48f,.142f,.69f,Tints[2+i],10*i);
+                    g.Block(p+offset+P(0,.014f,-.008f),.453f,.071f,.703f,Ivory,10*i);
+                }
+                return;
+            }
+            for(int i=0;i<3;i++)
+            {
+                var root=p+P(.35f*Mathf.Cos(i*2.094f),0,.35f*Mathf.Sin(i*2.094f));
+                g.Limb(root,Vector3.Lerp(root,p,.33f)+Vector3.up*.72f,.08f,1.48f,Oak);
+            }
+            g.Prism(p+P(0,.72f,0),1.06f,.11f,1.06f,Oak,14);
+            g.Prism(p+P(0,.796f,0),1.11f,.062f,1.11f,Honey,14);
+            if (loft && side>0)
+            {
+                var center=p+P(0,1.53f,0);
+                g.Prism(p+P(0,1.02f,0),.51f,.39f,.51f,Walnut,9,.29f);
+                g.Oval(center,P(.94f,.94f,.94f),Marine,16);
+                Ring(g,center,.531f,.048f,Brass,24,true);
+                Ring(g,center,.47f,.021f,Mint);
+                for (int j=0;j<3;j++)
+                {
+                    var lat=center+P(0,(j-1)*.215f,0);
+                    if (j!=1) Ring(g,lat,.419f,.018f,Ice);
+                    for(int i=0;i<5;i++)
+                    {
+                        float angle=i*1.28f+j*.39f;
+                        var at=lat+P(Mathf.Cos(angle),0,Mathf.Sin(angle))*(j==1?.446f:.398f);
+                        g.Gem(at,.217f,.18f,.142f,Mint);
+                    }
+                }
+                g.Limb(center+P(-.16f,-.56f,0),center+P(.16f,.56f,0),.048f,1,Brass);
+            }
+            else if (loft)
+            {
+                g.Prism(p+P(0,1.01f,0),.63f,.42f,.63f,Pine,10,1.21f);
+                g.Prism(p+P(0,1.227f,0),.8f,.081f,.8f,Honey,10);
+                for(int i=-1;i<=1;i++)
+                {
+                    var a=p+P(i*.156f,1.13f,.015f);
+                    var dir=P(i*.128f,.58f+.18f*(i+1),i*-.13f);
+                    g.Limb(a,a+dir,.205f,1,Ivory,9);
+                    g.Limb(a+dir*.47f,a+dir*.55f,.226f,1,Rose,9);
+                    g.Limb(a+dir,a+dir*1.01f,.133f,1,Oak,9);
+                }
+            }
+            else
+            {
+                g.Prism(p+P(0,1.075f,0),.51f,.49f,.51f,Rose,11,1.36f);
+                g.Prism(p+P(0,1.30f,0),.72f,.12f,.72f,Ivory,11);
+                g.Prism(p+P(0,1.37f,0),.61f,.04f,.61f,Walnut,11);
+                for (int i=0;i<11;i++)
+                {
+                    float a=i*2.4f, h=.52f+.13f*(i%4);
+                    var axis=P(Mathf.Cos(a),0,Mathf.Sin(a));
+                    var root=p+P(0,1.37f,0);
+                    var end=root+axis*(1.06f-h*.7f)+P(0,h,0);
+                    g.Leaf(root,end,Vector3.Cross(axis,Vector3.up)*.206f,P(0,.143f,0),i%2==0?Mint:Leaf,Pine);
+                }
+            }
         }
 
         private void BuildStudy(DungeonMesh g, bool loft, AtelierLifeState state)
@@ -205,12 +293,7 @@ namespace NoteBuddy.UnityGame
                 g.Block(P(s*4.42f,3.15f,1.3f),.39f,.17f,4.39f,Honey);
                 g.Block(P(s*4.45f,.3f,-2.08f),.15f,.60f,2.70f,frame);
                 g.Block(P(s*4.45f,.61f,-2.1f),.23f,.08f,2.72f,Honey);
-                for(int i=0;i<3;i++)
-                {
-                    float x = s*(3.6f+i*.3f);
-                    g.Block(P(x,.32f,-.4f),.27f,.64f,1.05f,i%2==0?Rose:Pine);
-                    g.Block(P(x,.648f,-.4f),.25f,.053f,.98f,Ivory);
-                }
+                SideTable(g,s,loft);
                 // One bank of books on each side of the arched window.
                 var root = P(3.02f*s,0,2.77f);
                 g.Block(root+P(0,1.56f,0),2.61f,3.12f,.59f,frame);
@@ -271,8 +354,8 @@ namespace NoteBuddy.UnityGame
                 pane.Oval(P(.5f,.69f,-.071f),P(.65f,.65f,.035f),Flame);
                 for(int i=0;i<6;i++)
                     pane.Oval(P(-.79f+.28f*i,.49f+.073f*(i%3),-.12f),P(.53f,.17f+i%2*.1f,.08f),Ivory,8);
-                g.Block(window+P(0,0,-.22f),.084f,2.91f,.09f,Oak);
-                g.Block(window+P(0,0,-.22f),2.91f,.096f,.09f,Oak);
+                g.Block(window+P(0,0,-.32f),.084f,2.91f,.09f,Oak);
+                g.Block(window+P(0,0,-.32f),2.91f,.096f,.09f,Oak);
             }
             extension.Piece("Round skylight",pane,window+P(0,0,-.11f),true);
             Ring(g,window+P(0,0,-.19f),1.45f,.111f,Brass,36,true);
@@ -395,7 +478,17 @@ namespace NoteBuddy.UnityGame
                 for(int s=-1;s<=1;s+=2)
                     g.Leaf(p+P(0,h*.43f,0),p+P(.30f*s,h*.88f,.06f),P(0,.02f,.155f),P(0,.068f,0),Leaf,Pine);
                 if (!grown) continue;
-                if (bed.crop=="sunflower") Bloom(g,p+P(0,h,0),.39f,Brass);
+                if (bed.crop=="sunflower")
+                {
+                    var head=p+P(0,h,0);
+                    for(int j=0;j<10;j++)
+                    {
+                        float a=j*Mathf.PI*.2f;
+                        g.Gem(head+P(Mathf.Cos(a),Mathf.Sin(a),0)*.269f,.218f,.22f,.21f,j%2==0?Brass:Flame);
+                    }
+                    g.Oval(head+P(0,0,-.041f),P(.373f,.369f,.237f),C(0x7e3d26),10);
+                    for (int j=0;j<7;j++) g.Gem(head+P(.10f*Mathf.Cos(j*.9f),.10f*Mathf.Sin(j*.9f),-.143f),.047f,.047f,.042f,Honey);
+                }
                 else if (bed.crop=="carrot")
                     g.Prism(p+P(0,.16f,0),.23f,.41f,.245f,C(0xff712d),9,1.62f);
                 else for(int j=0;j<3;j++)

@@ -97,6 +97,12 @@ namespace NoteBuddy.UnityGame
 
         internal void EndTrail()
         {
+            if (OnTrail && route.Count>0 && !entering && !InteractionBusy && !destinationSite && route[route.Count-1]==trailPoint)
+            {
+                route.Clear();
+                if (marker) marker.SetActive(false);
+                SavePosition();
+            }
             trail?.Dispose();
             trail = null;
             trinket = rightWing = leftWing = trailHalo = trailTwinkle = movingHand = null;
@@ -140,7 +146,7 @@ namespace NoteBuddy.UnityGame
             float lift = trailDelay > 0 || trailTheme=="icekingdom" || trailTheme=="sunkenpalace" ? 0 : .16f+bob;
             trinket.localPosition = P(fly?.36f*Mathf.Sin(time*2):0,lift+.04f,fly?.21f*Mathf.Cos(time*2):0);
             trinket.localRotation=Quaternion.Euler(0,-yaw*Mathf.Rad2Deg+11*Mathf.Sin(time*2),0);
-            if (movingHand) movingHand.localRotation = Quaternion.Euler(0,0,-time*52);
+            if (movingHand) movingHand.localRotation = Quaternion.Euler(0,0,-time*(TrailStep==3?52:10));
             if (leftWing && rightWing)
             {
                 float flutter=33+32*Mathf.Sin(time*12);
@@ -156,6 +162,7 @@ namespace NoteBuddy.UnityGame
             trailAge = 0;
             trail = new LifeModels(transform,"Notebook pastime · "+trailTheme);
             trail.Root.localPosition = Place(trailPoint,Paths.Height(trailPoint)+.05f);
+            trail.ContactShadows((Vector3.zero,.79f,.64f));
             var ring = new DungeonMesh();
             Ring(ring,P(0,.015f,0),.64f,.031f,Flame);
             for(int i=0;i<4;i++)

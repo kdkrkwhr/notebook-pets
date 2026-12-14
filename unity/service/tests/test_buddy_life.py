@@ -144,6 +144,21 @@ class LifeServiceTests(unittest.TestCase):
         self.assertEqual(self.mutate("photo", "repeat", image=picture(), automatic=True)["accepted"], False)
         self.assertEqual(self.core(), before)
 
+    def test_damaged_thumbnail_keeps_the_day_readable_and_can_be_replaced(self):
+        self.mutate("read", "read-book")
+        snap = self.mutate("photo", "snapshot", image=picture())["life"]
+        core = self.core()
+        core["atelierLife"]["days"][0]["photo"] = "damaged!"
+        with closing(sqlite3.connect(self.db)) as db:
+            db.execute("UPDATE companion SET core=?", (json.dumps(core),))
+            db.commit()
+        result = self.call(action="page", day=snap["day"])
+        self.assertEqual(result["image"], "")
+        self.assertEqual(result["life"]["pages"][0]["line"], snap["pages"][0]["line"])
+        self.assertEqual(self.core(), core)
+        self.assertTrue(self.mutate("photo", "new-snapshot", image=picture())["accepted"])
+        self.assertTrue(self.call(action="page", day=snap["day"])["image"])
+
     def test_lost_reply_and_stale_revision_do_not_move_day_or_garden_forward(self):
         before = self.status()
         planted = self.mutate("sow", "plant", cropId="carrot")

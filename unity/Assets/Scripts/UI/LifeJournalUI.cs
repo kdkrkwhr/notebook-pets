@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using static NoteBuddy.UnityGame.BookInk;
 using static NoteBuddy.UnityGame.GameLanguage;
@@ -76,23 +77,82 @@ namespace NoteBuddy.UnityGame
             }
         }
 
-        private static void PlacedSeal(Rect square,string id,bool stamped)
+        private readonly Dictionary<string,Texture2D> stampInk = new Dictionary<string,Texture2D>();
+
+        private void PlacedSeal(Rect square,string id,bool stamped)
         {
             if (Event.current.type!=EventType.Repaint) return;
-            float x=square.center.x, y=square.center.y, r=Mathf.Min(square.width,square.height)*.45f;
-            var c=stamped ? Green : Color.Lerp(Dim,Line,.4f);
-            var bg=stamped ? Mint : Paper;
-            Dot(x,y,r,c);
-            Dot(x,y,r-2,bg);
+            if (!stampInk.TryGetValue(id,out var stamp)) stampInk[id]=stamp=StampTexture(id);
+            float diameter=Mathf.Min(square.width,square.height)*.90f;
+            Dot(square.center.x,square.center.y,diameter*.5f,stamped ? Mint : Paper);
+            Color old=GUI.color;
+            GUI.color=stamped ? Green : Color.Lerp(Dim,Line,.4f);
+            GUI.DrawTexture(new Rect(square.center.x-diameter/2,square.center.y-diameter/2,diameter,diameter),stamp);
+            GUI.color=old;
+        }
+
+        // Rasterize the seal once in its own coordinates. Rotating GUI.matrix in a nested
+        // scroll view would rotate the parent's offset too, scattering the individual strokes.
+        private static Texture2D StampTexture(string id)
+        {
+            const int size=144;
+            const float r=71;
+            var mask=new Color32[size*size];
+            const bool c=true, bg=false;
+            void Path(float x0,float y0,float x1,float y1,float radius,bool color)
+            {
+                float a=(x0+1)*r,b=(y0+1)*r,dx=(x1-x0)*r,dy=(y1-y0)*r;
+                float w=radius*r;
+                int left=Mathf.Max(0,Mathf.FloorToInt(a+Mathf.Min(0,dx)-w-1));
+                int right=Mathf.Min(size-1,Mathf.CeilToInt(a+Mathf.Max(0,dx)+w+1));
+                int top=Mathf.Max(0,Mathf.FloorToInt(b+Mathf.Min(0,dy)-w-1));
+                int bottom=Mathf.Min(size-1,Mathf.CeilToInt(b+Mathf.Max(0,dy)+w+1));
+                for(int y=top;y<=bottom;y++) for(int x=left;x<=right;x++)
+                {
+                    float u=x-a,v=y-b;
+                    float t=Mathf.Clamp01((u*dx+v*dy)/Mathf.Max(.001f,dx*dx+dy*dy));
+                    u-=dx*t;
+                    v-=dy*t;
+                    float edge=Mathf.Clamp01(w+.5f-Mathf.Sqrt(u*u+v*v));
+                    int index=(size-1-y)*size+x;
+                    byte alpha=(byte)Mathf.RoundToInt(Mathf.Lerp(mask[index].a,color?255:0,edge));
+                    mask[index]=new Color32(255,255,255,alpha);
+                }
+            }
+            void D(float x,float y,float radius,bool color) => Path(x,y,x,y,radius,color);
+            void S(float x1,float y1,float x2,float y2) => Path(x1,y1,x2,y2,.047f,c);
+            D(0,0,.99f,c);
+            D(0,0,.93f,bg);
             for(int i=0;i<12;i++)
             {
                 float a=i*Mathf.PI/6;
-                Dot(x+r*.82f*Mathf.Cos(a),y+r*.82f*Mathf.Sin(a),r*.033f,c);
+                D(.82f*Mathf.Cos(a),.82f*Mathf.Sin(a),.033f,c);
             }
-            void D(float dx,float dy,float radius,Color color) => Dot(x+r*dx,y+r*dy,r*radius,color);
-            void S(float x1,float y1,float x2,float y2) => Stroke(x+x1*r,y+y1*r,x+x2*r,y+y2*r,c,Mathf.Max(1.6f,r*.085f));
             switch(id)
             {
+                case "carrot":
+                    for(int i=0;i<8;i++) D(.16f-i*.073f,-.14f+i*.088f,.237f-.027f*i,c);
+                    S(.28f,-.23f,.48f,-.5f); S(.26f,-.22f,.2f,-.58f); S(.22f,-.18f,.59f,-.24f);
+                    D(.1f,-.15f,.043f,bg); D(-.07f,.14f,.037f,bg);
+                    break;
+                case "berry":
+                    D(-.16f,-.04f,.317f,c); D(.16f,-.04f,.317f,c); D(0,.162f,.328f,c); D(0,.365f,.189f,c);
+                    for(int i=-1;i<=1;i++) S(0,-.22f,i*.27f,-.55f+.08f*Mathf.Abs(i));
+                    for(int i=0;i<5;i++) D((i-2)*.131f,i%2==0?-.06f:.17f,.052f,bg);
+                    break;
+                case "sunflower":
+                    for(int i=0;i<9;i++) D(.424f*Mathf.Cos(i*.6981f),.424f*Mathf.Sin(i*.6981f),.166f,c);
+                    D(0,0,.27f,c); D(0,0,.16f,bg);
+                    break;
+                case "library":
+                    S(-.53f,-.42f,0,-.28f); S(.53f,-.42f,0,-.28f); S(0,-.28f,0,.46f);
+                    for(int side=-1;side<=1;side+=2)
+                    {
+                        S(.53f*side,-.42f,.53f*side,.29f);
+                        S(.53f*side,.29f,0,.46f);
+                        S(.35f*side,-.13f,.15f*side,-.056f);
+                    }
+                    break;
                 case "night":
                     for(int i=0;i<5;i++)
                     {
@@ -120,6 +180,12 @@ namespace NoteBuddy.UnityGame
                     S(-.57f,.12f,.57f,.12f); S(-.57f,.12f,-.3f,.43f); S(-.3f,.43f,.3f,.43f); S(.3f,.43f,.57f,.12f);
                     S(-.21f,.12f,.01f,-.57f); S(.01f,-.57f,.3f,.12f); break;
             }
+            var image = new Texture2D(size,size,TextureFormat.RGBA32,true) {
+                name="Journal stamp · "+id,wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear
+            };
+            image.SetPixels32(mask);
+            image.Apply(true,true);
+            return image;
         }
 
         private void DrawLifeJournal()
@@ -264,7 +330,7 @@ namespace NoteBuddy.UnityGame
                 float y=box.y+i*(h+8);
                 bool here=world.Annex==id;
                 Frame(new Rect(x,y,w,h),here?Green:Line,here?Mint:Snow,8);
-                if (!small) PlacedSeal(new Rect(x+13,y+(h-70)*.5f,70,70),i==0?"notebook":i==1?"night":"dreamforest",true);
+                if (!small) PlacedSeal(new Rect(x+13,y+(h-70)*.5f,70,70),i==0?"library":i==1?"night":"sunflower",true);
                 float left=x+(small?15:100);
                 float width=x+w-left-(small?120:155);
                 ink.Text(new Rect(left,y+10,width,31),PlaceName(id),small?17:20,Forest,true);
@@ -303,7 +369,7 @@ namespace NoteBuddy.UnityGame
                 string id=Seeds[i];
                 var square=new Rect(x,box.y+119,width,190);
                 Frame(square,Line,Snow,8);
-                PlacedSeal(new Rect(square.center.x-45,square.y+17,90,90),i==0?"notebook":i==1?"dreamforest":"night",true);
+                PlacedSeal(new Rect(square.center.x-45,square.y+17,90,90),id,true);
                 if (Action("life.sow."+id,new Rect(x+9,square.yMax-57,width-18,39),SeedName(id),LifeFree &&
                     !lifeRefreshing && Book.garden?.stage=="empty" && world.Annex=="garden" && world.AtDesk,primary:true))
                     _ = SubmitLife("sow",crop:id);
