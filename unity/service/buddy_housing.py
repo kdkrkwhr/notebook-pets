@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 
 import home
+import atelier_life
 import village_affinity as village
 from domain import GameError
 from buddy_locale import language
@@ -74,7 +75,7 @@ def view(core):
                 residents=village.residents_view(core, language()))
 
 
-def interact(db, req, current_core):
+def interact(db, req, current_core, context):
     action = req.get('action')
     if action not in ('status', 'buy', 'place', 'store'):
         raise ValueError('가구 배치 요청을 확인해 주세요.')
@@ -108,6 +109,7 @@ def interact(db, req, current_core):
             state['revision'] += 1
             core['unityHousing'] = state
             layout(core)
+            atelier_life.record(core, context.now, 'buy' if action == 'buy' else 'decorate')
             db.execute('UPDATE companion SET core=? WHERE slot=1', (json.dumps(core, ensure_ascii=False, allow_nan=False),))
         except (ValueError, GameError) as exc:
             accepted, message = False, str(exc)

@@ -1,6 +1,7 @@
 """Small Unity projections over the shared engine and transactional action receipts."""
 import hashlib
 import json
+import atelier_life
 import re
 
 import art
@@ -358,6 +359,12 @@ def interact(db, req, current_core, context, lab):
             accepted, line = result['ok'], message(result, action)
             if accepted and candidate != core:
                 core = candidate
+                event = {'walk': 'walk', 'enter': 'dungeon', 'train': 'train', 'evolve': 'evolve',
+                         'claimquest': 'quest', 'buy': 'buy'}.get(action)
+                if action == 'visit':
+                    event = 'visit_' + req['resident']
+                if event:
+                    atelier_life.record(core, context.now, event)
                 status = saved_status(core, context)
                 db.execute('UPDATE companion SET core=? WHERE slot=1', (json.dumps(core, ensure_ascii=False, allow_nan=False),))
             db.execute('INSERT INTO adventure_receipts VALUES(?,?,?,?,?)', (*key, args, int(accepted), line))

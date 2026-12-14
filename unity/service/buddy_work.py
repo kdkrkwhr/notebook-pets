@@ -10,6 +10,7 @@ import buddy_housing
 from buddy_locale import feedback, language
 from vision_cli import CliUnavailable
 import work_rewards
+import atelier_life
 import village_affinity as village
 from functools import lru_cache
 from pathlib import Path
@@ -216,6 +217,7 @@ def settle(db, req, core, context, previous):
     if not tip:
         trait = focus or commissions().get(row['job_id'], {}).get('trait', 'insight')
         village.record_rating(core, trait, rating)
+        atelier_life.record(core, context.now, 'work')
     db.execute('UPDATE companion SET core=? WHERE slot=1', (json.dumps(core, ensure_ascii=False, allow_nan=False),))
     if tip:
         db.execute('UPDATE buddy_work SET tip_id=? WHERE draft_id=? AND work_id=?', (receipt, *key))
