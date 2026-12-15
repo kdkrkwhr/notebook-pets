@@ -31,6 +31,7 @@ namespace NoteBuddy.UnityGame
         private Vector2 cardSize;
 
         public bool Visible => canvas && canvas.isActiveAndEnabled;
+        internal bool PageRevealed => Visible && readUntil > 0;
         public event Action Spoke;
         public Rect ScreenBounds { get; private set; }
 

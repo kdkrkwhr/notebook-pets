@@ -211,7 +211,7 @@ namespace NoteBuddy.UnityGame
             await PressHud("office.prompt.3");
             HudExpect(!desktop.PanelContains(world.PetScreenPoint),"Work log hides the buddy.");
             bubble.Remind(FirstThought());
-            await Task.Delay(300);
+            await ProbeUntil(()=>bubble.PageRevealed);
             HudExpect(desktop.OfficeBounds.width > 0 && bubble.Visible &&
                 !desktop.OfficeBounds.Overlaps(bubble.ScreenBounds), "Work log obscures the buddy's greeting.");
             await CaptureHud("reference-"+language);
