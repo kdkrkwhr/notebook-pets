@@ -6,6 +6,8 @@ Draw a buddy in your notebook and meet it as a 3D character. Click the yard to w
 
 [Download NoteBuddy Atelier for Windows](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [Release notes](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.9.0)
 
+**Work log · 0.10.0 preview**  Right-click your desktop buddy and choose **Work log**. In the hideout, open **Journal → Buddy Work → Work log**. Add tasks, follow-ups, completed work or notes. Copy a daily or weekly report from **Reports**. Drop one local document onto the desktop buddy to review its text. In AI mode, check the request and reference text before sending. [Entries](unity/Captures/office/entries-en.png) · [Weekly report](unity/Captures/office/weekly-en.png)
+
 **Fine-tune your buddy before birth** · Select **Compare** to turn the figure beside your picture. Open **Adjust basic design** or **Adjust AI design** to change eye size, build, head, back, tail, markings and colors. **Back to Drawing** lets you change the picture. Adjustments run locally and save when you welcome the buddy. Existing companions keep their appearance and progress.
 
 [Compare a picture and its 3D preview in the Windows player](unity/Captures/fitting/compare-en.png)

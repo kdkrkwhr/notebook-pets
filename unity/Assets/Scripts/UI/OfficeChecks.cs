@@ -1,0 +1,120 @@
+#if UNITY_STANDALONE_WIN
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading.Tasks;
+using UnityEngine;
+
+namespace NoteBuddy.UnityGame
+{
+    public sealed partial class BirthScreen
+    {
+#if !UNITY_EDITOR
+        [DllImport("kernel32.dll")] private static extern IntPtr GlobalAlloc(uint flags, UIntPtr length);
+        [DllImport("kernel32.dll")] private static extern IntPtr GlobalLock(IntPtr handle);
+        [DllImport("kernel32.dll")] private static extern bool GlobalUnlock(IntPtr handle);
+        [DllImport("user32.dll")] private static extern IntPtr SendMessageW(IntPtr hwnd,uint msg,IntPtr w,IntPtr l);
+
+        // The token-checked private player delivers the same HDROP an Explorer drop produces.
+        private void ProbeOfficeDrop(string file)
+        {
+            var hwnd=DesktopPetWindow.FindPlayerWindow();
+            var point=world.PetScreenPoint;
+            HudExpect(hwnd!=IntPtr.Zero && world.PetUnderScreenPoint(point),"Missing desktop drop target.");
+            var bytes=Encoding.Unicode.GetBytes(file+"\0\0");
+            IntPtr buffer=GlobalAlloc(0x42,(UIntPtr)(uint)(20+bytes.Length));
+            IntPtr pointer=GlobalLock(buffer);
+            if (pointer==IntPtr.Zero) throw new InvalidOperationException("Could not stage the file drop.");
+            Marshal.WriteInt32(pointer,0,20);
+            Marshal.WriteInt32(pointer,4,(int)point.x);
+            Marshal.WriteInt32(pointer,8,Screen.height-1-(int)point.y);
+            Marshal.WriteInt32(pointer,16,1);
+            Marshal.Copy(bytes,0,IntPtr.Add(pointer,20),bytes.Length);
+            GlobalUnlock(buffer);
+            SendMessageW(hwnd,0x0233,buffer,IntPtr.Zero);
+        }
+#endif
+
+        private async Task CheckOffice(string source,string language,bool resume)
+        {
+            string waiting=OfficeLabel("수정 견적서 회신 확인","Follow up on the revised estimate");
+            await PressHud("adventure.open");
+            await PressHud("growth.work");
+            await ProbeUntil(()=>pendingWork==null);
+            await PressHud("work.office");
+            await ProbeUntil(()=>!desk.busy && desk.log!=null);
+            if (resume)
+            {
+                HudExpect(desk.log.entries.Length==4 && desk.log.report.Contains(waiting) &&
+                    !desk.log.report.Contains("private-only"),"The work log did not reopen.");
+                await PressHud("office.done.0");
+                await ProbeUntil(()=>!desk.busy);
+                HudExpect(Array.FindAll(desk.log.entries,r=>r.state=="done").Length==2,"Completion not recorded.");
+                return;
+            }
+            string[] titles={OfficeLabel("다음 주 제안서 초안 작성","Draft next week’s proposal"),waiting,
+                OfficeLabel("신규 고객 미팅 자료 전달","Sent the client presentation"),
+                OfficeLabel("다음 회의에서 예산 범위 논의","Discuss the budget at the next meeting")};
+            for (int i=0;i<4;i++)
+            {
+                await PressHud("office.add");
+                await PressHud("office.state."+i);
+                if (i==0)
+                {
+                    hudPendingFocus="office.input.title";
+                    await ProbeUntil(()=>hudPendingFocus==null && textFocused);
+                    HudExpect(Input.imeCompositionMode==IMECompositionMode.On,"Cannot compose Korean text in a title.");
+                }
+                desk.draft.title=titles[i];
+                desk.draft.details="private-only";
+                if (i<2) desk.draft.due=DateTime.Today.AddDays(i+1).ToString("yyyy-MM-dd");
+                await PressHud("office.save");
+                await ProbeUntil(()=>!desk.busy);
+                HudExpect(desk.draft==null && desk.log.entries.Length==i+1, "Entry not saved: "+desk.notice);
+            }
+            await CaptureHud("entries-"+language);
+            await PressHud("office.tab.2");
+            await ProbeUntil(()=>!desk.busy);
+            HudExpect(desk.log.report.Contains(waiting) && !desk.log.report.Contains("private-only"),"Invalid report.");
+            await CaptureHud("weekly-"+language);
+            await PressHud("office.previous");
+            await ProbeUntil(()=>!desk.busy);
+            HudExpect(desk.log.entries.Length==0,"This week leaked into the past.");
+            await PressHud("office.day");
+            await ProbeUntil(()=>!desk.busy);
+            HudExpect(desk.log.entries.Length==4,"Today’s report is incomplete.");
+            await PressHud("office.close");
+            await PressHud("work.close");
+            if (AdventureOpen) await PressHud("adventure.home");
+#if !UNITY_EDITOR
+            var home=world.CurrentPosition;
+            await PressHud("desktop.open");
+            await ProbeUntil(()=>desktop && desktop.Active);
+            await Task.Delay(900);
+            hudStep="Windows document drop";
+            string path=Path.Combine(source,"Sample.csv");
+            File.WriteAllText(path,OfficeLabel("구분,금액\n디자인,750000\n개발,1200000","Category,Amount\nDesign,750000\nDevelopment,1200000"));
+            ProbeOfficeDrop(path);
+            await ProbeUntil(()=>desktop.OfficeOpen && !desk.busy && desk.filename=="Sample.csv");
+            HudExpect(desk.source.Contains("1,950,000") && !desk.reviewing,"The reference was not previewed.");
+            await PressHud("office.prompt.3");
+            HudExpect(!desktop.PanelContains(world.PetScreenPoint),"Work log hides the buddy.");
+            await CaptureHud("reference-"+language);
+            await PressHud("office.close");
+            desktop.OpenMenu();
+            await PressHud("desktop.office");
+            await ProbeUntil(()=>!desk.busy);
+            await PressHud("office.tab.0");
+            await ProbeUntil(()=>!desk.busy);
+            HudExpect(desk.log.entries.Length==4,"The desktop and home notebooks differ.");
+            await PressHud("office.close");
+            desktop.OpenMenu();
+            await PressHud("desktop.return");
+            await ProbeUntil(()=>!desktop.Active);
+            HudExpect(home==world.CurrentPosition,"Desktop movement changed the home location.");
+#endif
+        }
+    }
+}
+#endif

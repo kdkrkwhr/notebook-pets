@@ -17,7 +17,10 @@ namespace NoteBuddy.UnityGame
             var banner = new Rect(x, 15, width, 62);
             Frame(banner, DarkLine, Paper, 5);
             ink.Text(new Rect(x+16, 18, width-250, 53), GameLanguage.Text("버디의 업무 수첩", "Buddy Work"), narrow ? 18 : 23, Ink, true, true);
-            if (!narrow) ink.Text(new Rect(banner.xMax-355, 24, 95, 40), CoinCaption(), 15, Amber, true, anchor:TextAnchor.MiddleRight);
+            if (width>=650)
+                ink.Text(new Rect(banner.xMax-484,24,94,40),CoinCaption(),15,Amber,true,anchor:TextAnchor.MiddleRight);
+            if (!narrow && Action("work.office", new Rect(banner.xMax-379,28,122,34),
+                GameLanguage.Text("업무 노트","Work log"),pendingWork == null)) { OpenOffice(false); return; }
             if (Action("work.spec", new Rect(banner.xMax-247,28,140,34),
                 GameLanguage.Text("개발 지시서","Project spec"),pendingWork == null, primary:true))
                 StartSpecRequest("spec_status");
@@ -38,7 +41,9 @@ namespace NoteBuddy.UnityGame
             float y = top+12;
             string heading = writing ? GameLanguage.Text("버디가 일하는 중이에요…", "Your buddy is working…") :
                 showResult ? GameLanguage.Text("업무 결과", "Work result") : GameLanguage.Text("무엇을 도와줄까요?", "What can I help with?");
-            ink.Text(new Rect(left,y,inner,34), heading, 20, Forest, true);
+            ink.Text(new Rect(left,y,inner-(narrow?104:0),34), heading, narrow?16:20, Forest, true);
+            if (narrow && Action("work.office", new Rect(left+inner-97,y,97,33),
+                GameLanguage.Text("업무 노트","Work log"),pendingWork == null)) { OpenOffice(false); return; }
             y += 42;
             if (writing)
             {

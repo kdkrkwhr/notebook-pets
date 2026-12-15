@@ -18,6 +18,7 @@ namespace NoteBuddy.UnityGame
         private const uint NoSize = 0x1, NoMove = 0x2, NoActivate = 0x10, FrameChanged = 0x20;
         private static readonly IntPtr HwndTopmost = new IntPtr(-1), HwndNotTopmost = new IntPtr(-2);
         private IntPtr window;
+        private OfficeDrop drop;
         private int originalStyle, originalExStyle;
         private NativeRect originalRect;
         private Placement placement;
@@ -69,7 +70,7 @@ namespace NoteBuddy.UnityGame
         [DllImport("user32")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr order, int x, int y, int width, int height, uint flags);
         [DllImport("dwmapi")] private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);
 
-        private static IntPtr FindPlayerWindow()
+        internal static IntPtr FindPlayerWindow()
         {
             uint ownProcess = GetCurrentProcessId();
             IntPtr found = IntPtr.Zero;
@@ -128,6 +129,7 @@ namespace NoteBuddy.UnityGame
                     throw new InvalidOperationException(GameLanguage.Text("Windows에서 투명한 바탕화면 창을 만들 수 없어요.", "Windows could not create a transparent desktop window."));
                 if (!Position(HwndTopmost, area, FrameChanged | NoActivate))
                     throw new InvalidOperationException(GameLanguage.Text("바탕화면에 버디 창을 놓을 수 없어요.", "Could not place your buddy on the desktop."));
+                drop = new OfficeDrop(hwnd);
                 passThrough = true;
                 nextRefresh = 0;
             }
@@ -181,12 +183,30 @@ namespace NoteBuddy.UnityGame
 #endif
         }
 
+        public bool TryReceive(out string path, out Vector2 position)
+        {
+            path = null;
+            position = Vector2.zero;
+#if !UNITY_EDITOR && UNITY_STANDALONE_WIN
+            if (drop != null && drop.Take(out var file) && GetClientRect(window, out var r) && r.Width > 0 && r.Height > 0)
+            {
+                path = file.Path;
+                position = new Vector2(file.Position.x * Screen.width / r.Width,
+                    (r.Height - 1 - file.Position.y) * Screen.height / r.Height);
+                return true;
+            }
+#endif
+            return false;
+        }
+
         public void Dispose()
         {
 #if !UNITY_EDITOR && UNITY_STANDALONE_WIN
             if (window == IntPtr.Zero) return;
             if (IsWindow(window))
             {
+                drop?.Dispose();
+                drop = null;
                 var zero = new Margins();
                 bool restored = DwmExtendFrameIntoClientArea(window, ref zero) >= 0;
                 restored &= WriteStyle(Style, originalStyle & ~(Maximized | Minimized));

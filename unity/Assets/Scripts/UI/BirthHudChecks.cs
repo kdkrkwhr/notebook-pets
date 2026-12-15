@@ -125,6 +125,13 @@ namespace NoteBuddy.UnityGame
                 string language = GameLanguage.Code, identity = record.draftId;
                 string buddyName = GameLanguage.Text("새싹이", "Sprout");
                 HudExpect(record.name == buddyName, "The localized lab seed used the wrong name.");
+                if (Array.IndexOf(args, "-notebuddy-office-check") >= 0)
+                {
+                    await CheckOffice(source,language,Array.IndexOf(args,"-notebuddy-office-resume")>=0);
+                    Debug.Log("Packaged office checks passed ("+language+").");
+                    Application.Quit(0);
+                    return;
+                }
                 await CheckHomeHud(language);
                 await PressHud("settings.open");
                 await HudReady("settings.language");

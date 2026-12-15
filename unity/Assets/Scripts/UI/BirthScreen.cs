@@ -237,6 +237,7 @@ namespace NoteBuddy.UnityGame
             CloseAdventure();
             retryAdventure = null;
             ClearWorkView();
+            desk = new OfficeSession();
             if (world != null)
             {
                 world.gameObject.SetActive(false);
@@ -332,6 +333,13 @@ namespace NoteBuddy.UnityGame
             narrow = Screen.width < Screen.height * 1.1f;
             scale = narrow ? Mathf.Clamp(Screen.width / 480f, 0.35f, 2.5f) :
                 Mathf.Clamp(Mathf.Min(Screen.width / 1024f, Screen.height / 680f), 0.35f, 3f);
+            if (adventurePanel=="office" || (desktop && desktop.OfficeOpen))
+                scale = Mathf.Min(scale, Screen.height/600f);
+            if (desktop && desktop.OfficeOpen)
+            {
+                float room = Mathf.Max(desktop.Foot.x, Screen.width-desktop.Foot.x) - 94f*world.DesktopScale;
+                scale = Mathf.Min(scale, 1.2f, Mathf.Max(.55f,room/501f));
+            }
             vw = Screen.width / scale;
             vh = Screen.height / scale;
             Matrix4x4 savedMatrix = GUI.matrix;
@@ -355,7 +363,7 @@ namespace NoteBuddy.UnityGame
             if (!string.IsNullOrEmpty(recoveryNotice)) DrawRecoveryNotice();
             FocusHudCheckField();
             string focused = GUI.GetNameOfFocusedControl();
-            textFocused = focused == "chat.input" || focused == "work.input" || focused == "name" ||
+            textFocused = (focused != null && focused.StartsWith("office.input.")) || focused == "chat.input" || focused == "work.input" || focused == "name" ||
                 focused == "settings.path" || focused == "settings.model" || focused == "spec.input" ||
                 focused == "settings.workspace" || focused == "settings.specPath";
             var ime = textFocused ? IMECompositionMode.On : IMECompositionMode.Off;

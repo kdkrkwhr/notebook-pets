@@ -260,6 +260,7 @@ namespace NoteBuddy.UnityGame
                 case "memories": DrawMemoryNotebook(); return;
                 case "evolution": DrawEvolutionPanel(); return;
                 case "album": DrawGrowthAlbum(); return;
+                case "office": DrawOffice(false); return;
                 case "work": DrawBuddyWork(); return;
                 case "catalog": DrawItemCatalog(); return;
                 case "story": DrawWalkStoryModal(); return;

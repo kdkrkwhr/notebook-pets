@@ -74,6 +74,9 @@ def open_profile(store, source_path, filename, application_id, initialize, seed,
                             initialize(source)  # Existing compatible databases only require read validation.
                             if snapshot(source)['phase'] == 'born':
                                 source.backup(db)
+                                # Personal office notes never appear in a new experiment.
+                                db.execute('DROP TABLE IF EXISTS office_entries')
+                                db.execute('DROP TABLE IF EXISTS office_requests')
                 initialize(db)
                 if snapshot(db)['phase'] != 'born':
                     seed(db)

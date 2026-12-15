@@ -1,0 +1,13 @@
+# 업무 노트 · Work log
+
+Windows 0.10.0 테스트 설치판에서 예시 업무 네 건을 저장했습니다. 표시된 날짜와 금액은 테스트용입니다. 바탕화면 캡처에서 검은 영역은 실제로는 투명합니다.
+
+| 화면 | 한국어 | English |
+| --- | --- | --- |
+| 할 일과 회신 대기 | [업무 기록](entries-ko.png) | [Entries](entries-en.png) |
+| 월요일부터 일요일까지 | [주간보고](weekly-ko.png) | [Weekly report](weekly-en.png) |
+| CSV 파일 놓기 | [바탕화면 미리보기](reference-ko.png) | [Desktop preview](reference-en.png) |
+
+예시 CSV의 금액은 750,000과 1,200,000입니다. 표 미리보기의 단순 합계는 1,950,000입니다. 숫자 열을 단순히 더하므로 소계가 포함된 열이나 식별 번호 등은 원본을 확인하세요.
+
+[사용법과 파일 제한](../../README.md#업무-노트) · [검사 방법](../../service/README.md#업무-노트-검사)

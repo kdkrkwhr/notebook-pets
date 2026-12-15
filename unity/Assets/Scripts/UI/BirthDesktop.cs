@@ -25,6 +25,7 @@ namespace NoteBuddy.UnityGame
                 if (!desktop)
                 {
                     desktop = world.gameObject.AddComponent<DesktopPetOverlay>();
+                    desktop.DocumentDropped += OfficeDocumentDropped;
                     desktop.PetClicked += () => StartCare("pet");
                     desktop.Returned += () => { focusDesktopChat = panelWasOpen = false; };
                     desktop.WindowFailed += message => { interactionError = message; bubble.Say(message); };
@@ -36,12 +37,13 @@ namespace NoteBuddy.UnityGame
 
         private void DrawDesktop()
         {
+            if (desktop.OfficeOpen) { DrawOffice(true); return; }
             if (!desktop.MenuOpen && !desktop.ChatOpen) { panelWasOpen = false; return; }
             bool chat = desktop.ChatOpen;
             if (!panelWasOpen) openingSpeechBounds = bubble && bubble.Visible ? bubble.ScreenBounds : Rect.zero;
             panelWasOpen = true;
             float width = Mathf.Min(vw - 16, chat ? 360 : 204);
-            float height = chat ? 81 : 174;
+            float height = chat ? 81 : 215;
             Vector2 foot = new Vector2(desktop.Foot.x, Screen.height - desktop.Foot.y) / scale;
             float right = foot.x + 58, leftEdge = foot.x - 58;
             if (openingSpeechBounds.width > 0)
@@ -73,7 +75,9 @@ namespace NoteBuddy.UnityGame
             { desktop.ClosePanel(); StartCare("snack"); }
             if (Action("desktop.chat", new Rect(left, panel.y + 86, inner, 34), GameLanguage.Text("대화하기", "Chat"), InteractionFree))
             { desktop.OpenChat(); focusDesktopChat = true; }
-            if (Action("desktop.return", new Rect(left, panel.y + 125, inner, 37), GameLanguage.Text("마이홈으로 돌아가기", "Return Home"),
+            if (Action("desktop.office", new Rect(left, panel.y + 125, inner, 35), GameLanguage.Text("업무 노트", "Work log"), InteractionFree))
+                OpenOffice(true);
+            if (Action("desktop.return", new Rect(left, panel.y + 166, inner, 37), GameLanguage.Text("마이홈으로 돌아가기", "Return Home"),
                 !world.InteractionBusy, primary:true)) desktop.Leave();
         }
     }
