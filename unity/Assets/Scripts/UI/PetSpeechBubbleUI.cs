@@ -14,6 +14,7 @@ namespace NoteBuddy.UnityGame
         private const float LettersPerSecond = 24;
         private Camera view;
         private Func<Vector3> head;
+        private Func<Rect> overlayBounds;
         private Canvas canvas;
         private PetBalloonPaper paper;
         private Text label;
@@ -57,10 +58,11 @@ namespace NoteBuddy.UnityGame
             }
         }
 
-        public void Bind(Camera camera, Func<Vector3> anchor)
+        public void Bind(Camera camera, Func<Vector3> anchor, Func<Rect> overlay = null)
         {
             view = camera;
             head = anchor;
+            overlayBounds = overlay;
             if (canvas) canvas.worldCamera = camera;
             if (!camera || anchor == null) Dismiss();
         }
@@ -153,6 +155,13 @@ namespace NoteBuddy.UnityGame
             if (photoHidden || (!thinking && message.Length == 0) || !view || head == null || !isActiveAndEnabled) return;
             Vector3 anchor = view.WorldToScreenPoint(head());
             Rect viewport = view.pixelRect;
+            // Keep the tail over the buddy while the work log occupies the other side of the screen.
+            Rect panel = overlayBounds?.Invoke() ?? default;
+            if (panel.width > 0 && panel.Overlaps(viewport))
+            {
+                if (anchor.x < panel.center.x) viewport.xMax = panel.xMin;
+                else viewport.xMin = panel.xMax;
+            }
             if (anchor.z <= 0 || viewport.width < 72 || viewport.height < 64)
             {
                 HideCanvas();
@@ -161,7 +170,7 @@ namespace NoteBuddy.UnityGame
             if (!canvas) CreateCanvas();
             if (!canvas.gameObject.activeSelf) canvas.gameObject.SetActive(true);
             float scale = Mathf.Clamp(viewport.height / 820f, 1f, 1.75f);
-            int width = Mathf.FloorToInt(Mathf.Min(350, (viewport.width - 12) / scale) - 2 * PaddingX);
+            int width = Mathf.Max(28, Mathf.FloorToInt(Mathf.Min(350, (viewport.width - 12) / scale) - 2 * PaddingX));
             int lines = Mathf.Clamp(Mathf.FloorToInt((viewport.height / scale * .52f - 2 * PaddingY) / 26), 1, 4);
             if (thinking)
             {
@@ -187,7 +196,7 @@ namespace NoteBuddy.UnityGame
                 }
             }
             float pop = AtelierMotion.Bounce(Time.unscaledTime - pageSince, .15f);
-            Position(anchor, viewport, scale * pop);
+            Position(anchor, viewport, Mathf.Min(scale * pop, (viewport.width - 10) / cardSize.x));
         }
 
         private int Offset(int element) => element < elements.Length ? elements[element] : message.Length;

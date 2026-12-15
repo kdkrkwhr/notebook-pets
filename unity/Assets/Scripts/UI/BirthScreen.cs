@@ -187,9 +187,9 @@ namespace NoteBuddy.UnityGame
                         bubble.Spoke += world.Greet;
                         world.CareRequested += StartCare;
                         world.MemoryRequested += OpenMemoryNotebook;
-                    BindHomeLife();
-                    world.Condition = () => record?.care;
-                    world.Thought += text => { if (HomeKeysAvailable && !bubble.Visible) bubble.Say(text); };
+                        BindHomeLife();
+                        world.Condition = () => record?.care;
+                        world.Thought += text => { if (HomeKeysAvailable && !bubble.Visible) bubble.Say(text); };
                         world.VillageRequested += OpenVillageService;
                         world.HousingPointerOverUI = HousingUiAt;
                         world.HousingHint += value => housingMessage = value;
@@ -203,7 +203,8 @@ namespace NoteBuddy.UnityGame
                         (zone, x, z) => GameBridge.QueuePosition(reply.draftId, zone, x, z), reply.species,
                         reply.adventure?.stage ?? 1, reply.element);
                     SyncAdventureView(reply.adventure);
-                    bubble.Bind(world.ViewCamera, () => world.BubbleAnchorPosition);
+                    bubble.Bind(world.ViewCamera, () => world.BubbleAnchorPosition,
+                        () => desktop ? desktop.OfficeBounds : default);
                     if (request.op == "birth" && phase == "draft") AtelierAudio.Current?.Birth();
                     phase = "born";
                     InitializeLife(reply.life);

@@ -97,6 +97,24 @@ namespace NoteBuddy.UnityGame
                     bubble.SetPhotoHidden(false);
                     bubble.Say("Hello!");
                     Require(dots.particleCount == 0, "The answer should replace the dots");
+                    Rect viewport = camera.pixelRect;
+                    float headX = camera.WorldToScreenPoint(Vector3.forward * 3f).x;
+                    float gap = Mathf.Min(62, viewport.width * .12f);
+                    Rect leftPanel = viewport, rightPanel = viewport;
+                    leftPanel.xMax = headX - gap;
+                    rightPanel.xMin = headX + gap;
+                    const string greeting = "아직 깨어 있었네. 별을 더 볼까? Still awake? Let's watch the stars together.";
+                    bubble.Remind(greeting);
+                    Require(leftPanel.Overlaps(bubble.ScreenBounds) && rightPanel.Overlaps(bubble.ScreenBounds),
+                        "The test greeting should reach both work log positions before fitting");
+                    foreach (Rect panel in new[] { leftPanel, rightPanel })
+                    {
+                        bubble.Bind(camera, () => Vector3.forward * 3f, () => panel);
+                        bubble.Remind(greeting);
+                        Rect card = bubble.ScreenBounds;
+                        Require(bubble.Visible && card.width > gap * 2 && card.xMin <= headX && card.xMax >= headX &&
+                            !panel.Overlaps(card), $"Speech {card} should stay above the buddy at {headX} beside work log {panel}");
+                    }
                 }
                 finally { UnityEngine.Object.DestroyImmediate(emitter.gameObject); }
                 CheckSurfaces();

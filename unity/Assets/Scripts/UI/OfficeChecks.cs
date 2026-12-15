@@ -210,6 +210,10 @@ namespace NoteBuddy.UnityGame
             HudExpect(desk.source.Contains("1,950,000") && !desk.reviewing,"The reference was not previewed.");
             await PressHud("office.prompt.3");
             HudExpect(!desktop.PanelContains(world.PetScreenPoint),"Work log hides the buddy.");
+            bubble.Remind(FirstThought());
+            await Task.Delay(300);
+            HudExpect(desktop.OfficeBounds.width > 0 && bubble.Visible &&
+                !desktop.OfficeBounds.Overlaps(bubble.ScreenBounds), "Work log obscures the buddy's greeting.");
             await CaptureHud("reference-"+language);
             await PressHud("office.clear");
             await PressHud("office.compare");

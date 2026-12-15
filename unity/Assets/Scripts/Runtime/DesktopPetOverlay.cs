@@ -56,6 +56,7 @@ namespace NoteBuddy.UnityGame
 
         // The UI supplies its actual client rectangle, in Unity bottom-left pixels.
         public void SetPanel(Rect rect) => panel = rect;
+        internal Rect OfficeBounds => Active && OfficeOpen ? panel : default;
         internal bool PanelContains(Vector2 point) => panel.Contains(point);
         public void ClosePanel() { MenuOpen = ChatOpen = OfficeOpen = false; panel = Rect.zero; }
         internal void OpenMenu() { ClosePanel(); MenuOpen = true; }
