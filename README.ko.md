@@ -10,6 +10,12 @@
 
 [회의록 검토](unity/Captures/office/meeting-ko.png) · [오늘 화면](unity/Captures/office/today-ko.png) · [알림 설정](unity/Captures/office/clock-ko.png) · [업무 기록](unity/Captures/office/entries-ko.png) · [주간보고](unity/Captures/office/weekly-ko.png)
 
+**0.11.0 테스트판**  **체크리스트 → 새 목록**에서 프로젝트와 할 일을 입력하세요. 매일, 평일, 매주, 매월, 월말에 반복할 수 있어요. 끝내지 않은 일은 원래 기한과 함께 한 건만 남아요.
+
+**업무 맡기기 → 파일 비교**에서 2~5개 파일을 고르거나 바탕화면 버디에 함께 놓으세요. 첫 파일을 기준으로 금액과 조건의 변화를 확인하고, **자료 취합**에서 합친 표나 문서를 복사할 수 있어요. 비교는 이 PC에서 처리해요.
+
+[반복 설정](unity/Captures/office/schedule-ko.png) · [체크리스트](unity/Captures/office/checklist-ko.png) · [견적 비교](unity/Captures/office/comparison-ko.png)
+
 **탄생 전 외형 다듬기** · 미리보기의 **원본 비교**에서 그림과 버디를 나란히 놓고 돌려 보세요. **기본 도안 다듬기** 또는 **AI 도안 다듬기**에서 눈 크기, 체형, 머리, 등, 꼬리, 무늬와 색감을 조절할 수 있어요. **그림으로 돌아가기**로 원본을 바꿀 수도 있습니다. 조절은 PC에서 처리하며 **탄생 확정하기**를 누를 때 저장됩니다. 이미 탄생한 버디의 모습과 성장 기록은 그대로 유지됩니다.
 
 [손그림·사진·용 그림의 업데이트 전후 비교](unity/Captures/fitting/README.md) · [설치판 외형 조절 화면](unity/Captures/fitting/compare-ko.png)

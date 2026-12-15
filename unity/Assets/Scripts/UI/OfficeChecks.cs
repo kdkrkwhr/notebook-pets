@@ -17,12 +17,12 @@ namespace NoteBuddy.UnityGame
         [DllImport("user32.dll")] private static extern IntPtr SendMessageW(IntPtr hwnd,uint msg,IntPtr w,IntPtr l);
 
         // The token-checked private player delivers the same HDROP an Explorer drop produces.
-        private void ProbeOfficeDrop(string file)
+        private void ProbeOfficeDrop(params string[] files)
         {
             var hwnd=DesktopPetWindow.FindPlayerWindow();
             var point=world.PetScreenPoint;
             HudExpect(hwnd!=IntPtr.Zero && world.PetUnderScreenPoint(point),"Missing desktop drop target.");
-            var bytes=Encoding.Unicode.GetBytes(file+"\0\0");
+            var bytes=Encoding.Unicode.GetBytes(string.Join("\0",files)+"\0\0");
             IntPtr buffer=GlobalAlloc(0x42,(UIntPtr)(uint)(20+bytes.Length));
             IntPtr pointer=GlobalLock(buffer);
             if (pointer==IntPtr.Zero) throw new InvalidOperationException("Could not stage the file drop.");
@@ -80,6 +80,46 @@ namespace NoteBuddy.UnityGame
             await PressHud("office.tasks.cancel");
         }
 
+        private async Task CheckOfficeLists(string language)
+        {
+            await PressHud("office.tab.4");
+            await ProbeUntil(()=>!desk.busy);
+            await PressHud("office.lists.new");
+            desk.listDraft.title=OfficeLabel("주간보고 준비","Weekly report");
+            desk.listDraft.lines=OfficeLabel("팀별 실적 확인\n이번 주 진행 상황 정리\n다음 주 일정 공유",
+                "Review results by team\nSummarize progress this week\nShare next week’s schedule");
+            await PressHud("office.rule.weekly");
+            await CaptureHud("schedule-"+language);
+            await PressHud("office.lists.save");
+            await ProbeUntil(()=>!desk.busy);
+            HudExpect(desk.log.lists?.Length==1 && desk.log.entries.Length==10 &&
+                desk.log.lists[0].nextAt==OfficeDate(DateTime.Today.AddDays(7)),"List not saved: "+desk.notice);
+            await PressHud("office.lists.toggle.0");
+            await ProbeUntil(()=>!desk.busy);
+            HudExpect(desk.log.lists[0].items[0].state=="done","Task not completed.");
+            await CaptureHud("checklist-"+language);
+            await PressHud("office.lists.toggle.0");
+            await ProbeUntil(()=>!desk.busy);
+            HudExpect(desk.log.lists[0].items[0].due==OfficeDate(DateTime.Today),"Undo lost due date.");
+            await PressHud("office.lists.pause");
+            await ProbeUntil(()=>!desk.busy);
+            HudExpect(desk.log.lists[0].paused,"Could not pause.");
+            await PressHud("office.lists.back");
+            await PressHud("office.lists.open.0");
+            await PressHud("office.lists.pause");
+            await ProbeUntil(()=>!desk.busy);
+            HudExpect(!desk.log.lists[0].paused && desk.log.entries.Length==10,"Duplicate after resume.");
+            await PressHud("office.lists.edit");
+            await PressHud("office.lists.save");
+            await ProbeUntil(()=>!desk.busy);
+            await PressHud("office.lists.delete");
+            await PressHud("office.lists.keep");
+            await PressHud("office.tab.3");
+            await ProbeUntil(()=>!desk.busy);
+            HudExpect(desk.log.entries.Length==10 && desk.log.report.Contains(desk.log.lists[0].title) &&
+                Array.FindAll(desk.log.entries,r=>r.attention=="today").Length==4,"Checklist briefing failed.");
+        }
+
         private async Task CheckOffice(string source,string language,bool resume)
         {
             if (resume)
@@ -106,6 +146,7 @@ namespace NoteBuddy.UnityGame
                 await ProbeUntil(()=>!desk.busy);
                 HudExpect(desk.alarm==null,"Unable to turn off reminders.");
                 await CheckMeetingTasks(language);
+                await CheckOfficeLists(language);
                 return;
             }
             HudExpect(desk.tab==OfficeSession.Today && desk.alarm==null,"Reminders should be off by default.");
@@ -170,6 +211,25 @@ namespace NoteBuddy.UnityGame
             await PressHud("office.prompt.3");
             HudExpect(!desktop.PanelContains(world.PetScreenPoint),"Work log hides the buddy.");
             await CaptureHud("reference-"+language);
+            await PressHud("office.clear");
+            await PressHud("office.compare");
+            await PressHud("office.compare.back");
+            string revised=Path.Combine(source,"Revised.csv");
+            File.WriteAllText(revised,OfficeLabel("구분,금액\n개발,1350000\n디자인,800000\n운영,250000",
+                "Category,Amount\nDevelopment,1350000\nDesign,800000\nOperations,250000"));
+            ProbeOfficeDrop(revised,path);
+            await ProbeUntil(()=>desk.comparison?.paths.Count==2);
+            await PressHud("office.compare.base.1");
+            await PressHud("office.compare.run");
+            await ProbeUntil(()=>!desk.busy);
+            HudExpect(desk.comparison.report?.Contains("+450,000")==true &&
+                desk.comparison.report.Contains("+150,000"),"Comparison failed: "+desk.notice);
+            await CaptureHud("comparison-"+language);
+            await PressHud("office.compare.view.1");
+            await PressHud("office.compare.use");
+            HudExpect(desk.source.Contains("B\t") && !desk.source.Contains("Sample.csv") && !desk.reviewing &&
+                desk.comparison==null && desk.log.entries.Length==5,"Bad combined reference.");
+            await PressHud("office.clear");
             await PressHud("office.close");
             desktop.OpenMenu();
             await PressHud("desktop.office");

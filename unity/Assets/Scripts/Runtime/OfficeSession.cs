@@ -20,8 +20,22 @@ namespace NoteBuddy.UnityGame
 
     [Serializable] public sealed class OfficeEntry
     {
-        public string itemId, day, state, title, due, details, attention;
+        public string itemId, day, state, title, due, details, attention, text;
         public int revision;
+    }
+
+    [Serializable] public sealed class OfficeChecklist
+    {
+        public string itemId, title, repeatRule, day, nextAt;
+        public int revision;
+        public bool paused;
+        public OfficeEntry[] items;
+        [NonSerialized] public string lines;
+    }
+
+    [Serializable] public sealed class OfficeFile
+    {
+        public string extension, fileData;
     }
 
     [Serializable] public sealed class OfficeLog
@@ -29,6 +43,7 @@ namespace NoteBuddy.UnityGame
         public string today, caption, report, mode;
         public int offset;
         public OfficeEntry[] entries;
+        public OfficeChecklist[] lists;
     }
 
     [Serializable] public sealed class OfficeAlarm
@@ -40,7 +55,12 @@ namespace NoteBuddy.UnityGame
     internal sealed class OfficeSession
     {
         internal OfficeLog log;
-        internal const int Today = 3;
+        internal const int Today = 3, Lists = 4;
+        internal OfficeChecklist listDraft;
+        internal string selectedList;
+        internal bool removeList;
+        internal Vector2 checklistScroll;
+        internal OfficeComparison comparison;
         internal int tab = Today, filter = -1, todayFilter = -1;
         internal OfficeAlarm alarm;
         internal DateTime nextAlarm;
@@ -93,7 +113,7 @@ namespace NoteBuddy.UnityGame
             if (overlay) desktop.OpenOffice();
             else ShowAdventurePanel("office");
             desk.reviewing = desk.deleting = desk.alarmOpen = false;
-            if (!desk.busy && desk.draft == null && desk.tasks == null)
+            if (!desk.busy && desk.draft == null && desk.tasks == null && desk.listDraft == null && desk.comparison == null)
             {
                 desk.tab = OfficeSession.Today;
                 desk.todayFilter = -1;
@@ -180,7 +200,17 @@ namespace NoteBuddy.UnityGame
                 current.log = result.office;
                 current.SetAlarm(result.officeAlarm);
                 current.reportScroll = current.listScroll = Vector2.zero;
-                if (request.action == "import-tasks")
+                if (request.action.StartsWith("list-",StringComparison.Ordinal))
+                {
+                    current.removeList = false;
+                    current.listDraft = null;
+                    current.selectedList = request.action == "list-remove" ? null :
+                        string.IsNullOrEmpty(request.itemId) ? current.log.lists[0].itemId : request.itemId;
+                    current.checklistScroll = Vector2.zero;
+                    if (request.action == "list-remove")
+                        current.notice = OfficeLabel("목록을 삭제했어요. 기존 업무 기록은 남아 있어요.", "List removed. Existing journal entries are kept.");
+                }
+                else if (request.action == "import-tasks")
                 {
                     int skipped = request.officeItems.Length - result.officeAdded;
                     current.tasks = null;
@@ -201,7 +231,7 @@ namespace NoteBuddy.UnityGame
                     current.deleting = false;
                     current.draft = null;
                     current.todayFilter = -1;
-                    if (current.tab != OfficeSession.Today) current.tab = 0;
+                    if (current.tab != OfficeSession.Today && current.tab != OfficeSession.Lists) current.tab = 0;
                     current.filter = -1;
                     current.notice = request.action == "delete" ? OfficeLabel("기록을 삭제했어요.", "Entry deleted.") :
                         OfficeLabel("이 공책에 저장했어요.", "Saved to this notebook.");
@@ -211,20 +241,23 @@ namespace NoteBuddy.UnityGame
             finally { current.busy = false; }
         }
 
-        private void OfficeDocumentDropped(string path)
+        private void OfficeDocumentDropped(string[] paths)
         {
             if (desk.busy || !InteractionFree) return;
             desktop.OpenOffice();
             desk.reviewing = desk.alarmOpen = false;
-            if (desk.draft == null) desk.tab = 1;
-            if (desk.draft != null || desk.tasks != null || desk.answer.Length > 0 || desk.source.Length > 0)
+            if (desk.draft != null || desk.listDraft != null || desk.tasks != null || desk.answer.Length > 0)
             {
-                desk.notice = OfficeLabel("열어 둔 기록이나 자료를 먼저 닫아 주세요.", "Close the open entry or remove the current reference first.");
+                desk.notice = OfficeLabel("열어 둔 기록이나 초안을 먼저 닫아 주세요.", "Close the open entry or draft first.");
                 return;
             }
-            if (string.IsNullOrEmpty(path))
-                desk.notice = OfficeLabel("파일을 하나씩 놓아 주세요.", "Drop one file at a time.");
-            else _ = PreviewDocument(path);
+            desk.tab = 1;
+            if (paths == null || paths.Length == 0)
+                desk.notice = OfficeLabel("파일은 한 번에 5개까지 놓아 주세요.", "Drop up to five files at once.");
+            else if (desk.comparison != null || paths.Length > 1) AddComparisonFiles(paths);
+            else if (desk.source.Length > 0)
+                desk.notice = OfficeLabel("참고 내용을 비우거나 파일 비교를 열어 주세요.", "Clear your reference or open Compare.");
+            else _ = PreviewDocument(paths[0]);
         }
 
         private async Task PreviewDocument(string path)
@@ -236,18 +269,10 @@ namespace NoteBuddy.UnityGame
             current.notice = OfficeLabel("이 PC에서 문서를 읽고 있어요…", "Reading the document on this PC…");
             try
             {
-                string ext = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
-                if (Array.IndexOf(new[]{"txt","md","csv","pdf","docx","xlsx","pptx"}, ext) < 0 ||
-                    !Path.IsPathRooted(path) || path.StartsWith(@"\\") || path.StartsWith("//"))
-                    throw new InvalidDataException();
-                var data = await Task.Run(() => {
-                    using var file = new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite);
-                    if (file.Length <= 0 || file.Length > 8*1024*1024) throw new InvalidDataException();
-                    using var reader = new BinaryReader(file);
-                    return Convert.ToBase64String(reader.ReadBytes((int)file.Length));
-                });
+                var request = await Task.Run(() => ReadOfficeFiles(new[] {path})[0]);
                 if (!this || desk != current) return;
-                var result = await GameBridge.CallAsync(new GameRequest {op="office-preview",extension=ext,fileData=data});
+                var result = await GameBridge.CallAsync(new GameRequest {
+                    op="office-preview",extension=request.extension,fileData=request.fileData});
                 if (!this || desk != current) return;
                 if (!result.ok) { current.notice = result.error; return; }
                 current.filename = Path.GetFileName(path);

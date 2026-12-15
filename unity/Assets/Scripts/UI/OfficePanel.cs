@@ -6,6 +6,7 @@ namespace NoteBuddy.UnityGame
 {
     public sealed partial class BirthScreen
     {
+        private static readonly int[] OfficeTabs = { OfficeSession.Today, 0, OfficeSession.Lists, 1, 2 };
         private static readonly string[] OfficeStates = { "todo", "waiting", "done", "note" };
         private static string StateLabel(int i) => i switch {
             0 => OfficeLabel("할 일","To do"), 1 => OfficeLabel("회신 대기","Waiting"),
@@ -45,16 +46,18 @@ namespace NoteBuddy.UnityGame
             }
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && !desk.busy;
-            float tw = (inner-18)/4;
-            for (int pos=0;pos<4;pos++)
+            float tw = (inner-24)/5;
+            for (int pos=0;pos<OfficeTabs.Length;pos++)
             {
-                int i = pos==0 ? OfficeSession.Today : pos-1;
+                int i = OfficeTabs[pos];
                 string label = i==OfficeSession.Today ? OfficeLabel("오늘","Today") :
-                    i==0 ? OfficeLabel("기록","Entries") : i==1 ? OfficeLabel("업무 맡기기","Ask Buddy") : OfficeLabel("보고서","Reports");
-                if (Action("office.tab."+i,new Rect(left+pos*(tw+6),y+60,tw,36),label,desk.draft==null && desk.tasks==null,i==desk.tab) && desk.tab!=i)
+                    i==OfficeSession.Lists ? OfficeLabel("체크리스트","Lists") : i==0 ? OfficeLabel("기록","Entries") :
+                    i==1 ? OfficeLabel("업무 맡기기","Ask Buddy") : OfficeLabel("보고서","Reports");
+                if (Action("office.tab."+i,new Rect(left+pos*(tw+6),y+60,tw,36),label,desk.draft==null && desk.tasks==null && desk.listDraft==null && desk.comparison==null,i==desk.tab) && desk.tab!=i)
                 {
                     GUI.FocusControl(null);
                     desk.tab=i;
+                    desk.removeList=false;
                     desk.todayFilter=-1;
                     desk.reviewing=desk.alarmOpen=false;
                     desk.notice="";
@@ -65,6 +68,8 @@ namespace NoteBuddy.UnityGame
             if (desk.draft!=null) DrawOfficeEditor(area);
             else if (desk.tasks!=null) DrawMeetingTasks(area);
             else if (desk.tab==OfficeSession.Today) DrawOfficeBriefing(area);
+            else if (desk.tab==OfficeSession.Lists) DrawOfficeLists(area);
+            else if (desk.comparison!=null) DrawOfficeComparison(area);
             else if (desk.tab==1) DrawOfficeRequest(area);
             else if (desk.tab==2) DrawOfficeReport(area);
             else DrawOfficeLog(area);
@@ -74,6 +79,9 @@ namespace NoteBuddy.UnityGame
             if (footer.Length==0)
                 footer = desk.tasks!=null ? OfficeLabel("선택한 제목·기한·상태만 저장해요. 제목은 보고서에 표시돼요.",
                     "Only selected titles, dates and states are saved. Titles appear in reports.") :
+                    desk.comparison!=null ? OfficeLabel("이 PC에서만 비교해요. 원본은 수정하지 않아요.", "Local comparison. Original files stay unchanged.") :
+                    desk.tab==OfficeSession.Lists ? OfficeLabel("미완료 업무는 원래 기한을 유지해요. 기존 기록은 목록을 바꿔도 남아요.",
+                        "Open tasks keep their dates. Editing a list preserves past entries.") :
                     desk.tab==1 ? OfficeLabel("참고 자료는 자동 저장되지 않아요.", "Reference text is not saved automatically.") :
                     OfficeLabel("이 PC의 공책과 백업에 저장돼요.", "Saved in this notebook and its local backups.");
             ink.Text(new Rect(left,panel.yMax-38,inner,36),footer,13,Dim,wrap:true);
@@ -230,7 +238,9 @@ namespace NoteBuddy.UnityGame
                     OfficeLabel("결정 사항과 할 일을 구분해 회의록을 작성해 줘. 할 일은 한 줄에 하나씩 ‘할 일: 담당자 업무 (기한 YYYY-MM-DD)’로 적고, 확실하지 않은 담당자나 기한은 생략해 줘.","Separate decisions from action items. Write one line per task as TODO: owner, task (due YYYY-MM-DD). Omit unknown owners and dates."),
                     OfficeLabel("아래 내용을 바탕으로 정중한 업무 메일 제목과 본문을 써 줘.","Draft a professional email with a subject and body."),
                     OfficeLabel("자료에서 확인되는 수치와 변화, 확인이 필요한 점을 정리해 줘.","Analyze the figures, changes and gaps in this reference.")};
-                float part=(w-18)/4;
+                float part=(w-24)/5;
+                if (Action("office.compare",new Rect(a.xMax-part,y,part,33),OfficeLabel("파일 비교","Compare")))
+                { desk.comparison=new OfficeComparison(); desk.notice=""; GUI.FocusControl(null); }
                 for (int i=0;i<4;i++)
                     if (Action("office.prompt."+i,new Rect(x+i*(part+6),y,part,33),labels[i]))
                         desk.task=prompts[i];

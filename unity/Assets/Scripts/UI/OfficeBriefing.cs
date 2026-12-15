@@ -20,7 +20,8 @@ namespace NoteBuddy.UnityGame
             bool open = overlay ? desktop.OfficeOpen : adventurePanel == "office";
             if (open)
             {
-                if (desk.tab == OfficeSession.Today && desk.draft == null && !desk.alarmOpen &&
+                if ((desk.tab == OfficeSession.Today || desk.tab == OfficeSession.Lists) &&
+                    desk.draft == null && desk.listDraft == null && !desk.alarmOpen &&
                     desk.log != null && desk.log.today != OfficeDate(DateTime.Today))
                 {
                     desk.nextTick += 29;

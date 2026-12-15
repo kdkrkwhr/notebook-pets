@@ -12,6 +12,12 @@ Drop meeting notes onto your desktop buddy or paste them into the reference box 
 
 [Meeting notes](unity/Captures/office/meeting-en.png) · [Today](unity/Captures/office/today-en.png) · [Reminder settings](unity/Captures/office/clock-en.png) · [Entries](unity/Captures/office/entries-en.png) · [Weekly report](unity/Captures/office/weekly-en.png)
 
+**Windows 0.11.0 preview**  Under **Lists → New list**, enter a project and one task per line. Schedule it once, daily, on weekdays, weekly, monthly or at month end. An unfinished task keeps its original deadline and appears only once.
+
+Open **Ask Buddy → Compare** or drop two to five files on the desktop buddy together. Review changes against the first file. **Combined** lets you copy a merged table or collated documents. Comparison runs on your PC.
+
+[Schedule](unity/Captures/office/schedule-en.png) · [Checklist](unity/Captures/office/checklist-en.png) · [Compare estimates](unity/Captures/office/comparison-en.png)
+
 **Fine-tune your buddy before birth** · Select **Compare** to turn the figure beside your picture. Open **Adjust basic design** or **Adjust AI design** to change eye size, build, head, back, tail, markings and colors. **Back to Drawing** lets you change the picture. Adjustments run locally and save when you welcome the buddy. Existing companions keep their appearance and progress.
 
 [Compare a picture and its 3D preview in the Windows player](unity/Captures/fitting/compare-en.png)

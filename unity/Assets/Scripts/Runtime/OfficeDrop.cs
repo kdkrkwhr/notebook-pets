@@ -9,7 +9,7 @@ namespace NoteBuddy.UnityGame
     // one name; the Unity thread checks the hit area and handles the document.
     internal sealed class OfficeDrop : IDisposable
     {
-        internal struct Drop { internal string Path; internal Vector2 Position; }
+        internal struct Drop { internal string[] Paths; internal Vector2 Position; }
         private Drop? pending;
 
         internal bool Take(out Drop drop)
@@ -54,14 +54,16 @@ namespace NoteBuddy.UnityGame
                 if (DragQueryPoint(w, out var p))
                 {
                     uint count = DragQueryFileW(w, uint.MaxValue, null, 0);
-                    uint length = count == 1 ? DragQueryFileW(w, 0, null, 0) : 0;
-                    string path = null;
-                    if (length > 0 && length < 32768)
+                    var paths = new string[count <= 5 ? count : 0];
+                    for (uint index = 0; index < paths.Length; index++)
                     {
+                        uint length = DragQueryFileW(w, index, null, 0);
+                        if (length == 0 || length >= 32768) { paths=Array.Empty<string>(); break; }
                         var name = new StringBuilder((int)length+1);
-                        if (DragQueryFileW(w,0,name,length+1) == length) path = name.ToString();
+                        if (DragQueryFileW(w,index,name,length+1) != length) { paths=Array.Empty<string>(); break; }
+                        paths[index] = name.ToString();
                     }
-                    pending = new Drop { Path = path, Position = new Vector2(p.X, p.Y) };
+                    pending = new Drop { Paths = paths, Position = new Vector2(p.X, p.Y) };
                 }
             }
             finally { DragFinish(w); }

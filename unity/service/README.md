@@ -12,6 +12,7 @@ Windows 플레이어는 `BuddyService.exe --store "<개인 저장 폴더>"`를 �
 | `check-ai` | `provider`, `cliPath`, `model` | `connectionStatus`로 ready, missing, signed-out, error 중 하나를 반환합니다. 그림 전송이나 설정 저장은 발생하지 않습니다. |
 | `set-spec-folders` | `notebookId`, `workspacePath`, `specSavePath` | 공책별 개발 폴더를 확인하고 기록합니다. 빈 저장 경로는 `{workspacePath}/.specs`를 뜻합니다. |
 | `office-preview` | `extension`, `fileData` | 선택한 파일 한 개의 바이트를 Base64로 받아 텍스트만 반환합니다. 경로, AI, 공책을 사용하지 않습니다. |
+| `office-compare` | `officeFiles` | 2–5개 파일의 확장자와 바이트를 받아 `officeText`, `officeCombined`, `officeTruncated`를 반환합니다. 로컬 메모리에서 처리합니다. |
 | `office` | `notebookId`, `draftId`, `action` | `list`, `save`, `delete`, `assist`를 처리합니다. 쓰기에는 `requestId`, 기존 항목에는 `itemId`와 `revision`, AI에는 `approved` 및 일치하는 `provider`가 필요합니다. |
 | `work` | `notebookId`, `draftId`, `action` 및 작업별 필드 | [글쓰기 의뢰](#buddy-work) 또는 [개발 지시서](#specforge)의 상태를 읽거나 해당 작업을 요청합니다. |
 | `analyze` | `image`, `notebookId` | 기본 모드에서는 로컬 매퍼가, AI 모드에서는 선택한 CLI가 도안을 제안합니다. 신규 AI 분석 실패 시 로컬 매퍼를 사용합니다. 같은 공책의 같은 그림은 저장한 도안을 다시 엽니다. |
@@ -132,7 +133,11 @@ The `likeness` object records posture, face depth, fringe, whiskers, and separat
 
 ## 업무 노트 검사
 
-`python -m unittest discover -s unity/service/tests -p test_office.py`로 날짜 경계, 중복 저장, 공책 격리, 전송 승인 및 미리보기를 확인합니다. Windows에서 빌드 의존성과 pywin32를 설치한 환경에서 `python -B -X utf8 unity/Tools/Smoke-Office.py --player "<player.exe>" --out "<captures>"`를 실행하면 별도 데스크톱과 테스트 공책에서 두 언어의 오늘 목록, 마감·회신 알림, 30분 뒤 다시 알림과 재실행, 알림 끄기, 업무 기록, Windows 파일 놓기 메시지 및 보고서를 검사합니다. 테스트용 자료만 생성하며 외부 AI를 호출하지 않습니다.
+`python -m unittest discover -s unity/service/tests -p "test_office*.py"`로 날짜 경계, 중복 저장, 공책 격리, 전송 승인 및 미리보기를 확인합니다. Windows에서 빌드 의존성과 pywin32를 설치한 환경에서 `python -B -X utf8 unity/Tools/Smoke-Office.py --player "<player.exe>" --out "<captures>"`를 실행하면 별도 데스크톱과 테스트 공책에서 두 언어의 오늘 목록, 마감·회신 알림, 30분 뒤 다시 알림과 재실행, 알림 끄기, 업무 기록, Windows 파일 놓기 메시지 및 보고서를 검사합니다. 테스트용 자료만 생성하며 외부 AI를 호출하지 않습니다.
+
+반복 업무는 `office_lists`에 일정과 항목별 최신 업무 ID를 저장합니다. `list-save`, `list-pause`, `list-resume`, `list-remove`는 요청 ID와 목록 리비전을 검사합니다. `office`에서 목록을 읽거나 알림을 확인할 때 같은 SQLite 쓰기 트랜잭션에서 도래한 항목을 일반 업무로 등록합니다. 새 실험 공책에는 개인 목록을 복사하지 않습니다. 설치판의 두 언어에서 목록 저장, 완료와 되돌리기, 일시정지와 재개, 보고 반영을 확인합니다.
+
+`office-compare`는 `office-preview`와 파서를 공유하며 공책 열기 전에 처리됩니다. 서비스에는 파일 경로가 전달되지 않습니다. 비교 검사에는 XLSX와 CSV의 열 순서 변경, 중복 키, 생략 표시, 문장 비교, 탭 구분 취합과 Windows 복수 파일 드롭이 포함됩니다.
 
 회의록 검사는 `office_tasks.py`의 한국어·영어 날짜 처리와 선택 등록을 다룹니다. `office/extract`는 원문을 저장하지 않고 후보만 반환합니다. `office/import-tasks`는 선택된 제목·기한·상태와 명시적인 승인만 받습니다. 공책의 최신 상태를 다시 확인하며 요청 한 건을 같은 트랜잭션에서 처리합니다. 입력 검증이 실패하면 전체 등록을 취소합니다. 설치판에서는 취소, 페이지 이동, 잘못된 날짜 수정, 선택 등록, 중복과 보고서 반영을 두 언어로 확인합니다.
 

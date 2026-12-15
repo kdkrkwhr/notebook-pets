@@ -183,14 +183,14 @@ namespace NoteBuddy.UnityGame
 #endif
         }
 
-        public bool TryReceive(out string path, out Vector2 position)
+        public bool TryReceive(out string[] path, out Vector2 position)
         {
             path = null;
             position = Vector2.zero;
 #if !UNITY_EDITOR && UNITY_STANDALONE_WIN
             if (drop != null && drop.Take(out var file) && GetClientRect(window, out var r) && r.Width > 0 && r.Height > 0)
             {
-                path = file.Path;
+                path = file.Paths;
                 position = new Vector2(file.Position.x * Screen.width / r.Width,
                     (r.Height - 1 - file.Position.y) * Screen.height / r.Height);
                 return true;

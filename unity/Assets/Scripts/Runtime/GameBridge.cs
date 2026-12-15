@@ -18,7 +18,8 @@ namespace NoteBuddy.UnityGame
         public string workId, mode, rating, jobId, feedback, resident;
         public string workspacePath, specSavePath, specId, specMarkdown;
         public string approvalId, resolvedCli;
-        public string fileData, extension, details, alarmTime;
+        public string fileData, extension, details, alarmTime, repeatRule;
+        public OfficeFile[] officeFiles;
         public OfficeTaskInput[] officeItems;
         public int offset;
         public bool approved;
@@ -84,7 +85,7 @@ namespace NoteBuddy.UnityGame
         public int officeAdded;
         public OfficeAlarm officeAlarm;
         public int[] officeCounts;
-        public string officeText;
+        public string officeText, officeCombined;
         public bool officeTruncated;
         public string line;
         public string error, phase, name, species, element, recipeJson, image, zone, draftId, notebookId, backupName;

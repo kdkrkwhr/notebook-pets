@@ -1,10 +1,11 @@
-"""The personal work log. Only explicit saves become notebook entries."""
+"""The personal work log. Only explicit saves and scheduled checklist items become entries."""
 from datetime import date, datetime, timedelta
 from hashlib import sha256
 import json
 from buddy_work import check_id, valid_text, local
 from buddy_locale import language
 import office_tasks
+import office_lists
 
 STATES = ('todo', 'waiting', 'done', 'note')
 
@@ -18,6 +19,7 @@ def today():
 
 
 def ensure(db):
+    office_lists.ensure(db)
     db.execute("""CREATE TABLE IF NOT EXISTS office_entries(
         draft_id TEXT NOT NULL REFERENCES drawings(id) ON DELETE CASCADE,
         entry TEXT NOT NULL, revision INTEGER NOT NULL, edited TEXT NOT NULL,
@@ -149,7 +151,8 @@ def view(db, draft, mode, offset, now):
     if not entries:
         lines.extend(('', local('이 기간에 기록한 업무가 없어요.', 'No work logged for this period.')))
     return dict(ok=True, office=dict(today=now.isoformat(), caption=caption, entries=entries,
-                                    report='\n'.join(lines), mode=mode, offset=offset))
+                                    report='\n'.join(lines), mode=mode, offset=offset,
+                                    lists=office_lists.snapshot(db, draft)))
 
 
 def claim(db, req, payload):
@@ -261,13 +264,17 @@ def interact(db, req, current, settings, perform):
     ensure(db)
     if action == 'assist':
         return assist(db,req,settings,perform,current)
+    now = today()
+    office_lists.tick(db, req['draftId'], now)
     if action == 'extract':
         result = office_tasks.suggest(db,req['draftId'],req.get('details'),today())
     elif action == 'ring':
         result = ring(db,req['draftId'])
     else:
-        now = today()
-        if action in ('save','delete'):
+        if action in ('list-save','list-pause','list-resume','list-remove'):
+            office_lists.change(db, req, now, claim)
+            office_lists.tick(db, req['draftId'], now)
+        elif action in ('save','delete'):
             edit(db,req,now)
         elif action == 'import-tasks':
             added = import_tasks(db,req,now)
