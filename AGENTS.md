@@ -1,5 +1,7 @@
 # Project workflow
 
+- The default project is the Windows Unity game on `release`. This checkout tracks Anna on `release-anna`. For requests without a platform, use `git worktree list` to locate the `release` checkout and follow its AGENTS.md. The Anna deployment rules below apply to Anna changes.
+
 - User preference (2026-10-17): review candidates require a new explicit user instruction before every update. Normal work ends with Git commit/push and Anna test-app deployment; never cut or submit a review candidate on the basis of an earlier review authorization. For this first-home appearance task the user requested Anna only, so do not publish a new public web build.
 
 - User preference (2026-10-16): when updating the Anna UI, carry the tested shared UI change through Git to `release-web` and deploy the public GitHub Pages site in the same task. Verify both installed Anna and the live web page.
@@ -14,11 +16,11 @@
 
 # Architecture and release direction (2026-10-15)
 
-- Preserve the existing `release` branch as the Anna deployment track. `release-web` is the shared integration and GitHub Pages track; the redundant `main` branch has been removed with its history preserved. Do not rename or delete the Anna branch as part of platform work.
+- Keep `release-anna` as the Anna and Python CLI track. The default `release` branch is for Windows Unity. GitHub Pages uses `release-web` and Android uses `release-android`.
 - Share one Python rule implementation across Anna, future static Web (Pyodide) and future Android (Web wrapper). Platform adapters handle persistence, authentication, system dependencies and AI transports; LLM output never changes authoritative rewards/stats/timers.
 - Canonical portable API: `engine/game_api.py` with explicit `ExecutionContext`. Keep filesystem/environment/OS locks out of this import and execution graph. Legacy direct engine/CLI calls may use the lazy `local_runtime` compatibility adapter.
 - Web target: no required application/DB/AI proxy server; local IndexedDB persistence and user BYOK direct requests where the provider supports browser calls. Do not introduce paid backend infrastructure without an explicit user request.
-- `release-web` already exists. Create `release-android` when its adapter/build exists. Bring tested shared-core changes through Git; do not fork or manually copy gameplay rules into platform branches.
+- Bring tested shared-core changes through Git. Keep a single implementation of gameplay rules.
 
 # Home decoration constraints (2026-10-16)
 

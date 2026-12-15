@@ -1,5 +1,7 @@
 # Notebook Pets · Notebuddy
 
+**Anna · [Unity for Windows](https://github.com/kdkrkwhr/notebook-pets/tree/release) · [Web](https://kdkrkwhr.github.io/notebook-pets/) · [Android](https://github.com/kdkrkwhr/notebook-pets/tree/release-android)**
+
 **Python CLI/MCP distribution in preparation:** a lightweight terminal companion game with optional MCP status access. Not yet published to PyPI; saves are separate from Anna, desktop and Android. [Usage](cli/README.md) · [Publishing](cli/PUBLISHING.md)
 
 [한국어](README.md) · **English**
@@ -10,7 +12,7 @@
 
 Notebuddy is a companion game about growing alongside one AI friend. Start with a drawing, a photo or a surprise companion. Share your day, build a routine, discover stories and pixel dungeons on walks, and keep a little album of your friend's growth.
 
-## Download for Windows and Mac
+## Legacy Windows and Mac downloads
 
 **NoteBuddy Desktop 0.1.0a3 · Preview** — Install NoteBuddy to create a friend from a drawing or photo, chat, care, explore, evolve, and enjoy a pixel home.
 
@@ -28,7 +30,7 @@ AI features use **Codex CLI or Claude Code installed and signed in on your compu
 
 This initial preview has no Windows code-signing certificate or Apple notarization, so OS warnings may appear. Windows requires WebView2 Runtime. Updates are installed manually.
 
-[Installation and usage guide (Korean)](https://github.com/kdkrkwhr/notebook-pets/blob/release-desktop/desktop/README.md) · [Release and verification details](https://github.com/kdkrkwhr/notebook-pets/releases/tag/desktop-v0.1.0a3) · [SHA-256 checksums](https://github.com/kdkrkwhr/notebook-pets/releases/download/desktop-v0.1.0a3/SHA256SUMS.txt)
+[Installation and usage guide (Korean)](https://github.com/kdkrkwhr/notebook-pets/blob/archive/2026-12-15/release-desktop/desktop/README.md) · [Release and verification details](https://github.com/kdkrkwhr/notebook-pets/releases/tag/desktop-v0.1.0a3) · [SHA-256 checksums](https://github.com/kdkrkwhr/notebook-pets/releases/download/desktop-v0.1.0a3/SHA256SUMS.txt)
 
 ## Get started on Anna
 
@@ -40,7 +42,7 @@ Anna is a platform for installing and using AI apps. Sign in with your Anna acco
 
 Choose between **three evolution paths inspired by care and conversation**, decorate a home and garden, and explore five pixel dungeons. [App user guide](anna/README.en.md) · [Current deployment status](anna/HANDOFF.md)
 
-[![Anna app tests](https://github.com/kdkrkwhr/notebook-pets/actions/workflows/anna.yml/badge.svg?branch=release)](https://github.com/kdkrkwhr/notebook-pets/actions/workflows/anna.yml)
+[![Anna app tests](https://github.com/kdkrkwhr/notebook-pets/actions/workflows/anna.yml/badge.svg?branch=release-anna)](https://github.com/kdkrkwhr/notebook-pets/actions/workflows/anna.yml)
 
 <p align="center">
   <img src="anna/store/02-companion-and-care.png" width="960" alt="Mori, a companion created from a sprout drawing, beside the conversation area and care buttons">

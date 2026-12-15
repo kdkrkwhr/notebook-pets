@@ -2,9 +2,10 @@ name: Python package
 
 on:
   push:
-    branches: [release, feat/pypi-cli]
+    branches: [release-anna, feat/pypi-cli]
     paths: ['pyproject.toml', 'cli/**', 'engine/**', 'data/game_data.json', 'data/image_prompts.json', 'tools/mcp_server.py', 'LICENSE', '.github/workflows/pypi.yml']
   pull_request:
+    branches: [release-anna]
     paths: ['pyproject.toml', 'cli/**', 'engine/**', 'data/game_data.json', 'data/image_prompts.json', 'tools/mcp_server.py', 'LICENSE', '.github/workflows/pypi.yml']
   workflow_dispatch:
     inputs:
@@ -18,6 +19,7 @@ permissions:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/release-anna'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -58,7 +60,7 @@ jobs:
       - run: python -m unittest discover -s cli/tests -p "test_*.py" -v
 
   publish:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/release'
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/release-anna'
     needs: [build, test]
     runs-on: ubuntu-latest
     environment:

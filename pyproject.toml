@@ -33,7 +33,7 @@ notebook-pets = "notebook_pets.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/kdkrkwhr/notebook-pets"
-Documentation = "https://github.com/kdkrkwhr/notebook-pets/blob/release/cli/README.md"
+Documentation = "https://github.com/kdkrkwhr/notebook-pets/blob/release-anna/cli/README.md"
 Issues = "https://github.com/kdkrkwhr/notebook-pets/issues"
 Source = "https://github.com/kdkrkwhr/notebook-pets"
 

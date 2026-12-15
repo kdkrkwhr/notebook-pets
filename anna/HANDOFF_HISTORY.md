@@ -457,7 +457,7 @@ User explicitly requested review reflection. Cut tested **c93143c / working revi
 - 게임·아트·대화·산책 이야기·성격 초안 **5종 값과 ETag 모두 배포 전후 동일**. 기존 심사·공유 소개·스크린샷 6개도 동일하다. 재심사나 공개 출시는 하지 않았다. [배포 기록](releases/RELEASE_143.md).
 - 남은 제한: 실제 Anna 참조 이미지 생성은 계정 사용량 부족으로 미검증이다. 생성 실패는 자동으로 AI를 재호출하지 않으며 다음 새 그림에서 준비한다. 저장 전 결과는 페이지를 닫으면 유실될 수 있다. 외형·방향의 의미상 정확도, APS 최초 생성 경합과 아바타 착용 미구현은 [안내](docs/HOME_PIXEL_ART.md)를 따른다.
 
-웹 0.4.0(2026-10-16): 집과 마당·홈/던전 동작 공유를 웹의 저장소와 BYOK에 연결해 Pages에 배포했다. 공개 URL의 실제 브라우저 검증과 16개 파일 일치를 확인했다. [검증·배포 기록](../web/RELEASE_040.md). Anna 앱 1.4.3 / 도구 0.9.1 / revision 57은 변경 없이 유지하며 Anna 재배포는 없다.
+웹 0.4.0(2026-10-16): 집과 마당·홈/던전 동작 공유를 웹의 저장소와 BYOK에 연결해 Pages에 배포했다. 공개 URL의 실제 브라우저 검증과 16개 파일 일치를 확인했다. [검증·배포 기록](https://github.com/kdkrkwhr/notebook-pets/blob/7454b5ab3e8ff3263282d1860a17a162b406551c/web/RELEASE_040.md). Anna 앱 1.4.3 / 도구 0.9.1 / revision 57은 변경 없이 유지하며 Anna 재배포는 없다.
 
 # 1.4.2 · 집과 마당, 개인 방향별 스프라이트 · 2026-10-16
 
@@ -471,11 +471,11 @@ User explicitly requested review reflection. Cut tested **c93143c / working revi
 - 공유 소개·스크린샷 6개·심사 후보를 그대로 유지했다. 재심사·공개 출시는 하지 않았다. [배포 기록](releases/RELEASE_142.md) · [자산/생성 안내](docs/HOME_PIXEL_ART.md).
 - 남은 제한: Anna 이미지 서비스의 실제 참조 생성은 계정 사용량 부족으로 미검증이며, 모의 제공자로 참조 전달·저장 복구·다른 친구/원본 배제 계약을 검사했다. AI의 의미상 외형·방향 일치는 사용자 확인이 필요하다. 저장 전 결과는 페이지를 닫으면 잃을 수 있다. 실내 배치 후보와 APS 최초 생성 경합은 기존 제약을 따른다. 웹 UI 이식과 새 홈의 던전 적용은 이번 범위가 아니다.
 
-웹 0.3.0(2026-10-15): 초기화·모델 드롭다운 추가와 `release-web` 중심의 브랜치 정리를 진행했다. Anna 앱/도구·개인 데이터는 변경하지 않았으며 Anna 재배포는 없다. [웹 기록](../web/RELEASE_030.md).
+웹 0.3.0(2026-10-15): 초기화·모델 드롭다운 추가와 `release-web` 중심의 브랜치 정리를 진행했다. Anna 앱/도구·개인 데이터는 변경하지 않았으며 Anna 재배포는 없다. [웹 기록](https://github.com/kdkrkwhr/notebook-pets/blob/4ba6c232dc4ad06a6e9644eb35cdd3cd605e7105/web/RELEASE_030.md).
 
-웹 디자인 공유(2026-10-15): 웹 0.2.0은 Anna의 폰트·테마 CSS·공개 기본 그림·시작 화면·아이템 도감을 빌드 시 공유한다. Anna 파일/앱/도구와 개인 데이터는 변경하지 않았다. 웹 배포·검증은 [웹 0.2.0 기록](../web/RELEASE_020.md)을 따른다.
+웹 디자인 공유(2026-10-15): 웹 0.2.0은 Anna의 폰트·테마 CSS·공개 기본 그림·시작 화면·아이템 도감을 빌드 시 공유한다. Anna 파일/앱/도구와 개인 데이터는 변경하지 않았다. 웹 배포·검증은 [웹 0.2.0 기록](https://github.com/kdkrkwhr/notebook-pets/blob/8933109de902b558022cd252da1da4a8e5828b35/web/RELEASE_020.md)을 따른다.
 
-웹 트랙 추가(2026-10-15): `main`/`release-web`에 [GitHub Pages 웹 프리뷰](../web/README.md)를 구현했다. Anna 소스·게임 도구는 변경하지 않아 재배포하지 않았으며, 마지막 확인된 Anna 앱 1.2.1 / 도구 0.8.1 / working revision 53은 아래 기록을 따른다. Pages 배포 결과는 [웹 릴리즈 기록](../web/RELEASE.md)에 별도 기록한다.
+웹 트랙 추가(2026-10-15): `main`/`release-web`에 [GitHub Pages 웹 프리뷰](https://github.com/kdkrkwhr/notebook-pets/blob/21d00a12775ddb8b9699d82866ce72c5b56df636/web/README.md)를 구현했다. Anna 소스·게임 도구는 변경하지 않아 재배포하지 않았으며, 마지막 확인된 Anna 앱 1.2.1 / 도구 0.8.1 / working revision 53은 아래 기록을 따른다. Pages 배포 결과는 [웹 릴리즈 기록](https://github.com/kdkrkwhr/notebook-pets/blob/21d00a12775ddb8b9699d82866ce72c5b56df636/web/RELEASE.md)에 별도 기록한다.
 
 
 ---

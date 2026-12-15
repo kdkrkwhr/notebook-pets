@@ -1,5 +1,7 @@
 # Notebook Pets · 노트버디
 
+**Anna · [Windows용 Unity 게임](https://github.com/kdkrkwhr/notebook-pets/tree/release) · [웹](https://kdkrkwhr.github.io/notebook-pets/) · [Android](https://github.com/kdkrkwhr/notebook-pets/tree/release-android)**
+
 **Python CLI·MCP 패키지 배포 준비 중:** 터미널에서 친구를 만들고 돌보거나 MCP로 상태를 조회할 수 있는 경량 배포판을 준비했습니다. PyPI 공개 전이며, Anna·데스크톱·Android와는 별도 저장을 사용합니다. [설치·사용 안내](cli/README.md) · [배포 절차](cli/PUBLISHING.md)
 
 **한국어** · [English](README.en.md)
@@ -27,7 +29,7 @@ flowchart TD
 
 Anna에서 밥을 주면 게임 도구가 현재 세이브를 불러오고, 엔진이 포만감 등 행동 결과를 계산해요. 대화와 그림에 쓰이는 AI의 응답은 능력치나 보상을 결정하지 않아요. [Anna 게임 도구](anna/executas/notebuddy/game_worker.py) · [게임 규칙 API](engine/game_api.py) · [저장 방식](anna/docs/STORAGE_POLICY.md)
 
-## Windows·Mac 설치판 다운로드
+## 기존 Windows·Mac 설치판 보관함
 
 **NoteBuddy Desktop 0.1.0a3 · 미리보기** — PC에 설치해 그림·사진으로 친구를 만들고, 대화·돌봄·산책·진화·마이홈을 즐겨 보세요.
 
@@ -45,7 +47,7 @@ AI 기능은 **내 PC에 설치하고 로그인한 Codex CLI 또는 Claude Code*
 
 초기 미리보기에는 Windows 코드서명·Apple 공증이 없어 OS 경고가 표시될 수 있습니다. Windows에는 WebView2 Runtime이 필요합니다. 업데이트는 수동 설치 방식입니다.
 
-[설치·사용 안내](https://github.com/kdkrkwhr/notebook-pets/blob/release-desktop/desktop/README.md) · [릴리스와 검증 내역](https://github.com/kdkrkwhr/notebook-pets/releases/tag/desktop-v0.1.0a3) · [SHA-256 체크섬](https://github.com/kdkrkwhr/notebook-pets/releases/download/desktop-v0.1.0a3/SHA256SUMS.txt)
+[설치·사용 안내](https://github.com/kdkrkwhr/notebook-pets/blob/archive/2026-12-15/release-desktop/desktop/README.md) · [릴리스와 검증 내역](https://github.com/kdkrkwhr/notebook-pets/releases/tag/desktop-v0.1.0a3) · [SHA-256 체크섬](https://github.com/kdkrkwhr/notebook-pets/releases/download/desktop-v0.1.0a3/SHA256SUMS.txt)
 
 ## Anna에서 시작하기
 
@@ -57,7 +59,7 @@ Anna는 여러 AI 앱을 설치해 사용하는 플랫폼이에요. Anna 계정�
 
 돌봄과 대화를 바탕으로 제안된 **세 가지 진화 방향을 직접 선택**할 수 있어요. 집과 마당 꾸미기, 다섯 픽셀 던전도 함께 즐겨 보세요. [앱 사용 안내](anna/README.md) · [최신 배포 상태](anna/HANDOFF.md)
 
-[![Anna app tests](https://github.com/kdkrkwhr/notebook-pets/actions/workflows/anna.yml/badge.svg?branch=release)](https://github.com/kdkrkwhr/notebook-pets/actions/workflows/anna.yml)
+[![Anna app tests](https://github.com/kdkrkwhr/notebook-pets/actions/workflows/anna.yml/badge.svg?branch=release-anna)](https://github.com/kdkrkwhr/notebook-pets/actions/workflows/anna.yml)
 
 [친구 만들기](#그림-한-장에서-시작하는-우리-친구) · [돌보기와 대화](#밥도-주고-오늘-있었던-일도-들려주세요) · [성장 앨범](#함께-자란-모습을-앨범에) · [산책과 던전](#산책길에서-이야기를-고르세요) · [아이템 도감](#24종의-작은-보물을-먼저-만나보세요) · [사용 안내](anna/README.md)
 

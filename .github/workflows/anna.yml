@@ -2,9 +2,9 @@ name: Anna app
 
 on:
   push:
-    branches: [release]
+    branches: [release-anna]
   pull_request:
-    branches: [main, release]
+    branches: [release-anna]
   workflow_dispatch:
 
 permissions:
@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   test:
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/release-anna'
     name: Anna / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15

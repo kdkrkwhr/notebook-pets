@@ -1,6 +1,6 @@
 # Item fitting implementation · 2026-10-24 · not deployed
 
-This document describes the fitting flow on Anna's `release` track. The initial implementation was disabled. The app1.4.17/tool0.9.8 candidate enables it after the live checks below; current deployment and review status is recorded in HANDOFF.md.
+This document describes the fitting flow on Anna's `release-anna` track. The initial implementation was disabled. The app1.4.17/tool0.9.8 candidate enables it after the live checks below; current deployment and review status is recorded in HANDOFF.md.
 
 ## Release gate and API evidence
 

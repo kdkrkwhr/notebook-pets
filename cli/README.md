@@ -30,7 +30,7 @@ python -m notebook_pets status
 notebook-pets --data-dir ./my-notebook --actor-id 2 start Mochi
 ```
 
-Put launcher options before the game command. Running `start` again preserves an existing companion. There is no AI image generation, chat model, graphical game window, desktop roaming pet or bundled artwork in this package. Image descriptors in game results are metadata, not newly generated image files. Get the [desktop app](https://github.com/kdkrkwhr/notebook-pets/blob/release-desktop/desktop/README.md) or [Anna app](https://anna.partners/store/@kdkrkwhr/notebuddy) for the visual experience.
+Put launcher options before the game command. Running `start` again preserves an existing companion. There is no AI image generation, chat model, graphical game window, desktop roaming pet or bundled artwork in this package. Image descriptors in game results are metadata, not newly generated image files. Get the [Windows game](https://github.com/kdkrkwhr/notebook-pets/tree/release) or [Anna app](https://anna.partners/store/@kdkrkwhr/notebuddy) for the visual experience.
 
 ## Connect an MCP client
 
@@ -59,7 +59,7 @@ Ask your agent: “Check my Notebook Pets companion's status and explain its que
 
 The existing engine supports exactly one committed game mutation per authenticated user-message ID. A trusted gateway can launch one MCP process per message with `NOTEBOOK_ACTOR_ID` and a unique, stable `NOTEBOOK_EVENT_ID`, e.g. `discord:123456`. Reuse that event ID when retrying the same message. The model cannot supply either ID as a tool argument. Different messages require different processes/events. **Do not put a fixed event ID in a persistent MCP configuration.** Normal persistent MCP clients remain read-only; use the CLI to care for your companion.
 
-This preserves the existing [agent integration contract](https://github.com/kdkrkwhr/notebook-pets/blob/release/docs/AGENT_INTEGRATION.md). Local notebook IDs and environment variables are not remote authentication. Do not expose the CLI, arbitrary shell access or data directory to untrusted remote users. Operator commands are never exposed through MCP.
+This preserves the existing [agent integration contract](https://github.com/kdkrkwhr/notebook-pets/blob/release-anna/docs/AGENT_INTEGRATION.md). Local notebook IDs and environment variables are not remote authentication. Do not expose the CLI, arbitrary shell access or data directory to untrusted remote users. Operator commands are never exposed through MCP.
 
 ## Your saves
 

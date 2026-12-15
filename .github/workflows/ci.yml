@@ -2,9 +2,9 @@ name: Tests
 
 on:
   push:
-    branches: [release]
+    branches: [release-anna]
   pull_request:
-    branches: [main, release]
+    branches: [release-anna]
   workflow_dispatch:
 
 permissions:
@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   pyodide:
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/release-anna'
     name: Browser Python core / Pyodide
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -28,6 +29,7 @@ jobs:
       - run: npx playwright-core install chromium
       - run: npm test
   test:
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/release-anna'
     name: Python 3.12 / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
