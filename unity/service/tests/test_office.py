@@ -1,7 +1,7 @@
 import base64
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
-from datetime import date
+from datetime import date, datetime
 from io import BytesIO
 import json
 import os
@@ -36,6 +36,106 @@ class OfficeTests(unittest.TestCase):
     def save(self, rid='a', **kwargs):
         args = dict(choiceId='waiting',message='견적서 회신',details='고객별 비공개 메모',day='2026-12-18')
         return self.call('save',requestId=rid,**{**args,**kwargs})['office']
+
+    def test_briefing_only_flags_open_due_tasks_and_followups(self):
+        with patch('office_journal.today',return_value=date(2026,12,15)):
+            for key,kind,day in [('late','todo','2026-12-14'), ('today','todo','2026-12-15'),
+                                 ('reply','waiting',''), ('prior','waiting','2026-12-13'),
+                                 ('future','waiting','2026-12-16'), ('any','todo',''),
+                                 ('done','done',''), ('text','note','')]:
+                self.save(key,choiceId=kind,day=day)
+            log = self.call('list')['office']
+            self.assertEqual({r['itemId']:r['attention'] for r in log['entries'] if r['attention']},
+                             dict(late='late',today='today',reply='reply',prior='reply'))
+            self.save('close',itemId='late',revision=1,choiceId='done')
+            self.call('delete',requestId='remove',itemId='reply',revision=1)
+            active = self.call('list')['office']['entries']
+            self.assertEqual({r['itemId'] for r in active if r['attention']},{'today','prior'})
+            self.assertFalse(any(r['attention'] for r in self.call('list',mode='day',offset=-1)['office']['entries']))
+        self.ai.assert_not_called()
+
+    @patch('office_journal.local_time')
+    def test_alarm_uses_pc_clock_and_claims_counts_once_across_restart(self,clock):
+        clock.return_value=datetime(2026,12,15,8,59)
+        self.assertIsNone(self.call('ring')['officeAlarm'])
+        self.save('a',day='2026-12-15',choiceId='todo')
+        self.save('b',day='',choiceId='waiting')
+        self.save('c',day='2026-12-16',choiceId='waiting')
+        for bad in ('9:05','24:00','12:61','',None,True):
+            with self.assertRaises(ValueError):
+                self.call('alarm',requestId='bad',alarmTime=bad)
+        self.call('alarm',requestId='enable',alarmTime='09:00')
+        self.assertNotIn('officeCounts',self.call('ring'))
+        clock.return_value=datetime(2026,12,15,9,0)
+        with ThreadPoolExecutor(2) as pool:
+            signals=list(pool.map(lambda _:self.call('ring'),range(2)))
+        self.assertEqual([s['officeCounts'] for s in signals if 'officeCounts' in s],[[0,1,1]])
+        for s in signals:
+            self.assertNotIn('office',s)
+            self.assertNotIn('견적서',json.dumps(s,ensure_ascii=False))
+            self.assertNotIn('비공개',json.dumps(s,ensure_ascii=False))
+        loaded=service.handle(self.path,dict(op='load'))
+        self.assertEqual(loaded['officeAlarm']['nextAt'],'2026-12-16T09:00')
+        self.assertNotIn('officeCounts',self.call('ring'))
+        self.assertTrue(self.call('later',requestId='postpone')['officeAlarm']['snoozed'])
+        clock.return_value=datetime(2026,12,15,9,29)
+        self.assertNotIn('officeCounts',self.call('ring'))
+        self.save('d',itemId='a',revision=1,choiceId='done')
+        clock.return_value=datetime(2026,12,15,9,30)
+        self.assertEqual(self.call('ring')['officeCounts'],[0,0,1])
+        self.call('later',requestId='postpone')
+        self.assertNotIn('officeCounts',self.call('ring'))
+        clock.return_value=datetime(2026,12,16,11,0)
+        self.assertEqual(self.call('ring')['officeCounts'],[0,0,2])
+        self.assertIsNone(self.call('mute',requestId='off')['officeAlarm'])
+        self.assertIsNone(service.handle(self.path,dict(op='load')).get('officeAlarm'))
+        self.ai.assert_not_called()
+
+    @patch('office_journal.local_time',return_value=datetime(2026,12,15,12))
+    def test_alarm_empty_day_is_quiet_and_profile_local(self,clock):
+        self.call('alarm',requestId='on',alarmTime='09:00')
+        result=self.call('ring')
+        self.assertNotIn('officeCounts',result)
+        self.assertEqual(result['officeAlarm']['nextAt'],'2026-12-16T09:00')
+        self.save('one',day='2026-12-14',choiceId='todo')
+        self.assertEqual(self.call('ring')['officeCounts'],[1,0,0])
+        lab = self.path/'adventure-lab'
+        fresh = service.handle(lab,dict(op='lab-open',sourceStore=str(self.path)),lab=True)
+        self.assertIsNone(fresh.get('officeAlarm'))
+        with self.assertRaises(ValueError):
+            self.call('ring',notebookId='wrong')
+        self.ai.assert_not_called()
+
+    @patch('office_journal.local_time')
+    def test_snoozed_reminder_expires_if_all_work_completed(self,clock):
+        clock.return_value=datetime(2026,12,15,9,10)
+        self.save(day='',choiceId='waiting')
+        self.call('alarm',requestId='set',alarmTime='09:00')
+        self.assertEqual(self.call('ring')['officeCounts'],[0,0,1])
+        self.call('later',requestId='later')
+        self.save('done',itemId='a',revision=1,choiceId='done')
+        clock.return_value=datetime(2026,12,15,9,40)
+        self.assertNotIn('officeCounts',self.call('ring'))
+        loaded=service.handle(self.path,dict(op='load'))['officeAlarm']
+        self.assertFalse(loaded['snoozed'])
+        self.assertEqual(loaded['nextAt'],'2026-12-16T09:00')
+        self.save('new',day='2026-12-15',choiceId='todo')
+        self.assertNotIn('officeCounts',self.call('ring'))
+
+    @patch('office_journal.local_time')
+    def test_alarm_at_midnight_and_retime_do_not_repeat(self,clock):
+        clock.return_value=datetime(2026,12,15,23,55)
+        self.save(day='2026-12-15',choiceId='todo')
+        self.call('alarm',requestId='set',alarmTime='23:00')
+        self.assertEqual(self.call('ring')['officeCounts'],[0,1,0])
+        self.call('later',requestId='later')
+        clock.return_value=datetime(2026,12,16,0,24)
+        self.assertNotIn('officeCounts',self.call('ring'))
+        clock.return_value=datetime(2026,12,16,0,25)
+        self.assertEqual(self.call('ring')['officeCounts'],[1,0,0])
+        self.call('alarm',requestId='retime',alarmTime='00:10')
+        self.assertNotIn('officeCounts',self.call('ring'))
+        self.assertEqual(self.call('list')['officeAlarm']['nextAt'],'2026-12-17T00:10')
 
     def test_week_boundary_reports_and_edits(self):
         with patch('office_journal.today',return_value=date(2026,12,11)):
@@ -74,11 +174,12 @@ class OfficeTests(unittest.TestCase):
 
     def test_reset_keeps_previous_log_in_archive_only(self):
         self.save()
+        self.call('alarm',requestId='on',alarmTime='09:00')
         reset = service.handle(self.path,dict(self.base,op='reset',expectedPhase='born'))
         with closing(sqlite3.connect(self.path/'backups'/reset['backupName'])) as archive:
             self.assertEqual(archive.execute('SELECT title FROM office_entries').fetchone()[0],'견적서 회신')
         with closing(sqlite3.connect(self.path/service.DB_NAME)) as live:
-            for table in ('office_entries','office_requests'):
+            for table in ('office_entries','office_requests','office_alarms'):
                 self.assertEqual(live.execute('SELECT count(*) FROM '+table).fetchone()[0],0)
         with self.assertRaises(ValueError):
             self.save('retry')

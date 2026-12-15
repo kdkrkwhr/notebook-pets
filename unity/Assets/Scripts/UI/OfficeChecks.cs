@@ -38,6 +38,9 @@ namespace NoteBuddy.UnityGame
 
         private async Task CheckOffice(string source,string language,bool resume)
         {
+            if (resume)
+                HudExpect(desk.alarm != null && desk.alarm.snoozed && desk.nextAlarm>DateTime.Now,
+                    "A snoozed reminder did not load on restart.");
             string waiting=OfficeLabel("수정 견적서 회신 확인","Follow up on the revised estimate");
             await PressHud("adventure.open");
             await PressHud("growth.work");
@@ -46,33 +49,54 @@ namespace NoteBuddy.UnityGame
             await ProbeUntil(()=>!desk.busy && desk.log!=null);
             if (resume)
             {
-                HudExpect(desk.log.entries.Length==4 && desk.log.report.Contains(waiting) &&
+                HudExpect(desk.log.entries.Length==5 && desk.log.report.Contains(waiting) &&
                     !desk.log.report.Contains("private-only"),"The work log did not reopen.");
+                HudExpect(desk.tab==OfficeSession.Today,"The notebook did not open on Today.");
+                await PressHud("office.today.2");
                 await PressHud("office.done.0");
                 await ProbeUntil(()=>!desk.busy);
                 HudExpect(Array.FindAll(desk.log.entries,r=>r.state=="done").Length==2,"Completion not recorded.");
+                HudExpect(!Array.Exists(desk.log.entries,e=>e.attention=="reply"),"Reply still needs attention.");
+                await PressHud("office.clock");
+                await PressHud("office.mute");
+                await ProbeUntil(()=>!desk.busy);
+                HudExpect(desk.alarm==null,"Unable to turn off reminders.");
                 return;
             }
+            HudExpect(desk.tab==OfficeSession.Today && desk.alarm==null,"Reminders should be off by default.");
             string[] titles={OfficeLabel("다음 주 제안서 초안 작성","Draft next week’s proposal"),waiting,
                 OfficeLabel("신규 고객 미팅 자료 전달","Sent the client presentation"),
-                OfficeLabel("다음 회의에서 예산 범위 논의","Discuss the budget at the next meeting")};
-            for (int i=0;i<4;i++)
+                OfficeLabel("다음 회의에서 예산 범위 논의","Discuss the budget at the next meeting"),
+                OfficeLabel("협력사 계약서 검토","Review the supplier agreement")};
+            for (int i=0;i<titles.Length;i++)
             {
                 await PressHud("office.add");
-                await PressHud("office.state."+i);
+                await PressHud("office.state."+(i%4));
                 if (i==0)
                 {
                     hudPendingFocus="office.input.title";
                     await ProbeUntil(()=>hudPendingFocus==null && textFocused);
                     HudExpect(Input.imeCompositionMode==IMECompositionMode.On,"Cannot compose Korean text in a title.");
                 }
+                if (i==0)
+                {
+                    await PressHud("office.due.tomorrow");
+                    HudExpect(desk.draft.due==OfficeDate(DateTime.Today.AddDays(1)),"Tomorrow shortcut failed.");
+                    await PressHud("office.due.today");
+                }
                 desk.draft.title=titles[i];
                 desk.draft.details="private-only";
-                if (i<2) desk.draft.due=DateTime.Today.AddDays(i+1).ToString("yyyy-MM-dd");
+                if (i==1) desk.draft.due="";
+                if (i==4) desk.draft.due=OfficeDate(DateTime.Today.AddDays(-1));
                 await PressHud("office.save");
                 await ProbeUntil(()=>!desk.busy);
                 HudExpect(desk.draft==null && desk.log.entries.Length==i+1, "Entry not saved: "+desk.notice);
             }
+            foreach (string kind in BriefingKinds)
+                HudExpect(Array.FindAll(desk.log.entries,e=>e.attention==kind).Length==1,"Bad briefing: "+kind);
+            await CaptureHud("today-"+language);
+            await PressHud("office.tab.0");
+            await ProbeUntil(()=>!desk.busy);
             await CaptureHud("entries-"+language);
             await PressHud("office.tab.2");
             await ProbeUntil(()=>!desk.busy);
@@ -83,7 +107,7 @@ namespace NoteBuddy.UnityGame
             HudExpect(desk.log.entries.Length==0,"This week leaked into the past.");
             await PressHud("office.day");
             await ProbeUntil(()=>!desk.busy);
-            HudExpect(desk.log.entries.Length==4,"Today’s report is incomplete.");
+            HudExpect(desk.log.entries.Length==5,"Today’s report is incomplete.");
             await PressHud("office.close");
             await PressHud("work.close");
             if (AdventureOpen) await PressHud("adventure.home");
@@ -105,9 +129,26 @@ namespace NoteBuddy.UnityGame
             desktop.OpenMenu();
             await PressHud("desktop.office");
             await ProbeUntil(()=>!desk.busy);
-            await PressHud("office.tab.0");
+            HudExpect(desk.tab==OfficeSession.Today && desk.log.entries.Length==5,"Desktop and home differ.");
+            await PressHud("office.clock");
+            await PressHud("office.time.0");
+            await CaptureHud("clock-"+language);
+            desk.alarmTime="00:00";
+            await PressHud("office.clock.save");
             await ProbeUntil(()=>!desk.busy);
-            HudExpect(desk.log.entries.Length==4,"The desktop and home notebooks differ.");
+            HudExpect(desk.alarm!=null && !desk.alarm.notified && !desk.alarmOpen,"Premature alert.");
+            await PressHud("office.close");
+            hudStep="silent desktop briefing";
+            await ProbeUntil(()=>desk.alarm.notified && desk.pendingCounts==null && bubble.Visible);
+            await Task.Delay(2450);
+            await CaptureHud("reminder-"+language);
+            await ProbeUntil(()=>!bubble.Visible);
+            desktop.OpenMenu();
+            await PressHud("desktop.office");
+            await ProbeUntil(()=>!desk.busy);
+            await PressHud("office.later");
+            await ProbeUntil(()=>!desk.busy);
+            HudExpect(desk.alarm.snoozed && desk.nextAlarm>DateTime.Now,"Reminder was not snoozed.");
             await PressHud("office.close");
             desktop.OpenMenu();
             await PressHud("desktop.return");

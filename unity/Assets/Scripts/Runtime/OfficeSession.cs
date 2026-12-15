@@ -7,7 +7,7 @@ namespace NoteBuddy.UnityGame
 {
     [Serializable] public sealed class OfficeEntry
     {
-        public string itemId, day, state, title, due, details;
+        public string itemId, day, state, title, due, details, attention;
         public int revision;
     }
 
@@ -18,10 +18,33 @@ namespace NoteBuddy.UnityGame
         public OfficeEntry[] entries;
     }
 
+    [Serializable] public sealed class OfficeAlarm
+    {
+        public string time, nextAt;
+        public bool notified, snoozed;
+    }
+
     internal sealed class OfficeSession
     {
         internal OfficeLog log;
-        internal int tab, filter = -1;
+        internal const int Today = 3;
+        internal int tab = Today, filter = -1, todayFilter = -1;
+        internal OfficeAlarm alarm;
+        internal DateTime nextAlarm;
+        internal bool alarmOpen, checking;
+        internal float nextTick;
+        internal string alarmTime;
+        internal int[] pendingCounts;
+        internal DateTime pendingDate;
+        internal void SetAlarm(OfficeAlarm value)
+        {
+            alarm = value;
+            if (value == null || !DateTime.TryParseExact(value.nextAt, "yyyy-MM-dd'T'HH:mm",
+                System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out nextAlarm))
+                nextAlarm = DateTime.MaxValue;
+            if (value == null || value.snoozed) pendingCounts = null;
+        }
+
         internal bool busy, reviewing, deleting;
         internal string notice = "", task = "", source = "", filename = "", answer = "";
         internal OfficeEntry draft;
@@ -54,10 +77,13 @@ namespace NoteBuddy.UnityGame
         {
             if (overlay) desktop.OpenOffice();
             else ShowAdventurePanel("office");
-            desk.reviewing = desk.deleting = false;
+            desk.reviewing = desk.deleting = desk.alarmOpen = false;
             if (!desk.busy && desk.draft == null)
-                _ = ReadOffice(desk.tab == 2 ? desk.log?.mode ?? "week" : "week",
-                               desk.tab == 2 ? desk.log?.offset ?? 0 : 0);
+            {
+                desk.tab = OfficeSession.Today;
+                desk.todayFilter = -1;
+                _ = ReadOffice();
+            }
         }
 
         private Task ReadOffice(string mode = "week", int offset = 0)
@@ -121,12 +147,21 @@ namespace NoteBuddy.UnityGame
                     return;
                 }
                 current.log = result.office;
+                current.SetAlarm(result.officeAlarm);
                 current.reportScroll = current.listScroll = Vector2.zero;
-                if (request.action != "list")
+                if (request.action == "alarm" || request.action == "mute" || request.action == "later")
+                {
+                    current.alarmOpen = false;
+                    current.notice = request.action == "mute" ? OfficeLabel("업무 알림을 껐어요.", "Reminders are off.") :
+                        request.action == "later" ? OfficeLabel("30분 뒤에 다시 확인할게요.", "I’ll check again in 30 minutes.") :
+                        OfficeLabel("매일 확인할 시각을 저장했어요.", "Daily reminder time saved.");
+                }
+                else if (request.action != "list")
                 {
                     current.deleting = false;
                     current.draft = null;
-                    current.tab = 0;
+                    current.todayFilter = -1;
+                    if (current.tab != OfficeSession.Today) current.tab = 0;
                     current.filter = -1;
                     current.notice = request.action == "delete" ? OfficeLabel("기록을 삭제했어요.", "Entry deleted.") :
                         OfficeLabel("이 공책에 저장했어요.", "Saved to this notebook.");
@@ -140,7 +175,7 @@ namespace NoteBuddy.UnityGame
         {
             if (desk.busy || !InteractionFree) return;
             desktop.OpenOffice();
-            desk.reviewing = false;
+            desk.reviewing = desk.alarmOpen = false;
             if (desk.draft == null) desk.tab = 1;
             if (desk.draft != null || desk.answer.Length > 0 || desk.source.Length > 0)
             {

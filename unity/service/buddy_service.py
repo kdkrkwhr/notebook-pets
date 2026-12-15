@@ -572,7 +572,7 @@ def lab_rebirth(db, req):
                 core = interaction_core(db, req)
                 element = core['processed_requests']['birth:' + draft_id]['result']['image']['element']
             for table in ('buddy_interactions', 'adventure_receipts', 'memory_quotes', 'buddy_work', 'buddy_work_refusals', 'buddy_specs',
-                          'office_entries', 'office_requests'):
+                          'office_entries', 'office_requests', 'office_alarms'):
                 if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
                     db.execute(f'DELETE FROM {table} WHERE draft_id=?', (draft_id,))
             db.execute('UPDATE companion SET core=NULL,zone=?,x=?,z=? WHERE slot=1', SPAWN)
@@ -698,6 +698,11 @@ def _handle(store, req, infer, chat, work, *, lab):
         previous = begin_request(db, op, pending, reset_journal)
         info = notebook_info(db)
         if op == 'load':
+            if previous['phase'] == 'born':
+                from office_journal import alarm_state, today
+                alarm = alarm_state(db,previous['draftId'],today())
+                if alarm:
+                    info['officeAlarm'] = alarm
             return dict(previous, settings=ai_settings(db), **info)
         if op in ('analyze', 'reset', 'refresh-design') and (req.get('notebookId') or '') != info['notebookId']:
             raise ValueError('새 공책이 열려 있습니다. 저장 상태를 다시 확인해 주세요.')

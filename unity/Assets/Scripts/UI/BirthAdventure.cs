@@ -36,6 +36,7 @@ namespace NoteBuddy.UnityGame
         private void Update()
         {
             AnimateWallet();
+            TickOfficeReminder();
             if (adventurePanel != "growth" && adventurePanel != "story" && adventurePanel != "routine") return;
             if (AdventureBusy || IsBusy || !InteractionFree || retryAdventure != null) return;
             var now = DateTime.UtcNow;

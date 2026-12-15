@@ -39,27 +39,31 @@ namespace NoteBuddy.UnityGame
             if (Action("office.close",new Rect(left+inner-76,y+13,76,34), overlay ? OfficeLabel("닫기","Close") : OfficeLabel("돌아가기","Back")))
             {
                 GUI.FocusControl(null);
-                desk.reviewing = desk.deleting = false;
+                desk.reviewing = desk.deleting = desk.alarmOpen = false;
                 if (overlay) desktop.ClosePanel(); else ShowAdventurePanel("work");
                 return;
             }
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && !desk.busy;
-            float tw = (inner-12)/3;
-            for (int i=0;i<3;i++)
+            float tw = (inner-18)/4;
+            for (int pos=0;pos<4;pos++)
             {
-                string label = i==0 ? OfficeLabel("기록","Entries") : i==1 ? OfficeLabel("업무 맡기기","Ask Buddy") : OfficeLabel("보고서","Reports");
-                if (Action("office.tab."+i,new Rect(left+i*(tw+6),y+60,tw,36),label,desk.draft==null,i==desk.tab) && desk.tab!=i)
+                int i = pos==0 ? OfficeSession.Today : pos-1;
+                string label = i==OfficeSession.Today ? OfficeLabel("오늘","Today") :
+                    i==0 ? OfficeLabel("기록","Entries") : i==1 ? OfficeLabel("업무 맡기기","Ask Buddy") : OfficeLabel("보고서","Reports");
+                if (Action("office.tab."+i,new Rect(left+pos*(tw+6),y+60,tw,36),label,desk.draft==null,i==desk.tab) && desk.tab!=i)
                 {
                     GUI.FocusControl(null);
                     desk.tab=i;
-                    desk.reviewing = false;
+                    desk.todayFilter=-1;
+                    desk.reviewing=desk.alarmOpen=false;
                     desk.notice="";
                     if (i!=1) _ = ReadOffice();
                 }
             }
             var area = new Rect(left,y+110,inner,height-157);
             if (desk.draft!=null) DrawOfficeEditor(area);
+            else if (desk.tab==OfficeSession.Today) DrawOfficeBriefing(area);
             else if (desk.tab==1) DrawOfficeRequest(area);
             else if (desk.tab==2) DrawOfficeReport(area);
             else DrawOfficeLog(area);
@@ -96,11 +100,19 @@ namespace NoteBuddy.UnityGame
             }
             y+=43;
             var matches=desk.filter<0 ? rows : Array.FindAll(rows, r=>r.state==OfficeStates[desk.filter]);
-            var viewport=new Rect(x,y,w,a.yMax-y);
+            DrawOfficeRows(new Rect(x,y,w,a.yMax-y),matches,week==0,false);
+        }
+
+        private void DrawOfficeRows(Rect viewport,OfficeEntry[] matches,bool editable,bool today)
+        {
+            float w=viewport.width;
             if (matches.Length==0)
             {
                 Frame(viewport,Line,Snow,6);
-                ink.Text(Inset(viewport,20),desk.filter>=0 ? OfficeLabel("해당하는 기록이 없어요.","No entries in this category.") :
+                ink.Text(Inset(viewport,20),today ? (desk.todayFilter>=0 ?
+                    OfficeLabel("이 항목은 모두 확인했어요.", "All clear in this category.") :
+                    OfficeLabel("오늘 확인할 마감과 회신이 없어요.\n다른 할 일은 기록에서 볼 수 있어요.",
+                                "No deadlines or follow-ups to check today.\nSee Entries for your other tasks.")) : desk.filter>=0 ? OfficeLabel("해당하는 기록이 없어요.","No entries in this category.") :
                     OfficeLabel("오늘 한 일을 한 줄로 남겨 보세요.\n끝내지 않은 일은 다음 주에도 보여요.",
                                 "Start with one line about today.\nOpen tasks carry over to next week."),
                     16,Dim,anchor:TextAnchor.MiddleCenter,wrap:true);
@@ -121,9 +133,10 @@ namespace NoteBuddy.UnityGame
                 Fill(new Rect(0,t+6,4,47),late ? Amber : open ? Green : Line);
                 ink.Text(new Rect(14,t+4,rowW-177,26),row.title,15,Ink,true,sansOnly:true);
                 string info=StateLabel(kind)+"   ·   "+(hasDue ?
-                    (late ? OfficeLabel("기한 지남  ","Overdue  ") : OfficeLabel("기한  ","Due  "))+row.due : row.day);
+                    (late ? OfficeLabel("기한 지남  ","Overdue  ") : OfficeLabel("기한  ","Due  "))+row.due :
+                    today ? OfficeLabel("기한 미지정","No due date") : row.day);
                 ink.Text(new Rect(14,t+29,rowW-170,24),info,13,late?Amber:Dim);
-                if (week==0 && open && Action("office.done."+i,new Rect(rowW-151,t+12,68,34),OfficeLabel("완료","Done")))
+                if (editable && open && Action("office.done."+i,new Rect(rowW-151,t+12,68,34),OfficeLabel("완료","Done")))
                     StoreOffice(row,done:true);
                 if (Action("office.edit."+i,new Rect(rowW-76,t+12,66,34),OfficeLabel("열기","Open")))
                     desk.Edit(row);
@@ -159,7 +172,13 @@ namespace NoteBuddy.UnityGame
             {
                 ink.Text(new Rect(x,y,96,34),OfficeLabel("기한 (선택)","Due date"),14,Ink,true);
                 item.due=OfficeLine("due",new Rect(x+98,y,148,35),item.due,10);
-                ink.Text(new Rect(x+259,y,w-260,34),"YYYY-MM-DD",14,Dim);
+                float quick=(w-260)/2;
+                if (Action("office.due.today",new Rect(x+254,y,quick,35),OfficeLabel("오늘","Today")))
+                    item.due=OfficeDate(DateTime.Today);
+                if (Action("office.due.tomorrow",new Rect(x+260+quick,y,quick,35),OfficeLabel("내일","Tomorrow")))
+                    item.due=OfficeDate(DateTime.Today.AddDays(1));
+                if (item.due.Length==0 && GUI.GetNameOfFocusedControl()!="office.input.due")
+                    ink.Text(new Rect(x+107,y,130,35),"YYYY-MM-DD",14,Dim);
                 y+=47;
             }
             ink.Text(new Rect(x,y,w,24),OfficeLabel("상세 메모 · 보고서에서 제외","Details · excluded from reports"),14,Dim);

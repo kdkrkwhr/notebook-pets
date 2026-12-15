@@ -6,7 +6,11 @@ Draw or upload a picture and raise your buddy in a 3D cottage or on your Windows
 
 [Download the latest public Windows installer](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [SHA-256 checksum](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256) · [All releases](https://github.com/kdkrkwhr/notebook-pets/releases)
 
-**Work log · 0.10.0 preview**  Right-click your desktop buddy and choose **Work log**. In the hideout, open **Journal → Buddy Work → Work log**. Add tasks, follow-ups, completed work or notes. Copy a daily or weekly report from **Reports**. Drop one local document onto the desktop buddy to review its text. In AI mode, check the request and reference text before sending. [Entries](unity/Captures/office/entries-en.png) · [Weekly report](unity/Captures/office/weekly-en.png)
+**Work log · 0.10.0 preview**  Right-click your desktop buddy and choose **Work log**. In the hideout, open **Journal → Buddy Work → Work log**. **Today** lists overdue tasks, deadlines and follow-ups. Choose **Reminder** for a silent daily count while the app is running.
+
+Track tasks and replies in **Entries**. Copy a daily or weekly report from **Reports**. Drop one local document onto your desktop buddy to preview its text. In AI mode, review the request and reference text before sending.
+
+[Today](unity/Captures/office/today-en.png) · [Reminder settings](unity/Captures/office/clock-en.png) · [Entries](unity/Captures/office/entries-en.png) · [Weekly report](unity/Captures/office/weekly-en.png)
 
 **Fine-tune your buddy before birth** · Select **Compare** to turn the figure beside your picture. Open **Adjust basic design** or **Adjust AI design** to change eye size, build, head, back, tail, markings and colors. **Back to Drawing** lets you change the picture. Adjustments run locally and save when you welcome the buddy. Existing companions keep their appearance and progress.
 

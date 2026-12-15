@@ -171,6 +171,7 @@ namespace NoteBuddy.UnityGame
                 if (reply.phase == "born")
                 {
                     CloseBirthPreview();
+                    desk.SetAlarm(reply.officeAlarm);
                     lastOp = "load";
                     if (world == null)
                     {

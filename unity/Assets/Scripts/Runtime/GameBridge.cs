@@ -18,7 +18,7 @@ namespace NoteBuddy.UnityGame
         public string workId, mode, rating, jobId, feedback, resident;
         public string workspacePath, specSavePath, specId, specMarkdown;
         public string approvalId, resolvedCli;
-        public string fileData, extension, details;
+        public string fileData, extension, details, alarmTime;
         public int offset;
         public bool approved;
         public int cellX, cellZ, rotation, revision;
@@ -79,6 +79,8 @@ namespace NoteBuddy.UnityGame
         public bool basicReply;
         public string connectionStatus;
         public OfficeLog office;
+        public OfficeAlarm officeAlarm;
+        public int[] officeCounts;
         public string officeText;
         public bool officeTruncated;
         public string line;

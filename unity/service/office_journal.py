@@ -1,5 +1,5 @@
 """The personal work log. Only explicit saves become notebook entries."""
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from hashlib import sha256
 import json
 from buddy_work import check_id, valid_text, local
@@ -8,8 +8,12 @@ from buddy_locale import language
 STATES = ('todo', 'waiting', 'done', 'note')
 
 
+def local_time():
+    return datetime.now()
+
+
 def today():
-    return date.today()
+    return local_time().date()
 
 
 def ensure(db):
@@ -22,6 +26,86 @@ def ensure(db):
     db.execute("""CREATE TABLE IF NOT EXISTS office_requests(
         draft_id TEXT NOT NULL REFERENCES drawings(id) ON DELETE CASCADE,
         request TEXT NOT NULL, signature TEXT NOT NULL, PRIMARY KEY(draft_id,request))""")
+
+    db.execute("""CREATE TABLE IF NOT EXISTS office_alarms(
+        draft_id TEXT PRIMARY KEY REFERENCES drawings(id) ON DELETE CASCADE,
+        clock TEXT NOT NULL, delivered TEXT NOT NULL, snooze TEXT NOT NULL)""")
+
+
+def attention(state, due, day):
+    if state == 'waiting' and due <= day:  # Undated follow-ups stay on the daily list.
+        return 'reply'
+    if state == 'todo' and due and due <= day:
+        return 'late' if due < day else 'today'
+    return ''
+
+
+def alarm_state(db, draft, now):
+    # Opening an existing notebook must not create tables or read personal entries.
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='office_alarms'").fetchone():
+        return None
+    row = db.execute('SELECT clock,delivered,snooze FROM office_alarms WHERE draft_id=?',(draft,)).fetchone()
+    if not row or not row['clock']:
+        return None
+    day = now.isoformat()
+    delivered = row['delivered'] >= day
+    snooze = row['snooze']
+    # A postponed reminder supersedes the normal one even if it crosses midnight.
+    snoozed = bool(snooze and snooze[:10] >= day)
+    scheduled = (now + timedelta(days=int(delivered))).isoformat() + 'T' + row['clock']
+    return dict(time=row['clock'], nextAt=snooze if snoozed else scheduled,
+                notified=delivered, snoozed=snoozed)
+
+
+def change_alarm(db, req):
+    draft, action = req['draftId'], req['action']
+    clock = req.get('alarmTime') if action == 'alarm' else ''
+    if not claim(db,req,[action,clock]):
+        return
+    if action == 'later':
+        now = local_time()
+        alarm = alarm_state(db,draft,now.date())
+        if not alarm or not alarm['notified'] or alarm['snoozed']:
+            raise ValueError(local('오늘 받은 알림만 미룰 수 있어요.', 'You can snooze a reminder you received today.'))
+        until = (now + timedelta(minutes=30)).isoformat(timespec='minutes')
+        db.execute('UPDATE office_alarms SET snooze=? WHERE draft_id=?',(until,draft))
+        return
+    if action == 'alarm':
+        try:
+            if datetime.strptime(clock,'%H:%M').strftime('%H:%M') != clock:
+                raise ValueError
+        except (TypeError,ValueError):
+            raise ValueError(local('시각을 09:30처럼 24시간제로 입력해 주세요.', 'Use a 24-hour time such as 09:30.')) from None
+    # Changing the time or briefly muting reminders never replays a delivered alert.
+    db.execute("""INSERT INTO office_alarms VALUES(?,?,'','')
+        ON CONFLICT(draft_id) DO UPDATE SET clock=excluded.clock,snooze=''""",(draft,clock))
+
+
+def ring(db,draft):
+    now = local_time()
+    alarm = alarm_state(db,draft,now.date())
+    if not alarm or alarm['nextAt'] > now.isoformat(timespec='minutes'):
+        return dict(ok=True,officeAlarm=alarm)
+    # Claim once in the same writer transaction as the fresh revision check.
+    # No titles, details or documents leave the notebook for a background alert.
+    day = now.date().isoformat()
+    rows = db.execute("""WITH latest AS (
+        SELECT state,due,row_number() OVER(PARTITION BY entry ORDER BY revision DESC) n
+        FROM office_entries WHERE draft_id=? AND edited<=?)
+        SELECT state,due FROM latest WHERE n=1 AND state IN ('todo','waiting')""",(draft,day))
+    categories = [attention(r['state'],r['due'],day) for r in rows]
+    counts = [categories.count(key) for key in ('late','today','reply')]
+    if not any(counts):
+        if alarm['snoozed']:
+            # Consume the one-off delay even if the last task was completed in the meantime.
+            db.execute("UPDATE office_alarms SET snooze='' WHERE draft_id=?",(draft,))
+            alarm = alarm_state(db,draft,now.date())
+        # Avoid polling on a quiet day. An edit can still introduce a due task.
+        if alarm['nextAt'] <= now.isoformat(timespec='minutes'):
+            alarm['nextAt'] = (now.date()+timedelta(days=1)).isoformat()+'T'+alarm['time']
+        return dict(ok=True,officeAlarm=alarm)
+    db.execute("UPDATE office_alarms SET delivered=?,snooze='' WHERE draft_id=?",(day,draft))
+    return dict(ok=True,officeAlarm=alarm_state(db,draft,now.date()),officeCounts=counts)
 
 
 def period(mode, offset, now):
@@ -46,7 +130,8 @@ def view(db, draft, mode, offset, now):
         WHERE n=1 AND (day>=? OR state IN ('todo','waiting'))
         ORDER BY state IN ('done','note'), due='', due, day DESC, title, entry""",
         (draft, last, first))
-    entries = [dict(row) for row in rows]
+    day = now.isoformat()
+    entries = [dict(row,attention=attention(row['state'],row['due'],day) if not offset else '') for row in rows]
     caption = first if mode == 'day' else first + ' – ' + last
     header = local('일일 업무보고', 'Daily report') if mode == 'day' else local('주간 업무보고', 'Weekly report')
     lines = [header + '  ' + caption]
@@ -145,11 +230,17 @@ def interact(db, req, current, settings, perform):
     ensure(db)
     if action == 'assist':
         return assist(db,req,settings,perform,current)
-    now = today()
-    if action in ('save','delete'):
-        edit(db,req,now)
-    elif action != 'list':
-        raise ValueError(local('업무 메뉴를 다시 열어 주세요.', 'Reopen the work log.'))
-    result = view(db,req['draftId'],req.get('mode') or 'week',req.get('offset',0),now)
+    if action == 'ring':
+        result = ring(db,req['draftId'])
+    else:
+        now = today()
+        if action in ('save','delete'):
+            edit(db,req,now)
+        elif action in ('alarm','mute','later'):
+            change_alarm(db,req)
+        elif action != 'list':
+            raise ValueError(local('업무 메뉴를 다시 열어 주세요.', 'Reopen the work log.'))
+        result = view(db,req['draftId'],req.get('mode') or 'week',req.get('offset',0),now)
+        result['officeAlarm'] = alarm_state(db,req['draftId'],now)
     db.commit()
     return result
