@@ -7,7 +7,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from test_specforge import SPEC, SpecFixture, link_dir
+from test_specforge import SPEC, SpecFixture, link_dir, service
 import vision_cli
 
 TEST = """import unittest
@@ -203,6 +203,11 @@ else:
             both.wait()
             try:
                 return self.call(dict(req, requestId='parallel-' + str(i)))
+            except service.GameError as exc:
+                # The second dispatch can hit the shared two-second work lock
+                # before it gets to the consumed-approval check.
+                self.assertEqual(exc.code, 'busy')
+                return {}
             except (ValueError, OSError):
                 return {}
         with ThreadPoolExecutor(max_workers=2) as pool:

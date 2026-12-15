@@ -571,7 +571,8 @@ def lab_rebirth(db, req):
             if current['phase'] == 'born':
                 core = interaction_core(db, req)
                 element = core['processed_requests']['birth:' + draft_id]['result']['image']['element']
-            for table in ('buddy_interactions', 'adventure_receipts', 'memory_quotes', 'buddy_work', 'buddy_work_refusals', 'buddy_specs'):
+            for table in ('buddy_interactions', 'adventure_receipts', 'memory_quotes', 'buddy_work', 'buddy_work_refusals', 'buddy_specs',
+                          'office_entries', 'office_requests', 'office_alarms'):
                 if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
                     db.execute(f'DELETE FROM {table} WHERE draft_id=?', (draft_id,))
             db.execute('UPDATE companion SET core=NULL,zone=?,x=?,z=? WHERE slot=1', SPAWN)
@@ -628,6 +629,9 @@ def _handle(store, req, infer, chat, work, *, lab):
             raise ValueError('실험 모드에서 실험용 공책을 열어 주세요.')
         buddy_lab.open_profile(store, req.get('sourceStore'), DB_NAME, APPLICATION_ID, initialize, seed_lab, snapshot)
         op = 'load'
+    if op == 'office-preview':
+        from office_preview import preview
+        return preview(req)
     if op == 'prepare-image':
         return dict(ok=True, image=prepare_upload(req.get('image')))
     if op == 'check-ai':
@@ -638,7 +642,7 @@ def _handle(store, req, infer, chat, work, *, lab):
             raise ValueError('설치된 CLI의 전체 파일 경로를 입력하거나 자동 탐색을 위해 비워 주세요.')
         return vision_cli.connection_status(provider, path)
     if op not in ('load', 'analyze', 'birth', 'position', 'set-ai', 'set-spec-folders', 'reset', 'care', 'chat',
-                  'adventure', 'memories', 'housing', 'refresh-design', 'work'):
+                  'adventure', 'memories', 'housing', 'refresh-design', 'work', 'office'):
         raise ValueError('알 수 없는 게임 요청입니다.')
     buddy_lab.check_path(store, DB_NAME, lab)
     store.mkdir(parents=True, exist_ok=True)
@@ -658,6 +662,12 @@ def _handle(store, req, infer, chat, work, *, lab):
         if op == 'set-spec-folders':
             return buddy_specs.set_folders(db, req, store.resolve(), lambda: notebook_info(db)['notebookId'],
                                            lambda: ai_settings(db))
+        if op == 'office':
+            from office_journal import interact
+            from vision_cli import perform_work
+            lock = store_lock(store / 'work', timeout=2) if req.get('action') == 'assist' else nullcontext()
+            with lock:
+                return interact(db, req, lambda: interaction_core(db, req), lambda: ai_settings(db), work or perform_work)
         if op == 'work':
             from vision_cli import perform_work
             lock = (store_lock(store / 'work', timeout=2)
@@ -688,6 +698,11 @@ def _handle(store, req, infer, chat, work, *, lab):
         previous = begin_request(db, op, pending, reset_journal)
         info = notebook_info(db)
         if op == 'load':
+            if previous['phase'] == 'born':
+                from office_journal import alarm_state, today
+                alarm = alarm_state(db,previous['draftId'],today())
+                if alarm:
+                    info['officeAlarm'] = alarm
             return dict(previous, settings=ai_settings(db), **info)
         if op in ('analyze', 'reset', 'refresh-design') and (req.get('notebookId') or '') != info['notebookId']:
             raise ValueError('새 공책이 열려 있습니다. 저장 상태를 다시 확인해 주세요.')

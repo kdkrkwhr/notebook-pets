@@ -11,6 +11,8 @@ Windows 플레이어는 `BuddyService.exe --store "<개인 저장 폴더>"`를 �
 | `set-ai` | `provider`, `cliPath`, `model` | 선택한 도구를 활성화합니다. `mode: basic`만 보내면 도구별 경로와 모델을 보존하고 기본 모드로 돌아갑니다. 빈 경로는 자동 탐색, 빈 모델은 CLI 기본값을 사용합니다. |
 | `check-ai` | `provider`, `cliPath`, `model` | `connectionStatus`로 ready, missing, signed-out, error 중 하나를 반환합니다. 그림 전송이나 설정 저장은 발생하지 않습니다. |
 | `set-spec-folders` | `notebookId`, `workspacePath`, `specSavePath` | 공책별 개발 폴더를 확인하고 기록합니다. 빈 저장 경로는 `{workspacePath}/.specs`를 뜻합니다. |
+| `office-preview` | `extension`, `fileData` | 선택한 파일 한 개의 바이트를 Base64로 받아 텍스트만 반환합니다. 경로, AI, 공책을 사용하지 않습니다. |
+| `office` | `notebookId`, `draftId`, `action` | `list`, `save`, `delete`, `assist`를 처리합니다. 쓰기에는 `requestId`, 기존 항목에는 `itemId`와 `revision`, AI에는 `approved` 및 일치하는 `provider`가 필요합니다. |
 | `work` | `notebookId`, `draftId`, `action` 및 작업별 필드 | [글쓰기 의뢰](#buddy-work) 또는 [개발 지시서](#specforge)의 상태를 읽거나 해당 작업을 요청합니다. |
 | `analyze` | `image`, `notebookId` | 기본 모드에서는 로컬 매퍼가, AI 모드에서는 선택한 CLI가 도안을 제안합니다. 신규 AI 분석 실패 시 로컬 매퍼를 사용합니다. 같은 공책의 같은 그림은 저장한 도안을 다시 엽니다. |
 | `refresh-design` | `draftId`, `notebookId` | 명시적으로 선택한 미확정 기록의 원본으로 새 도안을 만듭니다. AI 다시 그리기에 실패하면 기존 도안을 보존합니다. 성공한 결과는 로컬에서 재사용합니다. |
@@ -127,6 +129,14 @@ $env:BUDDY_SERVICE_TEST_EXE = (Resolve-Path .local/buddy-service/BuddyService.ex
 테스트는 임시 저장소와 합성 모델 응답을 사용합니다. 빌드 출력의 `BuddyService.exe`와 `BuddyRuntime/`을 함께 `StreamingAssets/`로 복사합니다. 런타임 폴더에는 공용 Python 게임 엔진, 탄생 어댑터, 종족·속성 데이터 및 이미지 템플릿이 들어 있습니다. 플레이어의 설치 파일에는 별도 Python 환경이 필요하지 않습니다.
 
 The `likeness` object records posture, face depth, fringe, whiskers, and separate iris, detail and marking pigments from the active vision model. New analyses require the complete profile. Loading an older notebook keeps its saved figure. An unfinished older draft can request the profile using the original image.
+
+## 업무 노트 검사
+
+`python -m unittest discover -s unity/service/tests -p test_office.py`로 날짜 경계, 중복 저장, 공책 격리, 전송 승인 및 미리보기를 확인합니다. Windows에서 빌드 의존성과 pywin32를 설치한 환경에서 `python -B -X utf8 unity/Tools/Smoke-Office.py --player "<player.exe>" --out "<captures>"`를 실행하면 별도 데스크톱과 테스트 공책에서 두 언어의 오늘 목록, 마감·회신 알림, 30분 뒤 다시 알림과 재실행, 알림 끄기, 업무 기록, Windows 파일 놓기 메시지 및 보고서를 검사합니다. 테스트용 자료만 생성하며 외부 AI를 호출하지 않습니다.
+
+회의록 검사는 `office_tasks.py`의 한국어·영어 날짜 처리와 선택 등록을 다룹니다. `office/extract`는 원문을 저장하지 않고 후보만 반환합니다. `office/import-tasks`는 선택된 제목·기한·상태와 명시적인 승인만 받습니다. 공책의 최신 상태를 다시 확인하며 요청 한 건을 같은 트랜잭션에서 처리합니다. 입력 검증이 실패하면 전체 등록을 취소합니다. 설치판에서는 취소, 페이지 이동, 잘못된 날짜 수정, 선택 등록, 중복과 보고서 반영을 두 언어로 확인합니다.
+
+알림은 공책의 `office_alarms`에 저장합니다. PC 현지 시각을 기준으로 하며 일반 공책에서 실험 공책으로 복사하지 않습니다. 플레이어는 다음 확인 시각이 됐을 때만 로컬 서비스에 `office/ring`을 요청합니다. 서비스는 최신 수정본을 읽고 SQLite 트랜잭션 한 번으로 오늘의 알림을 처리합니다. 백그라운드 응답에는 설정과 기한이 지난 할 일, 오늘 기한인 할 일, 확인할 회신의 건수만 들어갑니다. AI는 사용하지 않습니다.
 
 ## SpecForge
 

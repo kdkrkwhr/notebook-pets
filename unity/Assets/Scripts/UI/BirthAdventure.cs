@@ -36,6 +36,7 @@ namespace NoteBuddy.UnityGame
         private void Update()
         {
             AnimateWallet();
+            TickOfficeReminder();
             if (adventurePanel != "growth" && adventurePanel != "story" && adventurePanel != "routine") return;
             if (AdventureBusy || IsBusy || !InteractionFree || retryAdventure != null) return;
             var now = DateTime.UtcNow;
@@ -260,6 +261,7 @@ namespace NoteBuddy.UnityGame
                 case "memories": DrawMemoryNotebook(); return;
                 case "evolution": DrawEvolutionPanel(); return;
                 case "album": DrawGrowthAlbum(); return;
+                case "office": DrawOffice(false); return;
                 case "work": DrawBuddyWork(); return;
                 case "catalog": DrawItemCatalog(); return;
                 case "story": DrawWalkStoryModal(); return;

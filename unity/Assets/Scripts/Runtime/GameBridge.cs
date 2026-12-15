@@ -18,6 +18,9 @@ namespace NoteBuddy.UnityGame
         public string workId, mode, rating, jobId, feedback, resident;
         public string workspacePath, specSavePath, specId, specMarkdown;
         public string approvalId, resolvedCli;
+        public string fileData, extension, details, alarmTime;
+        public OfficeTaskInput[] officeItems;
+        public int offset;
         public bool approved;
         public int cellX, cellZ, rotation, revision;
         public int stage;
@@ -76,6 +79,13 @@ namespace NoteBuddy.UnityGame
         public int mapperVersion;
         public bool basicReply;
         public string connectionStatus;
+        public OfficeLog office;
+        public OfficeTaskSuggestion[] officeCandidates;
+        public int officeAdded;
+        public OfficeAlarm officeAlarm;
+        public int[] officeCounts;
+        public string officeText;
+        public bool officeTruncated;
         public string line;
         public string error, phase, name, species, element, recipeJson, image, zone, draftId, notebookId, backupName;
         public float x, z;
@@ -146,6 +156,7 @@ namespace NoteBuddy.UnityGame
             request.language = GameLanguage.Code;
             var json = JsonUtility.ToJson(request);
             int timeout = request.op == "analyze" || request.op == "refresh-design" || request.op == "chat" ||
+                (request.op == "office" && request.action == "assist") ||
                 (request.op == "work" && (request.action == "run" || request.action == "generate_spec" ||
                     request.action == "execute_spec")) ? 360000 : 90000;
             var result = await Task.Run(() => Invoke(json, timeout));

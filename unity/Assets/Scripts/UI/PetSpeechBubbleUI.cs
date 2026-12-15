@@ -75,15 +75,19 @@ namespace NoteBuddy.UnityGame
             Refresh();
         }
 
-        public void Say(string line)
+        public void Say(string line) => Speak(line, true);
+
+        internal void Remind(string line) => Speak(line, false);
+
+        private void Speak(string line, bool sound)
         {
             bool alreadyVisible = Visible;
             Dismiss();
             if (string.IsNullOrWhiteSpace(line)) return;
             Spoke?.Invoke();
-            if (!alreadyVisible) AtelierAudio.Current?.Bubble();
+            if (sound && !alreadyVisible) AtelierAudio.Current?.Bubble();
             message = line.Trim().Replace("\r\n", "\n").Replace('\r', '\n').Normalize();
-            AtelierAudio.Current?.Babble(message.EndsWith("?", StringComparison.Ordinal));
+            if (sound) AtelierAudio.Current?.Babble(message.EndsWith("?", StringComparison.Ordinal));
             elements = StringInfo.ParseCombiningCharacters(message);
             Refresh();
         }

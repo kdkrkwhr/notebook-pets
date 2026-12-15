@@ -8,6 +8,8 @@ namespace NoteBuddy.UnityGame
         public bool Active { get; private set; }
         public bool MenuOpen { get; private set; }
         public bool ChatOpen { get; private set; }
+        public bool OfficeOpen { get; private set; }
+        public event Action<string> DocumentDropped;
         public Vector2 Foot { get; private set; }
         public event Action PetClicked;
         public event Action Returned;
@@ -54,7 +56,10 @@ namespace NoteBuddy.UnityGame
 
         // The UI supplies its actual client rectangle, in Unity bottom-left pixels.
         public void SetPanel(Rect rect) => panel = rect;
-        public void ClosePanel() { MenuOpen = ChatOpen = false; panel = Rect.zero; }
+        internal bool PanelContains(Vector2 point) => panel.Contains(point);
+        public void ClosePanel() { MenuOpen = ChatOpen = OfficeOpen = false; panel = Rect.zero; }
+        internal void OpenMenu() { ClosePanel(); MenuOpen = true; }
+        public void OpenOffice() { ClosePanel(); OfficeOpen = true; }
         public void OpenChat() { MenuOpen = false; ChatOpen = true; panel = Rect.zero; }
 
         private void Update()
@@ -62,7 +67,7 @@ namespace NoteBuddy.UnityGame
             if (!Active || world == null) return;
             Vector2 cursor = window.CursorPixel;
             bool hit = world.PetUnderScreenPoint(cursor);
-            bool overPanel = (MenuOpen || ChatOpen) && panel.Contains(cursor);
+            bool overPanel = (MenuOpen || ChatOpen || OfficeOpen) && panel.Contains(cursor);
             try
             {
                 window.Refresh();
@@ -74,16 +79,22 @@ namespace NoteBuddy.UnityGame
                 WindowFailed?.Invoke(ex.Message);
                 return;
             }
+            if (window.TryReceive(out var path, out var point) && !world.InteractionBusy &&
+                (world.PetUnderScreenPoint(point) || (OfficeOpen && panel.Contains(point))))
+            {
+                DocumentDropped?.Invoke(path);
+                return;
+            }
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (MenuOpen || ChatOpen) ClosePanel();
+                if (MenuOpen || ChatOpen || OfficeOpen) ClosePanel();
                 else if (!world.InteractionBusy) Leave();
                 return;
             }
             if (Input.GetMouseButtonDown(1) && hit && !pressed)
             {
                 if (MenuOpen) ClosePanel();
-                else { ChatOpen = false; MenuOpen = true; panel = Rect.zero; }
+                else OpenMenu();
             }
             if (Input.GetMouseButtonDown(0) && hit && !overPanel && !world.InteractionBusy)
             {
@@ -107,7 +118,7 @@ namespace NoteBuddy.UnityGame
                     if (pet) PetClicked?.Invoke();
                 }
             }
-            else if (!MenuOpen && !ChatOpen && !hit && !interacting() && Time.unscaledTime >= restUntil)
+            else if (!MenuOpen && !ChatOpen && !OfficeOpen && !hit && !interacting() && Time.unscaledTime >= restUntil)
             {
                 float pace = Mathf.Clamp(Screen.height * .052f, 30, 76);
                 Vector2 next = Foot + Vector2.right * (direction * pace * dt);

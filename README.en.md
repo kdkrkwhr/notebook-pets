@@ -2,9 +2,15 @@
 
 [Read the full English game guide](README.md) · [한국어](README.ko.md)
 
-Draw or upload a picture and raise your buddy in a 3D cottage or on your Windows desktop. Version 0.9.0 starts new notebooks in Basic Mode. You can also connect a signed-in Claude Code or Codex CLI to design a figure from your picture. The game saves the drawing and 3D design locally and supports English and Korean.
+Draw or upload a picture and raise your buddy in a 3D cottage or on your Windows desktop. Version 0.10.0 starts new notebooks in Basic Mode. You can also connect a signed-in Claude Code or Codex CLI to design a figure from your picture. The game saves the drawing and 3D design locally and supports English and Korean.
 
 [Download the latest public Windows installer](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [SHA-256 checksum](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256) · [All releases](https://github.com/kdkrkwhr/notebook-pets/releases)
+
+**Work log · 0.10.0**  Right-click your desktop buddy and choose **Work log**. In the hideout, open **Journal → Buddy Work → Work log**. **Today** lists overdue tasks, deadlines and follow-ups. Choose **Reminder** for a silent daily count while the app is running.
+
+Drop meeting notes onto your desktop buddy or paste them into the reference box in **Ask Buddy**. Choose **Find tasks** to review suggested titles and dates locally. Add only the items you select. Copy daily and weekly updates from **Reports**. Sending text for an AI draft requires separate confirmation.
+
+[Meeting notes](unity/Captures/office/meeting-en.png) · [Today](unity/Captures/office/today-en.png) · [Reminder settings](unity/Captures/office/clock-en.png) · [Entries](unity/Captures/office/entries-en.png) · [Weekly report](unity/Captures/office/weekly-en.png)
 
 **Fine-tune your buddy before birth** · Select **Compare** to turn the figure beside your picture. Open **Adjust basic design** or **Adjust AI design** to change eye size, build, head, back, tail, markings and colors. **Back to Drawing** lets you change the picture. Adjustments run locally and save when you welcome the buddy. Existing companions keep their appearance and progress.
 
