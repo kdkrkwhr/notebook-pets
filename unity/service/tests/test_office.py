@@ -137,6 +137,70 @@ class OfficeTests(unittest.TestCase):
         self.assertNotIn('officeCounts',self.call('ring'))
         self.assertEqual(self.call('list')['officeAlarm']['nextAt'],'2026-12-17T00:10')
 
+    @patch('office_journal.today',return_value=date(2026,12,31))
+    def test_meeting_preview_only_then_explicit_selected_tasks(self,_):
+        source = ('회의록 2026-12-31\n참석자 김 대리\n결정 사항: 봄에 출시\n'
+                  '할 일: 견적서 보내기 (내일까지)\n- [ ] 제안서 수정 기한 2027.01.04\n'
+                  '- [x] 이미 완료\n회신 대기: 거래처 납기 확인\n기타: 기밀 검토')
+        result = self.call('extract',details=source)
+        items = result['officeCandidates']
+        self.assertEqual([(e['title'],e['due'],e['state']) for e in items],[
+            ('견적서 보내기','2027-01-01','todo'),('제안서 수정','2027-01-04','todo'),
+            ('거래처 납기 확인','','waiting')])
+        self.assertEqual(self.call('list')['office']['entries'],[])
+        chosen = [dict(title=e['title'],due=e['due'],state=e['state']) for e in (items[0],items[2])]
+        chosen[1].update(title='납기 회신 확인',due='2026-12-31')
+        payload = dict(requestId='accept',officeItems=chosen,approved=True)
+        with self.assertRaises(ValueError):
+            self.call('import-tasks',**{**payload,'approved':False})
+        saved = self.call('import-tasks',**payload)
+        self.assertEqual(saved['officeAdded'],2)
+        self.assertEqual({e['title'] for e in saved['office']['entries']},{'견적서 보내기','납기 회신 확인'})
+        self.assertNotIn('기밀',str(saved))
+        self.assertNotIn('제안서',str(saved))
+        self.assertEqual(self.call('import-tasks',**payload)['officeAdded'],0)
+        self.assertEqual(self.call('import-tasks',**{**payload,'requestId':'again'})['officeAdded'],0)
+        self.assertTrue(self.call('extract',details=source)['officeCandidates'][0]['duplicate'])
+        with self.assertRaises(ValueError):
+            self.call('import-tasks',**{**payload,'officeItems':chosen[:1]})
+        self.assertEqual(len(self.call('list')['office']['entries']),2)
+        self.ai.assert_not_called()
+
+    @patch('office_journal.today',return_value=date(2026,12,14))
+    def test_meeting_dates_sections_and_limits(self,_):
+        text=('## Action items\n- Send slides by tomorrow\n- Review budget (due 2026-12-18)\n'
+              '- Send slides by tomorrow\n- [x] Finished work\n## Decisions\n- No meeting\n'
+              'TODO: Ambiguous 2026-12-15 to 2026-12-16\nTODO: Invalid 2026-02-30\n'
+              'Waiting for: Quote from vendor\n- [ ] 자료 전달 다음 주 수요일까지')
+        rows=self.call('extract',details=text)['officeCandidates']
+        self.assertEqual([(r['title'],r['due']) for r in rows[:2]],
+                         [('Send slides','2026-12-15'),('Review budget','2026-12-18')])
+        self.assertEqual(len(rows),6)
+        self.assertTrue(all(not r['due'] for r in rows[2:5]))
+        self.assertEqual(rows[4]['state'],'waiting')
+        self.assertEqual(rows[-1]['due'],'2026-12-23')
+        many=self.call('extract',details='\n'.join('TODO: task '+str(i) for i in range(55)))
+        self.assertTrue(many['officeTruncated'])
+        self.assertEqual(len(many['officeCandidates']),40)
+        self.assertFalse(self.call('extract',details='Meeting notes\n- Attendees\nNo changes.')['officeCandidates'])
+        with self.assertRaises(ValueError):
+            self.call('extract',details='a'*16001)
+        self.ai.assert_not_called()
+
+    def test_meeting_atomic_validation_and_concurrent_import(self):
+        entry=dict(title='Sign off',due='2026-12-20',state='todo')
+        for change in (dict(due='2026-02-30'),dict(state='done'),dict(title=''),dict(title='a'*181)):
+            with self.assertRaises(ValueError):
+                self.call('import-tasks',approved=True,requestId='invalid',officeItems=[entry,{**entry,**change}])
+            self.assertFalse(self.call('list')['office']['entries'])
+        def submit(rid):
+            return self.call('import-tasks',approved=True,requestId=rid,officeItems=[entry,entry])['officeAdded']
+        with ThreadPoolExecutor(2) as pool:
+            self.assertEqual(sum(pool.map(submit,['a','b'])),1)
+        row=self.call('list')['office']['entries'][0]
+        self.save('closed',itemId=row['itemId'],revision=1,choiceId='done',message=row['title'])
+        self.assertEqual(submit('new'),1)
+
     def test_week_boundary_reports_and_edits(self):
         with patch('office_journal.today',return_value=date(2026,12,11)):
             self.assertEqual(self.save()['entries'][0]['revision'],1)

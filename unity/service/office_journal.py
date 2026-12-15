@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 from buddy_work import check_id, valid_text, local
 from buddy_locale import language
+import office_tasks
 
 STATES = ('todo', 'waiting', 'done', 'note')
 
@@ -163,6 +164,43 @@ def claim(db, req, payload):
     return True
 
 
+def validate_entry(state,title,due,details):
+    if state not in STATES or not valid_text(title,180) or (details and not valid_text(details,8000)):
+        raise ValueError(local('제목과 내용을 확인해 주세요.', 'Check the title and details.'))
+    if due:
+        try:
+            if date.fromisoformat(due).isoformat() != due:
+                raise ValueError
+        except (ValueError,TypeError):
+            raise ValueError(local('기한은 2026-12-31 형식으로 입력해 주세요.', 'Use YYYY-MM-DD for the due date.')) from None
+
+
+def import_tasks(db,req,now):
+    tasks=req.get('officeItems')
+    if req.get('approved') is not True or not isinstance(tasks,list) or not 1<=len(tasks)<=office_tasks.MAX_TASKS:
+        raise ValueError(local('확인한 항목을 선택해 주세요.', 'Select the tasks you reviewed.'))
+    if not claim(db,req,['import-tasks',tasks]):
+        return 0
+    draft=req['draftId']
+    seen=office_tasks.active_keys(db,draft)
+    added=0
+    for i,item in enumerate(tasks):
+        if (not isinstance(item,dict) or set(item)!={'title','state','due'}
+                or item['state'] not in ('todo','waiting') or not isinstance(item['due'],str)):
+            raise ValueError(local('할 일과 회신 대기만 추가할 수 있어요.', 'Only tasks and follow-ups can be added.'))
+        validate_entry(item['state'],item['title'],item['due'],'')
+        identity=office_tasks.key(item)
+        if identity in seen:
+            continue
+        seen.add(identity)
+        entry=sha256(f"meeting:{req['requestId']}:{i}".encode()).hexdigest()
+        db.execute('INSERT INTO office_entries VALUES(?,?,?,?,?,?,?,?,?)',
+                   (draft,entry,1,now.isoformat(),now.isoformat(),item['state'],
+                    ' '.join(item['title'].split()),item['due'],''))
+        added+=1
+    return added
+
+
 def edit(db, req, now):
     action, draft = req['action'], req['draftId']
     entry = req.get('itemId') or ''
@@ -182,14 +220,7 @@ def edit(db, req, now):
     if action == 'delete':
         db.execute('DELETE FROM office_entries WHERE draft_id=? AND entry=?',(draft,entry))
         return
-    if state not in STATES or not valid_text(title,180) or (details and not valid_text(details,8000)):
-        raise ValueError(local('제목과 내용을 확인해 주세요.', 'Check the title and details.'))
-    if due:
-        try:
-            if date.fromisoformat(due).isoformat() != due:
-                raise ValueError
-        except (ValueError,TypeError):
-            raise ValueError(local('기한은 2026-12-31 형식으로 입력해 주세요.', 'Use YYYY-MM-DD for the due date.')) from None
+    validate_entry(state,title,due,details)
     day = old['day'] if old and old['state'] == state else now.isoformat()
     db.execute('INSERT INTO office_entries VALUES(?,?,?,?,?,?,?,?,?)',
                (draft,entry or req['requestId'],revision+1,now.isoformat(),day,state,
@@ -230,17 +261,23 @@ def interact(db, req, current, settings, perform):
     ensure(db)
     if action == 'assist':
         return assist(db,req,settings,perform,current)
-    if action == 'ring':
+    if action == 'extract':
+        result = office_tasks.suggest(db,req['draftId'],req.get('details'),today())
+    elif action == 'ring':
         result = ring(db,req['draftId'])
     else:
         now = today()
         if action in ('save','delete'):
             edit(db,req,now)
+        elif action == 'import-tasks':
+            added = import_tasks(db,req,now)
         elif action in ('alarm','mute','later'):
             change_alarm(db,req)
         elif action != 'list':
             raise ValueError(local('업무 메뉴를 다시 열어 주세요.', 'Reopen the work log.'))
         result = view(db,req['draftId'],req.get('mode') or 'week',req.get('offset',0),now)
         result['officeAlarm'] = alarm_state(db,req['draftId'],now)
+        if action == 'import-tasks':
+            result['officeAdded'] = added
     db.commit()
     return result

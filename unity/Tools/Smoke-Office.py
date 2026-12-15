@@ -70,7 +70,7 @@ def run(player, output, lang):
                                   input=json.dumps(req).encode(),timeout=25)
             value = json.loads(call.stdout)
             assert value['ok'] and 'Atelier' in value['officeText'],(ext,value.get('error'))
-        print(f'{lang}: briefing, desktop reminder, snooze, restart, completion, mute, reports, native drop and return verified',flush=True)
+        print(f'{lang}: meeting preview, opt-in import, duplicate detection, briefing, snooze, restart, mute, reports and drop verified',flush=True)
 
 
 if __name__=='__main__':

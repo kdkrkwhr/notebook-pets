@@ -1,9 +1,10 @@
 # 업무 노트 · Work log
 
-Windows 0.10.0 테스트 설치판에서 예시 업무 다섯 건을 저장했습니다. 표시된 날짜와 금액은 테스트용입니다. 바탕화면 캡처에서 검은 영역은 실제로는 투명합니다.
+Windows 0.10.0 설치판에서 예시 업무 다섯 건을 저장한 뒤 회의록에서 두 건을 추가했습니다. 표시된 날짜와 금액은 테스트용입니다. 바탕화면 캡처에서 검은 영역은 실제로는 투명합니다.
 
 | 화면 | 한국어 | English |
 | --- | --- | --- |
+| 회의록에서 할 일 찾기 | [등록 전 검토](meeting-ko.png) | [Review tasks](meeting-en.png) |
 | 오늘의 업무 브리핑 | [오늘](today-ko.png) | [Today](today-en.png) |
 | 하루 한 번 알림 | [알림 설정](clock-ko.png) | [Reminder settings](clock-en.png) |
 | 내용 없이 건수만 알림 | [버디 말풍선](reminder-ko.png) | [Desktop reminder](reminder-en.png) |

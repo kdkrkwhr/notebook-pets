@@ -5,6 +5,19 @@ using UnityEngine;
 
 namespace NoteBuddy.UnityGame
 {
+    [Serializable] public sealed class OfficeTaskInput
+    {
+        public string title, due, state;
+    }
+
+    [Serializable] public sealed class OfficeTaskSuggestion
+    {
+        public string title, due, state, original;
+        public bool duplicate, shortened;
+        [NonSerialized] public bool selected;
+        [NonSerialized] public Vector2 scroll;
+    }
+
     [Serializable] public sealed class OfficeEntry
     {
         public string itemId, day, state, title, due, details, attention;
@@ -48,6 +61,8 @@ namespace NoteBuddy.UnityGame
         internal bool busy, reviewing, deleting;
         internal string notice = "", task = "", source = "", filename = "", answer = "";
         internal OfficeEntry draft;
+        internal OfficeTaskSuggestion[] tasks;
+        internal int taskPage;
         internal Vector2 listScroll, noteScroll, taskScroll, sourceScroll, resultScroll, reportScroll;
 
         internal void Edit(OfficeEntry original = null)
@@ -78,7 +93,7 @@ namespace NoteBuddy.UnityGame
             if (overlay) desktop.OpenOffice();
             else ShowAdventurePanel("office");
             desk.reviewing = desk.deleting = desk.alarmOpen = false;
-            if (!desk.busy && desk.draft == null)
+            if (!desk.busy && desk.draft == null && desk.tasks == null)
             {
                 desk.tab = OfficeSession.Today;
                 desk.todayFilter = -1;
@@ -146,10 +161,35 @@ namespace NoteBuddy.UnityGame
                         bubble.Say(OfficeLabel("초안을 다 썼어. 업무 노트에서 확인해 줘!", "Your draft is ready in the work log."));
                     return;
                 }
+                if (request.action == "extract")
+                {
+                    if (result.officeCandidates == null || result.officeCandidates.Length == 0)
+                    {
+                        current.notice = OfficeLabel("할 일이 보이지 않아요. 각 줄을 ‘할 일’이나 ‘회신 대기’로 시작해 보세요.",
+                            "No tasks found. Start each action line with “TODO” or “Waiting for”.");
+                        return;
+                    }
+                    current.tasks = result.officeCandidates;
+                    current.taskPage = 0;
+                    current.tab = 1;
+                    if (result.officeTruncated)
+                        current.notice = OfficeLabel("앞 40건만 표시해요. 나머지는 나눠서 확인해 주세요.",
+                            "Showing the first 40 suggestions. Review the rest separately.");
+                    return;
+                }
                 current.log = result.office;
                 current.SetAlarm(result.officeAlarm);
                 current.reportScroll = current.listScroll = Vector2.zero;
-                if (request.action == "alarm" || request.action == "mute" || request.action == "later")
+                if (request.action == "import-tasks")
+                {
+                    int skipped = request.officeItems.Length - result.officeAdded;
+                    current.tasks = null;
+                    current.tab = 0;
+                    current.filter = -1;
+                    current.notice = OfficeLabel($"업무 {result.officeAdded}건을 등록했어요. 중복 {skipped}건은 건너뛰었어요.",
+                        $"Added {result.officeAdded} to the log. Skipped {skipped} duplicates.");
+                }
+                else if (request.action == "alarm" || request.action == "mute" || request.action == "later")
                 {
                     current.alarmOpen = false;
                     current.notice = request.action == "mute" ? OfficeLabel("업무 알림을 껐어요.", "Reminders are off.") :
@@ -177,7 +217,7 @@ namespace NoteBuddy.UnityGame
             desktop.OpenOffice();
             desk.reviewing = desk.alarmOpen = false;
             if (desk.draft == null) desk.tab = 1;
-            if (desk.draft != null || desk.answer.Length > 0 || desk.source.Length > 0)
+            if (desk.draft != null || desk.tasks != null || desk.answer.Length > 0 || desk.source.Length > 0)
             {
                 desk.notice = OfficeLabel("열어 둔 기록이나 자료를 먼저 닫아 주세요.", "Close the open entry or remove the current reference first.");
                 return;

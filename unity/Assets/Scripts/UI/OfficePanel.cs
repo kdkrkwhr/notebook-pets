@@ -51,7 +51,7 @@ namespace NoteBuddy.UnityGame
                 int i = pos==0 ? OfficeSession.Today : pos-1;
                 string label = i==OfficeSession.Today ? OfficeLabel("오늘","Today") :
                     i==0 ? OfficeLabel("기록","Entries") : i==1 ? OfficeLabel("업무 맡기기","Ask Buddy") : OfficeLabel("보고서","Reports");
-                if (Action("office.tab."+i,new Rect(left+pos*(tw+6),y+60,tw,36),label,desk.draft==null,i==desk.tab) && desk.tab!=i)
+                if (Action("office.tab."+i,new Rect(left+pos*(tw+6),y+60,tw,36),label,desk.draft==null && desk.tasks==null,i==desk.tab) && desk.tab!=i)
                 {
                     GUI.FocusControl(null);
                     desk.tab=i;
@@ -63,6 +63,7 @@ namespace NoteBuddy.UnityGame
             }
             var area = new Rect(left,y+110,inner,height-157);
             if (desk.draft!=null) DrawOfficeEditor(area);
+            else if (desk.tasks!=null) DrawMeetingTasks(area);
             else if (desk.tab==OfficeSession.Today) DrawOfficeBriefing(area);
             else if (desk.tab==1) DrawOfficeRequest(area);
             else if (desk.tab==2) DrawOfficeReport(area);
@@ -71,7 +72,9 @@ namespace NoteBuddy.UnityGame
             Fill(new Rect(left,panel.yMax-40,inner,1),Line);
             string footer = desk.notice;
             if (footer.Length==0)
-                footer = desk.tab==1 ? OfficeLabel("참고 자료는 자동 저장되지 않아요.", "Reference text is not saved automatically.") :
+                footer = desk.tasks!=null ? OfficeLabel("선택한 제목·기한·상태만 저장해요. 제목은 보고서에 표시돼요.",
+                    "Only selected titles, dates and states are saved. Titles appear in reports.") :
+                    desk.tab==1 ? OfficeLabel("참고 자료는 자동 저장되지 않아요.", "Reference text is not saved automatically.") :
                     OfficeLabel("이 PC의 공책과 백업에 저장돼요.", "Saved in this notebook and its local backups.");
             ink.Text(new Rect(left,panel.yMax-38,inner,36),footer,13,Dim,wrap:true);
         }
@@ -208,11 +211,13 @@ namespace NoteBuddy.UnityGame
             {
                 ink.Text(new Rect(x,y,w,27),OfficeLabel("버디가 작성한 초안","Buddy’s draft"),17,Ink,true);
                 OfficeArea("answer",new Rect(x,y+35,w,bottom-y-47),desk.answer,8000,ref desk.resultScroll,true);
-                if (Action("office.discard",new Rect(x,bottom,104,38),OfficeLabel("초안 닫기","Dismiss")))
+                float quarter=(w-18)/4;
+                if (Action("office.discard",new Rect(x,bottom,quarter,38),OfficeLabel("초안 닫기","Dismiss")))
                 { desk.answer=""; desk.notice=""; }
-                if (Action("office.copyAnswer",new Rect(a.xMax-242,bottom,94,38),OfficeLabel("복사","Copy")))
+                if (Action("office.copyAnswer",new Rect(x+quarter+6,bottom,quarter,38),OfficeLabel("복사","Copy")))
                     CopyOffice(desk.answer);
-                if (Action("office.keepAnswer",new Rect(a.xMax-140,bottom,140,38),OfficeLabel("기록에 추가","Add to log"),primary:true))
+                FindOfficeTasks(new Rect(a.xMax-2*quarter-6,bottom,quarter,38),desk.answer);
+                if (Action("office.keepAnswer",new Rect(a.xMax-quarter,bottom,quarter,38),OfficeLabel("기록에 추가","Add to log"),primary:true))
                     PrepareNote(desk.answer);
                 return;
             }
@@ -222,7 +227,7 @@ namespace NoteBuddy.UnityGame
             {
                 string[] labels={OfficeLabel("요약","Summary"),OfficeLabel("회의록","Minutes"),OfficeLabel("메일","Email"),OfficeLabel("분석","Analysis")};
                 string[] prompts={OfficeLabel("핵심 내용과 다음 할 일을 정리해 줘.","Summarize key points and next steps."),
-                    OfficeLabel("결정 사항, 담당자, 기한을 회의록으로 정리해 줘. 미정인 항목을 구분해 줘.","Write minutes with decisions, owners, deadlines and open questions."),
+                    OfficeLabel("결정 사항과 할 일을 구분해 회의록을 작성해 줘. 할 일은 한 줄에 하나씩 ‘할 일: 담당자 업무 (기한 YYYY-MM-DD)’로 적고, 확실하지 않은 담당자나 기한은 생략해 줘.","Separate decisions from action items. Write one line per task as TODO: owner, task (due YYYY-MM-DD). Omit unknown owners and dates."),
                     OfficeLabel("아래 내용을 바탕으로 정중한 업무 메일 제목과 본문을 써 줘.","Draft a professional email with a subject and body."),
                     OfficeLabel("자료에서 확인되는 수치와 변화, 확인이 필요한 점을 정리해 줘.","Analyze the figures, changes and gaps in this reference.")};
                 float part=(w-18)/4;
@@ -242,15 +247,16 @@ namespace NoteBuddy.UnityGame
                     _ = PreviewDocument(ImportDrawing.PickDocument());
                 if (Action("office.clear",new Rect(a.xMax-71,y,71,32),OfficeLabel("비우기","Clear"),desk.source.Length>0 || desk.filename.Length>0))
                 { desk.ClearReference(); desk.notice=""; }
-                ink.Text(new Rect(x+118,y,w-195,32),desk.filename.Length>0 ? desk.filename :
+                FindOfficeTasks(new Rect(a.xMax-190,y,112,32),desk.source);
+                ink.Text(new Rect(x+116,y,w-313,32),desk.filename.Length>0 ? desk.filename :
                     "TXT, MD, CSV, XLSX, DOCX, PPTX, PDF",12,Dim,wrap:true);
             }
             else ink.Text(new Rect(x,y,w,32),OfficeLabel("전송할 참고 내용","Reference text to send"),14,Ink,true);
             y+=40;
             desk.source=OfficeArea("reference",new Rect(x,y,w,bottom-y-47),desk.source,16000,ref desk.sourceScroll,review);
             if (!review && desk.source.Length==0 && GUI.GetNameOfFocusedControl()!="office.input.reference")
-                ink.Text(new Rect(x+10,y+8,w-20,49),OfficeLabel("자료를 붙여 넣거나 파일을 선택하세요.\n바탕화면에서는 버디에게 파일을 놓을 수 있어요.",
-                    "Paste text or choose a file.\nOn the desktop, drop a file onto Buddy."),14,Dim,wrap:true);
+                ink.Text(new Rect(x+10,y+8,w-20,49),OfficeLabel("자료를 붙여 넣거나 파일을 선택하세요.\n회의록을 넣고 ‘할 일 찾기’를 누르면 이 PC에서 정리해요.",
+                    "Paste text or choose a file.\nUse Find tasks to review meeting notes on this PC."),14,Dim,wrap:true);
             ink.Text(new Rect(x,bottom-45,w,41),review ?
                 OfficeLabel("위 요청과 참고 내용만 선택한 AI로 보냅니다. 민감한 정보를 확인하세요.",
                             "Only the text above goes to your AI. Check for sensitive details.") :

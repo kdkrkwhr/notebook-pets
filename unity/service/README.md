@@ -134,6 +134,8 @@ The `likeness` object records posture, face depth, fringe, whiskers, and separat
 
 `python -m unittest discover -s unity/service/tests -p test_office.py`로 날짜 경계, 중복 저장, 공책 격리, 전송 승인 및 미리보기를 확인합니다. Windows에서 빌드 의존성과 pywin32를 설치한 환경에서 `python -B -X utf8 unity/Tools/Smoke-Office.py --player "<player.exe>" --out "<captures>"`를 실행하면 별도 데스크톱과 테스트 공책에서 두 언어의 오늘 목록, 마감·회신 알림, 30분 뒤 다시 알림과 재실행, 알림 끄기, 업무 기록, Windows 파일 놓기 메시지 및 보고서를 검사합니다. 테스트용 자료만 생성하며 외부 AI를 호출하지 않습니다.
 
+회의록 검사는 `office_tasks.py`의 한국어·영어 날짜 처리와 선택 등록을 다룹니다. `office/extract`는 원문을 저장하지 않고 후보만 반환합니다. `office/import-tasks`는 선택된 제목·기한·상태와 명시적인 승인만 받습니다. 공책의 최신 상태를 다시 확인하며 요청 한 건을 같은 트랜잭션에서 처리합니다. 입력 검증이 실패하면 전체 등록을 취소합니다. 설치판에서는 취소, 페이지 이동, 잘못된 날짜 수정, 선택 등록, 중복과 보고서 반영을 두 언어로 확인합니다.
+
 알림은 공책의 `office_alarms`에 저장합니다. PC 현지 시각을 기준으로 하며 일반 공책에서 실험 공책으로 복사하지 않습니다. 플레이어는 다음 확인 시각이 됐을 때만 로컬 서비스에 `office/ring`을 요청합니다. 서비스는 최신 수정본을 읽고 SQLite 트랜잭션 한 번으로 오늘의 알림을 처리합니다. 백그라운드 응답에는 설정과 기한이 지난 할 일, 오늘 기한인 할 일, 확인할 회신의 건수만 들어갑니다. AI는 사용하지 않습니다.
 
 ## SpecForge

@@ -36,6 +36,50 @@ namespace NoteBuddy.UnityGame
         }
 #endif
 
+        private async Task CheckMeetingTasks(string language)
+        {
+            await PressHud("office.tab.1");
+            desk.source=OfficeLabel("회의록\n할 일: 제안서 초안 공유 (내일까지)\n회신 대기: 협력사 일정 확인\n- [ ] 현장 사진 정리\n- [x] 계약 검토",
+                "Meeting minutes\nTODO: Share proposal draft by tomorrow\nWaiting for: Vendor timeline\n- [ ] Sort event photos\n- [x] Review contract");
+            await PressHud("office.extract");
+            await ProbeUntil(()=>!desk.busy);
+            HudExpect(desk.tasks?.Length==3 && desk.tasks[0].due==OfficeDate(DateTime.Today.AddDays(1)) &&
+                desk.tasks[1].state=="waiting" && !Array.Exists(desk.tasks,t=>t.selected),"Bad meeting preview.");
+            await PressHud("office.tasks.cancel");
+            HudExpect(desk.tasks==null && desk.log.entries.Length==5 && desk.source.Length>0,"Cancelling changed the log.");
+            await PressHud("office.extract");
+            await ProbeUntil(()=>!desk.busy);
+            await PressHud("office.tasks.all");
+            await PressHud("office.tasks.next");
+            await PressHud("office.tasks.2.pick");
+            await PressHud("office.tasks.prev");
+            await CaptureHud("meeting-"+language);
+            desk.tasks[1].due="2026-02-30";
+            await PressHud("office.tasks.save");
+            await ProbeUntil(()=>!desk.busy);
+            HudExpect(desk.tasks!=null && desk.log.entries.Length==5 && desk.notice.Length>0,"Invalid dates must keep the preview.");
+            desk.tasks[1].due="";
+            var title=desk.tasks[0].title;
+            var ignored=desk.tasks[2].title;
+            await PressHud("office.tasks.save");
+            await ProbeUntil(()=>!desk.busy);
+            HudExpect(desk.tasks==null && desk.tab==0 && desk.log.entries.Length==7,"Could not save selected tasks: "+desk.notice);
+            await PressHud("office.tab.3");
+            await ProbeUntil(()=>!desk.busy);
+            HudExpect(desk.log.report.Contains(title) && !desk.log.report.Contains(ignored) &&
+                Array.Exists(desk.log.entries,r=>r.attention=="reply"),"Imported work did not persist in the briefing and report.");
+            await PressHud("office.tab.1");
+            await PressHud("office.extract");
+            await ProbeUntil(()=>!desk.busy);
+            HudExpect(Array.FindAll(desk.tasks,t=>t.duplicate).Length==2,"Could not detect duplicate entries.");
+            await PressHud("office.tasks.cancel");
+            desk.answer=desk.source;
+            await PressHud("office.extract");
+            await ProbeUntil(()=>!desk.busy);
+            HudExpect(desk.tasks?.Length==3,"Cannot review tasks from a local draft.");
+            await PressHud("office.tasks.cancel");
+        }
+
         private async Task CheckOffice(string source,string language,bool resume)
         {
             if (resume)
@@ -61,6 +105,7 @@ namespace NoteBuddy.UnityGame
                 await PressHud("office.mute");
                 await ProbeUntil(()=>!desk.busy);
                 HudExpect(desk.alarm==null,"Unable to turn off reminders.");
+                await CheckMeetingTasks(language);
                 return;
             }
             HudExpect(desk.tab==OfficeSession.Today && desk.alarm==null,"Reminders should be off by default.");
