@@ -70,7 +70,13 @@ def run(player, output, lang):
                                   input=json.dumps(req).encode(),timeout=25)
             value = json.loads(call.stdout)
             assert value['ok'] and 'Atelier' in value['officeText'],(ext,value.get('error'))
-        print(f'{lang}: meeting preview, opt-in import, duplicate detection, briefing, snooze, restart, mute, reports and drop verified',flush=True)
+        docs = [dict(extension=ext,fileData=base64.b64encode(raw).decode('ascii'))
+                for ext,raw in fixtures() if ext!='txt']
+        call = subprocess.run([str(tool),'--store',temp],env=env,capture_output=True,check=True,
+                              input=json.dumps(dict(op='office-compare',officeFiles=docs,language=lang)).encode(),timeout=25)
+        comparison = json.loads(call.stdout)
+        assert comparison['ok'] and '[E]' in comparison['officeCombined'],comparison.get('error')
+        print(f'{lang}: checklists, multi-drop, comparison, meeting tasks, reminders, restart and reports verified',flush=True)
 
 
 if __name__=='__main__':

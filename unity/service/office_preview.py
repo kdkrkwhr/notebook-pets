@@ -22,7 +22,18 @@ def decode(raw):
         return raw.decode('cp949')
 
 
-def table(rows):
+def number(value):
+    if re.fullmatch(r'[+-]?(?:\d{1,3}(?:,\d{3})+|\d{1,20})(?:\.\d{1,8})?', value):
+        try:
+            result = Decimal(value.replace(',', ''))
+            if len(result.as_tuple().digits) <= 28:
+                return result
+        except InvalidOperation:
+            pass
+    return None
+
+
+def table(rows, capture, name=''):
     # Only summarize complete numeric columns of the displayed sample. Never
     # evaluate formulas, currency conversions or infer missing values.
     data = []
@@ -36,6 +47,9 @@ def table(rows):
         data.append([v[:500] for v in values[:40]])
     if not data:
         return
+    capture['short'] |= shortened
+    if capture.get('tables') is not None and not capture['short']:
+        capture['tables'].append((name, data))
     yield local(f'표 미리보기 · {len(data)}행', f'Table preview · {len(data)} rows')
     if shortened:
         yield local('일부 행, 열 또는 긴 값이 생략됐어요.', 'Some rows, columns or long values were omitted.')
@@ -44,18 +58,15 @@ def table(rows):
             if not name or name.replace('.','').isdigit():
                 continue
             column = [row[i] if len(row)>i else '' for row in data[1:]]
-            if not all(re.fullmatch(r'[+-]?(?:\d{1,3}(?:,\d{3})+|\d{1,20})(?:\.\d{1,8})?', s) for s in column):
-                continue
-            try:
-                total = sum(Decimal(s.replace(',','')) for s in column)
+            values = [number(value) for value in column]
+            if None not in values:
+                total = sum(values)
                 yield f"{name} " + local('단순 합계', 'raw total') + f" = {total:,}"
-            except InvalidOperation:
-                pass
     for row in data:
         yield '  |  '.join(row)
 
 
-def office(raw, ext):
+def office(raw, ext, capture):
     from defusedxml.ElementTree import fromstring
     with ZipFile(BytesIO(raw)) as z:
         parts = z.infolist()
@@ -69,7 +80,7 @@ def office(raw, ext):
                     if sheet.sheet_state != 'visible':
                         continue
                     yield '[' + sheet.title + ']'
-                    yield from table(sheet.iter_rows(max_col=min(sheet.max_column or 41,41), values_only=True))
+                    yield from table(sheet.iter_rows(max_col=min(sheet.max_column or 41,41), values_only=True), capture, sheet.title)
             finally:
                 book.close()
             return
@@ -85,15 +96,15 @@ def office(raw, ext):
                     yield ''.join(t.text or '' for t in para.iter() if t.tag.endswith('}t'))
 
 
-def lines(raw, ext):
+def lines(raw, ext, capture):
     if ext in ('txt','md'):
         yield decode(raw)
     elif ext == 'csv':
         text = decode(raw)
         separator = max(',;\t', key=lambda c:text.partition('\n')[0].count(c))
-        yield from table(csv.reader(StringIO(text),delimiter=separator))
+        yield from table(csv.reader(StringIO(text),delimiter=separator), capture)
     elif ext in ('xlsx','docx','pptx'):
-        yield from office(raw,ext)
+        yield from office(raw,ext,capture)
     elif ext == 'pdf':
         from pypdf import PdfReader
         reader = PdfReader(BytesIO(raw), strict=True)
@@ -102,12 +113,13 @@ def lines(raw, ext):
         for page in islice(reader.pages,30):
             yield page.extract_text() or ''
         if len(reader.pages)>30:
+            capture['short'] = True
             yield local('30쪽 이후 생략', 'Pages after 30 omitted')
     else:
         raise ValueError
 
 
-def preview(req):
+def preview(req, tables=None):
     try:
         data = req.get('fileData')
         if not isinstance(data,str) or len(data)>4*((MAX_BYTES+2)//3):
@@ -116,18 +128,19 @@ def preview(req):
         if not raw or len(raw)>MAX_BYTES:
             raise ValueError
         output, size = [], 0
-        for piece in lines(raw, req.get('extension')):
+        capture = dict(tables=tables, short=False)
+        for piece in lines(raw, req.get('extension'), capture):
             piece = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]', '', piece).strip()
             if not piece:
                 continue
+            size += len(piece) + bool(output)
             output.append(piece[:LIMIT])
-            size += len(piece)+1
             if size>LIMIT:
                 break
         text = '\n'.join(output)[:LIMIT]
         if not text:
             raise ValueError
-        return dict(ok=True,officeText=text,officeTruncated=size>LIMIT)
+        return dict(ok=True,officeText=text,officeTruncated=capture['short'] or size>LIMIT)
     except Exception:
         raise ValueError(local('내용을 읽지 못했어요. 암호나 스캔이 없는 8MB 이하 문서를 선택해 주세요.',
                                'Choose a readable document up to 8 MB, without a password or scanned pages.')) from None

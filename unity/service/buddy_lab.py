@@ -78,6 +78,7 @@ def open_profile(store, source_path, filename, application_id, initialize, seed,
                                 db.execute('DROP TABLE IF EXISTS office_entries')
                                 db.execute('DROP TABLE IF EXISTS office_requests')
                                 db.execute('DROP TABLE IF EXISTS office_alarms')
+                                db.execute('DROP TABLE IF EXISTS office_lists')
                 initialize(db)
                 if snapshot(db)['phase'] != 'born':
                     seed(db)

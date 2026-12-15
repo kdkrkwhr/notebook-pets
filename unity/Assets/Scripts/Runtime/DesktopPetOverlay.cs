@@ -9,7 +9,7 @@ namespace NoteBuddy.UnityGame
         public bool MenuOpen { get; private set; }
         public bool ChatOpen { get; private set; }
         public bool OfficeOpen { get; private set; }
-        public event Action<string> DocumentDropped;
+        public event Action<string[]> DocumentDropped;
         public Vector2 Foot { get; private set; }
         public event Action PetClicked;
         public event Action Returned;

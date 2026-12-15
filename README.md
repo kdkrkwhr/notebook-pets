@@ -1,16 +1,22 @@
 # NoteBuddy Atelier
 
-**Windows x64 · Game 0.10.0 · Unity 6000.3.30f1**　[한국어](README.ko.md)
+**Windows x64 · Game 0.11.0 · Unity 6000.3.30f1**　[한국어](README.ko.md)
 
 Draw a buddy in your notebook and meet it as a 3D character. Click the yard to watch it find a path across the creek. Follow it through the book-roof cottage door to see your drawing framed on the wall.
 
-[Download NoteBuddy Atelier for Windows](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [Release notes](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.10.0)
+[Download NoteBuddy Atelier for Windows](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [Release notes](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.11.0)
 
-**Work log · 0.10.0**  Right-click your desktop buddy and choose **Work log**. In the hideout, open **Journal → Buddy Work → Work log**. **Today** lists overdue tasks, deadlines and follow-ups. Choose **Reminder** for a silent daily count while the app is running.
+**Work log**  Right-click your desktop buddy and choose **Work log**. In the hideout, open **Journal → Buddy Work → Work log**. **Today** lists overdue tasks, deadlines and follow-ups. Choose **Reminder** for a silent daily count while the app is running.
 
 Drop meeting notes onto your desktop buddy or paste them into the reference box in **Ask Buddy**. Choose **Find tasks** to review suggested titles and dates locally. Add only the items you select. Copy daily and weekly updates from **Reports**. Sending text for an AI draft requires separate confirmation.
 
 [Meeting notes](unity/Captures/office/meeting-en.png) · [Today](unity/Captures/office/today-en.png) · [Reminder settings](unity/Captures/office/clock-en.png) · [Entries](unity/Captures/office/entries-en.png) · [Weekly report](unity/Captures/office/weekly-en.png)
+
+**Recurring tasks and file comparison · 0.11.0**  Under **Lists → New list**, enter a project and one task per line. Schedule it once, daily, on weekdays, weekly, monthly or at month end. An unfinished task keeps its original deadline and appears only once.
+
+Open **Ask Buddy → Compare** or drop two to five files on the desktop buddy together. Review changes against the first file. **Combined** lets you copy a merged table or collated documents. Comparison runs on your PC.
+
+[Schedule](unity/Captures/office/schedule-en.png) · [Checklist](unity/Captures/office/checklist-en.png) · [Compare estimates](unity/Captures/office/comparison-en.png)
 
 **Fine-tune your buddy before birth** · Select **Compare** to turn the figure beside your picture. Open **Adjust basic design** or **Adjust AI design** to change eye size, build, head, back, tail, markings and colors. **Back to Drawing** lets you change the picture. Adjustments run locally and save when you welcome the buddy. Existing companions keep their appearance and progress.
 

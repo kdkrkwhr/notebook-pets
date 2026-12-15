@@ -572,7 +572,7 @@ def lab_rebirth(db, req):
                 core = interaction_core(db, req)
                 element = core['processed_requests']['birth:' + draft_id]['result']['image']['element']
             for table in ('buddy_interactions', 'adventure_receipts', 'memory_quotes', 'buddy_work', 'buddy_work_refusals', 'buddy_specs',
-                          'office_entries', 'office_requests', 'office_alarms'):
+                          'office_entries', 'office_requests', 'office_alarms', 'office_lists'):
                 if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
                     db.execute(f'DELETE FROM {table} WHERE draft_id=?', (draft_id,))
             db.execute('UPDATE companion SET core=NULL,zone=?,x=?,z=? WHERE slot=1', SPAWN)
@@ -629,6 +629,9 @@ def _handle(store, req, infer, chat, work, *, lab):
             raise ValueError('실험 모드에서 실험용 공책을 열어 주세요.')
         buddy_lab.open_profile(store, req.get('sourceStore'), DB_NAME, APPLICATION_ID, initialize, seed_lab, snapshot)
         op = 'load'
+    if op == 'office-compare':
+        from office_compare import compare
+        return compare(req)
     if op == 'office-preview':
         from office_preview import preview
         return preview(req)

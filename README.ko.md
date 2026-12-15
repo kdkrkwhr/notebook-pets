@@ -1,14 +1,20 @@
 # 노트버디 아틀리에
 
-**Windows x64 · 게임 0.10.0 · Unity 6000.3.30f1**　[English](README.md)
+**Windows x64 · 게임 0.11.0 · Unity 6000.3.30f1**　[English](README.md)
 
 공책에 그린 버디가 입체 캐릭터로 태어납니다. 마당 바닥을 클릭하면 버디가 개울을 건너고, 책 지붕 오두막의 현관을 누르면 처음 그린 그림이 걸린 방으로 들어갑니다.
 
-**업무 노트 · 0.10.0**  바탕화면 버디를 우클릭해 **업무 노트**를 선택하거나 마이홈의 **수첩 → 업무 → 업무 노트**로 들어가세요. **오늘**에서 기한이 지난 일, 오늘 마감할 일과 확인할 회신을 볼 수 있어요. **알림 설정**을 켜면 앱이 실행 중일 때 버디가 하루 한 번 건수만 알려 줘요.
+**업무 노트**  바탕화면 버디를 우클릭해 **업무 노트**를 선택하거나 마이홈의 **수첩 → 업무 → 업무 노트**로 들어가세요. **오늘**에서 기한이 지난 일, 오늘 마감할 일과 확인할 회신을 볼 수 있어요. **알림 설정**을 켜면 앱이 실행 중일 때 버디가 하루 한 번 건수만 알려 줘요.
 
 버디에게 회의록 파일을 놓거나 **업무 맡기기**의 자료 칸에 붙여 넣고 **할 일 찾기**를 누르세요. 원문과 기한을 확인하고 선택한 항목만 등록하세요. 이 과정은 PC에서 처리합니다. **보고서**에서 일일·주간보고를 복사할 수 있어요. AI로 초안을 만들 때는 전송할 내용을 따로 승인합니다.
 
 [회의록 검토](unity/Captures/office/meeting-ko.png) · [오늘 화면](unity/Captures/office/today-ko.png) · [알림 설정](unity/Captures/office/clock-ko.png) · [업무 기록](unity/Captures/office/entries-ko.png) · [주간보고](unity/Captures/office/weekly-ko.png)
+
+**반복 업무와 파일 비교 · 0.11.0**  **체크리스트 → 새 목록**에서 프로젝트와 할 일을 입력하세요. 매일, 평일, 매주, 매월, 월말에 반복할 수 있어요. 끝내지 않은 일은 원래 기한과 함께 한 건만 남아요.
+
+**업무 맡기기 → 파일 비교**에서 2~5개 파일을 고르거나 바탕화면 버디에 함께 놓으세요. 첫 파일을 기준으로 금액과 조건의 변화를 확인하고, **자료 취합**에서 합친 표나 문서를 복사할 수 있어요. 비교는 이 PC에서 처리해요.
+
+[반복 설정](unity/Captures/office/schedule-ko.png) · [체크리스트](unity/Captures/office/checklist-ko.png) · [견적 비교](unity/Captures/office/comparison-ko.png)
 
 **탄생 전 외형 다듬기** · 미리보기의 **원본 비교**에서 그림과 버디를 나란히 놓고 돌려 보세요. **기본 도안 다듬기** 또는 **AI 도안 다듬기**에서 눈 크기, 체형, 머리, 등, 꼬리, 무늬와 색감을 조절할 수 있어요. **그림으로 돌아가기**로 원본을 바꿀 수도 있습니다. 조절은 PC에서 처리하며 **탄생 확정하기**를 누를 때 저장됩니다. 이미 탄생한 버디의 모습과 성장 기록은 그대로 유지됩니다.
 
@@ -38,7 +44,7 @@
 
 ## 처음 시작하기
 
-[0.10.0 변경 사항](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.10.0) · [전체 릴리스](https://github.com/kdkrkwhr/notebook-pets/releases) · [최신 설치 파일의 SHA-256](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256)
+[0.11.0 변경 사항](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.11.0) · [전체 릴리스](https://github.com/kdkrkwhr/notebook-pets/releases) · [최신 설치 파일의 SHA-256](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256)
 
 1. [Windows x64 설치 파일 다운로드](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) 후 설치하고 Windows 시작 메뉴에서 **NoteBuddy Atelier**를 엽니다. 설치 파일 하나에 게임과 로컬 Python 서비스가 들어 있습니다. 업데이트할 때는 게임을 종료한 뒤 새 설치 파일을 실행하세요. 공책과 진행 기록은 Windows 사용자 폴더에 보관됩니다. 소스에서 설치 파일을 만드는 방법은 [Windows 빌드 안내](unity/README.md#빌드)에 있습니다.
 2. **직접 그리기**로 스케치하거나 **이미지 업로드**에서 그림 파일을 선택합니다. PNG·JPEG·WebP 정지 이미지를 지원하며, 파일은 최대 16 MiB, 가로·세로 각각 최대 4096픽셀입니다. 가져온 그림은 비율을 유지해 최대 2048픽셀·4 MiB의 PNG로 저장합니다.
