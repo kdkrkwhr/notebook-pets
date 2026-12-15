@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 from PIL import Image
-from test_buddy_service import drawing, recipe, service
+from test_buddy_service import assert_reloaded_notebook, drawing, recipe, service
 import modular_catalog
 
 
@@ -39,7 +39,7 @@ class ModularCatalogTests(unittest.TestCase):
             born = service.handle(folder,dict(op='birth',draftId=draft['draftId'],species='machine',
                                               element='fire',name='Gear'), ai)
             self.assertTrue(born['adventure']['wardrobe']['hasHand'])
-            self.assertEqual(born, service.handle(folder,dict(op='load'), ai))
+            assert_reloaded_notebook(self, born, lambda: service.handle(folder, dict(op='load'), ai))
             self.assertEqual(('machine','fire'),(born['species'],born['element']))
             original = json.loads(born['recipeJson'])['modular']
             self.assertEqual((original['sourceSpecies'],original['baseBody']), ('ghost','RoundMascot'))

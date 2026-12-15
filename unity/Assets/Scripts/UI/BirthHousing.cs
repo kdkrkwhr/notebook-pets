@@ -41,7 +41,7 @@ namespace NoteBuddy.UnityGame
 
         private void OpenHousing(bool fromCarpenter=false)
         {
-            if (!world || !InteractionFree || world.InteractionBusy || record?.housing == null) return;
+            if (!world || world.Visiting || !InteractionFree || world.InteractionBusy || record?.housing == null) return;
             selectedFurniture = null;
             villageShop=fromCarpenter;
             shop=fromCarpenter;
@@ -129,7 +129,7 @@ namespace NoteBuddy.UnityGame
         private void DrawHousingButton()
         {
             housingButton = new Rect(homeInfo.x, Mathf.Max(homeInfo.yMax, homeSaveError.yMax) + 5, 109, 29);
-            if (world.InVillage) { housingButton = default; return; }
+            if (world.InVillage || world.Visiting || world.OnTrail) { housingButton = default; return; }
             if (HudButton("housing.open",housingButton,HudIcon.Brush,GameLanguage.Text("방 꾸미기","Decorate"),GameLanguage.Text("방 꾸미기","Decorate"),InteractionFree && !world.InteractionBusy))
                 OpenHousing();
         }

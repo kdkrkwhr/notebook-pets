@@ -39,6 +39,14 @@ namespace NoteBuddy.UnityGame
             return Vector3.zero;
         }
 
+        private readonly bool grass;
+
+        internal HideoutPaths(Vector4[] obstacles,bool garden) : this(false)
+        {
+            blocks = obstacles;
+            grass = garden;
+        }
+
         internal HideoutPaths(bool yard)
         {
             outside = yard;
@@ -68,7 +76,7 @@ namespace NoteBuddy.UnityGame
 
         internal AtelierAudio.Surface FootstepSurface(Vector2 at)
         {
-            if (!outside) return AtelierAudio.Surface.Wood;
+            if (!outside) return grass ? AtelierAudio.Surface.Grass : AtelierAudio.Surface.Wood;
             return at.x < 8.1f && Height(at) > 0f ? AtelierAudio.Surface.Bridge : AtelierAudio.Surface.Grass;
         }
 

@@ -22,6 +22,9 @@ namespace NoteBuddy.UnityGame
         public OfficeFile[] officeFiles;
         public OfficeTaskInput[] officeItems;
         public int offset;
+        public string themeId, cropId, currentVersion, updateVersion, updateHash;
+        public bool automatic;
+        public int step;
         public bool approved;
         public int cellX, cellZ, rotation, revision;
         public int stage;
@@ -70,6 +73,8 @@ namespace NoteBuddy.UnityGame
         public AdventureState adventure;
         public HousingState housing;
         public BuddyWorkState work;
+        public AtelierLifeState life;
+        public PlayerUpdate update;
         public ProjectSpec spec;
         public SpecApproval approval;
         public string folder;
@@ -158,6 +163,7 @@ namespace NoteBuddy.UnityGame
             var json = JsonUtility.ToJson(request);
             int timeout = request.op == "analyze" || request.op == "refresh-design" || request.op == "chat" ||
                 (request.op == "office" && request.action == "assist") ||
+                (request.op == "update" && request.action == "download") ||
                 (request.op == "work" && (request.action == "run" || request.action == "generate_spec" ||
                     request.action == "execute_spec")) ? 360000 : 90000;
             var result = await Task.Run(() => Invoke(json, timeout));

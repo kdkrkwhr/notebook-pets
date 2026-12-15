@@ -10,6 +10,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 from threading import Event
 import unittest
 from unittest.mock import Mock, patch
@@ -36,6 +37,17 @@ def recipe():
                 likeness=dict(posture='Compact', face='Soft', fringe='None', whiskers='None',
                               irisColor='#494139', detailColor='#C4C0AE', markColor='#112233'))
 
+
+
+def assert_reloaded_notebook(case, saved, reload):
+    """Check the live KST minute separately, including across real EXE restarts."""
+    start = int(time.time() // 60)
+    actual = reload()
+    end = int(time.time() // 60)
+    minute = actual['life']['minute']
+    case.assertIs(type(minute), int)
+    case.assertIn(minute, {(t + 9 * 60) % 1440 for t in range(start, end + 1)})
+    case.assertEqual(dict(saved, life=dict(saved['life'], minute=minute)), actual)
 
 
 class BuddyTests(unittest.TestCase):
@@ -83,7 +95,7 @@ class BuddyTests(unittest.TestCase):
         self.assertEqual(png, service.checked_png(self.request['image'])[1])
         self.assertEqual(draft, self.call(self.request))
         born = self.call(self.confirm(draft))
-        self.assertEqual(born, self.call(dict(op='load')))
+        assert_reloaded_notebook(self, born, lambda: self.call(dict(op='load')))
         self.assertEqual(self.infer.call_count, 1)
 
     def test_redraw_uses_saved_original_and_recovers_without_another_model_call(self):
@@ -268,7 +280,7 @@ class BuddyTests(unittest.TestCase):
         recovered = self.root / 'restore'
         recovered.mkdir()
         shutil.copyfile(self.root / 'backups' / empty['backupName'], recovered / service.DB_NAME)
-        self.assertEqual(before, service.handle(recovered, dict(op='load')))
+        assert_reloaded_notebook(self, before, lambda: service.handle(recovered, dict(op='load')))
         with closing(sqlite3.connect(recovered / service.DB_NAME)) as db:
             self.assertEqual(db.execute('SELECT core FROM companion').fetchone(), old_core)
             self.assertEqual(db.execute('SELECT count(*) FROM drawings').fetchone()[0], 2)
@@ -382,7 +394,7 @@ class BuddyTests(unittest.TestCase):
         self.assertTrue(born['ok'], born['error'])
         self.assertEqual((born['phase'], born['name'], born['species'], born['element']),
                          ('born', '별콩', 'plant', 'nature'))
-        self.assertEqual(born, self.child(confirm))
+        assert_reloaded_notebook(self, born, lambda: self.child(confirm))
         self.assertFalse(self.child(dict(confirm, element='dark'))['ok'])
         self.assertFalse(self.child(dict(confirm, draftId='stale'))['ok'])
         move = dict(op='position', draftId=draft['draftId'], zone='room', x=0.25, z=0.5)
@@ -404,7 +416,9 @@ class BuddyTests(unittest.TestCase):
         self.assertEqual(receipt['result']['image']['element'], 'nature')
         self.assertEqual(len([h for h in core['history'] if h['event'] == 'hatched']), 1)
         self.assertFalse(self.child(dict(self.request, image=drawing('red')))['ok'])
-        self.assertEqual(saved, self.child(dict(op='load')))
+        assert_reloaded_notebook(self, saved, lambda: self.child(dict(op='load')))
+        with closing(sqlite3.connect(self.root / service.DB_NAME)) as db:
+            self.assertEqual(core, json.loads(db.execute('SELECT core FROM companion').fetchone()[0]))
 
     def test_invalid_analysis_preserves_existing_draft(self):
         saved = self.call(self.request)

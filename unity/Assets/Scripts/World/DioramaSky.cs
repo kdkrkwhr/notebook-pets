@@ -173,7 +173,10 @@ namespace NoteBuddy.UnityGame
             float wide = half * view.aspect;
             var lens = view.transform;
             horizon.SetPositionAndRotation(lens.position + lens.forward*118f, lens.rotation);
-            horizon.localScale = new Vector3(wide*1.045f, half*1.045f, 1);
+            // The diary can render a wider target between frames. Extend only the vertical
+            // gradient, leaving camera framing, the moon and moving clouds at window scale.
+            float skyWidth = Mathf.Max(wide, half * HideoutWorld.DiaryAspect);
+            horizon.localScale = new Vector3(skyWidth*1.045f, half*1.045f, 1);
             if (constellation.gameObject.activeSelf)
             {
                 constellation.SetPositionAndRotation(lens.position + lens.forward*94f - lens.right*lens.forward.x*.12f*half, lens.rotation);

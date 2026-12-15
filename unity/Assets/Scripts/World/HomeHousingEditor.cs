@@ -134,7 +134,7 @@ namespace NoteBuddy.UnityGame
             yardPaths.SetFurniture(FurnitureObstacles("yard"));
             roomPaths.SetFurniture(FurnitureObstacles("room"));
             var scenery = Zone == "yard" ? yard : room;
-            if (!scenery || housing?.placements == null) return;
+            if (!scenery || Visiting || housing?.placements == null) return;
             LoadHousingResources();
             furnitureRoot = new GameObject("소유한 가구");
             furnitureRoot.transform.SetParent(scenery.transform,false);
@@ -201,6 +201,8 @@ namespace NoteBuddy.UnityGame
         public void BeginHousingEdit(Action<HousingPlacement> onDrop)
         {
             if (!pet || !view || Zone == null || desktop || InteractionBusy || evolution != null || onDrop == null) return;
+            if (Visiting) return;
+            EndTrail();
             EndHousingEdit();
             LoadHousingResources();
             StopWalking();

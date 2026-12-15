@@ -38,7 +38,7 @@ namespace NoteBuddy.UnityGame
         private bool narrow;
         private bool textFocused;
         private bool HomeKeysAvailable => phase == "born" && !textFocused && InteractionFree && !IsBusy &&
-            !settingsOpen && !resetOpen && !AdventureOpen && !villageShop && recoveryNotice == null && failure == null;
+            !lifeBusy && !settingsOpen && !resetOpen && !AdventureOpen && !villageShop && recoveryNotice == null && failure == null;
 
         private bool PhotoControlsAvailable(bool fromSettings) =>
             phase == "born" && InteractionFree && !IsBusy && !resetOpen && !AdventureOpen && !villageShop &&
@@ -61,7 +61,8 @@ namespace NoteBuddy.UnityGame
                 return current.tutorialPanel.Contains(p) || current.housingButton.Contains(p) ||
                     current.homeInfo.Contains(p) || current.homeDoor.Contains(p) || current.homeHint.Contains(p) ||
                     current.homeSaveError.Contains(p) || current.homeSettings.Contains(p) ||
-                    current.desktopButton.Contains(p) || current.adventureButton.Contains(p);
+                    current.desktopButton.Contains(p) || current.adventureButton.Contains(p) ||
+                       current.lifeButton.Contains(p) || current.lifeHint.Contains(p);
             }
         }
 
@@ -92,10 +93,14 @@ namespace NoteBuddy.UnityGame
             VerifyVillagePlayer();
 #endif
             _ = Request(new GameRequest { op = "load" });
+            ConfigureUpdates();
         }
 
         private void OnDestroy()
         {
+            ReleaseDiary();
+            foreach (var stamp in stampInk.Values) if (stamp) Destroy(stamp);
+            stampInk.Clear();
             motions.Clear();
             if (current == this) current = null;
             CloseDungeonScene();
@@ -182,6 +187,9 @@ namespace NoteBuddy.UnityGame
                         bubble.Spoke += world.Greet;
                         world.CareRequested += StartCare;
                         world.MemoryRequested += OpenMemoryNotebook;
+                    BindHomeLife();
+                    world.Condition = () => record?.care;
+                    world.Thought += text => { if (HomeKeysAvailable && !bubble.Visible) bubble.Say(text); };
                         world.VillageRequested += OpenVillageService;
                         world.HousingPointerOverUI = HousingUiAt;
                         world.HousingHint += value => housingMessage = value;
@@ -198,6 +206,7 @@ namespace NoteBuddy.UnityGame
                     bubble.Bind(world.ViewCamera, () => world.BubbleAnchorPosition);
                     if (request.op == "birth" && phase == "draft") AtelierAudio.Current?.Birth();
                     phase = "born";
+                    InitializeLife(reply.life);
                 }
                 else
                 {
@@ -350,7 +359,7 @@ namespace NoteBuddy.UnityGame
             controls.Clear();
             registrationOffset = Vector2.zero;
             recoveryNotice = GameBridge.TakeBackupWarning() ?? recoveryNotice;
-            GUI.enabled = failure == null && !IsBusy && !settingsOpen && !resetOpen && recoveryNotice == null;
+            GUI.enabled = failure == null && !IsBusy && !lifeBusy && !settingsOpen && !resetOpen && recoveryNotice == null;
             if (phase == "born" && desktop && desktop.Active) DrawDesktop();
             else if (phase == "born" && AdventureOpen) DrawAdventure();
             else if (phase == "born" && world && (world.HousingEditing || villageShop)) DrawHousingEditor();

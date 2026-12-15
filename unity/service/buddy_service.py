@@ -25,6 +25,7 @@ import buddy_care
 import buddy_adventure
 import buddy_guard
 import buddy_housing
+import buddy_life
 import buddy_lab
 import buddy_memories
 import buddy_locale
@@ -188,7 +189,8 @@ def snapshot(db):
         result.update(phase='born', name=core['name'], species=core['species'], element=core['element'],
                       care=buddy_care.view(db, core, row['id'], context, status),
                       work=buddy_work.view(db, row['id'], status),
-                      housing=buddy_housing.view(core), adventure=buddy_adventure.view(core, context, status, recipe))
+                      housing=buddy_housing.view(core), life=buddy_life.snapshot(core, context),
+                      adventure=buddy_adventure.view(core, context, status, recipe))
     return result
 
 
@@ -601,6 +603,9 @@ def verify_notebook(db):
             raise buddy_guard.Incompatible('이 가구 배치 기록은 더 새로운 버전에서 저장했습니다.')
         if housing is not None:
             buddy_housing.layout(core)
+        journal = core.get('atelierLife')
+        if isinstance(journal, dict) and type(journal.get('version')) is int and journal['version'] > 1:
+            raise buddy_guard.Incompatible('이 생활 수첩은 더 새로운 버전에서 저장했습니다.')
     snapshot(db)
     notebook_info(db)
     ai_settings(db)
@@ -635,6 +640,11 @@ def _handle(store, req, infer, chat, work, *, lab):
     if op == 'office-preview':
         from office_preview import preview
         return preview(req)
+    if op == 'update':
+        import buddy_updates
+        if req.get('action') == 'download':
+            buddy_lab.check_path(store, DB_NAME, lab)
+        return buddy_updates.handle(store, req, buddy_locale.language())
     if op == 'prepare-image':
         return dict(ok=True, image=prepare_upload(req.get('image')))
     if op == 'check-ai':
@@ -645,7 +655,7 @@ def _handle(store, req, infer, chat, work, *, lab):
             raise ValueError('설치된 CLI의 전체 파일 경로를 입력하거나 자동 탐색을 위해 비워 주세요.')
         return vision_cli.connection_status(provider, path)
     if op not in ('load', 'analyze', 'birth', 'position', 'set-ai', 'set-spec-folders', 'reset', 'care', 'chat',
-                  'adventure', 'memories', 'housing', 'refresh-design', 'work', 'office'):
+                  'adventure', 'memories', 'housing', 'refresh-design', 'work', 'office', 'life'):
         raise ValueError('알 수 없는 게임 요청입니다.')
     buddy_lab.check_path(store, DB_NAME, lab)
     store.mkdir(parents=True, exist_ok=True)
@@ -654,6 +664,8 @@ def _handle(store, req, infer, chat, work, *, lab):
 
     def execute(db):
         nonlocal chat
+        if op == 'life':
+            return buddy_life.interact(db, req, lambda: interaction_core(db, req), game_context())
         if op == 'memories':
             return buddy_memories.interact(db, req, lambda: interaction_core(db, req))
         if op == 'adventure':
@@ -661,7 +673,7 @@ def _handle(store, req, infer, chat, work, *, lab):
                 return lab_rebirth(db, req)
             return buddy_adventure.interact(db, req, lambda: interaction_core(db, req), game_context(), lab)
         if op == 'housing':
-            return buddy_housing.interact(db, req, lambda: interaction_core(db, req))
+            return buddy_housing.interact(db, req, lambda: interaction_core(db, req), game_context())
         if op == 'set-spec-folders':
             return buddy_specs.set_folders(db, req, store.resolve(), lambda: notebook_info(db)['notebookId'],
                                            lambda: ai_settings(db))

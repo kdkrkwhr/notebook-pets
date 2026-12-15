@@ -2,7 +2,7 @@
 
 [Read the full English game guide](README.md) · [한국어](README.ko.md)
 
-Draw or upload a picture and raise your buddy in a 3D cottage or on your Windows desktop. Version 0.11.0 starts new notebooks in Basic Mode. You can also connect a signed-in Claude Code or Codex CLI to design a figure from your picture. The game saves the drawing and 3D design locally and supports English and Korean.
+Draw or upload a picture and raise your buddy in a 3D cottage or on your Windows desktop. New notebooks start in Basic Mode. You can also connect a signed-in Claude Code or Codex CLI to design a figure from your picture. The game saves the drawing and 3D design locally and supports English and Korean.
 
 [Download the latest public Windows installer](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [SHA-256 checksum](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256) · [All releases](https://github.com/kdkrkwhr/notebook-pets/releases)
 
@@ -45,6 +45,12 @@ The installer includes the player and local service. To upgrade, close the game 
 Cross the footbridge east of the cottage to reach Atelier Village. Click a character or press **F** within three metres to talk. Meet Oliver to give your buddy written tasks and collect tips, then spend your earnings at the two market stalls. Bram will guide you to the trails and dungeons.
 
 [Village map, wild forms, dungeon residents and controls](unity/VILLAGE-AND-ENCOUNTERS.md)
+
+## Daily journal in 0.12.0
+
+Press **L** to open the daily journal. Choose a theme in Settings, then find three glowing objects to earn its stamp. Visit the library, observatory and garden through **Places**, then press **F** to interact. The **Village** tab lists today’s festival and shop hours. **Diary** shows your buddy’s recollections and recent snapshots. [Controls and rewards](README.md#daily-journal) · [Release notes](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.12.0)
+
+![Attic telescope and a constellation of collected stamps](unity/Captures/living-world/attic-en.png)
 
 ## Other platforms and earlier versions
 

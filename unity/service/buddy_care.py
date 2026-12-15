@@ -1,5 +1,6 @@
 """SQLite transactions for local care and explicit, text-only conversations."""
 import json
+import atelier_life
 import re
 
 from game_api import transition
@@ -109,6 +110,8 @@ def interact(db, req, current_core, context, settings, chat):
             raise ValueError(outcome.result['msg'])
         if outcome.changed:
             core = outcome.state
+            if accepted:
+                atelier_life.record(core, context.now, argument)
             db.execute('UPDATE companion SET core=? WHERE slot=1', (json.dumps(core, ensure_ascii=False),))
         line = CARE_LINES[argument] if accepted else outcome.result['msg']
     else:
@@ -132,6 +135,8 @@ def interact(db, req, current_core, context, settings, chat):
             line = local_answer(core, view(db, core, draft_id, context), argument, language())
             db.execute('UPDATE buddy_interactions SET basic_reply=1 WHERE draft_id=? AND request_id=?', key)
         accepted = True
+        atelier_life.record(core, context.now, 'chat')
+        db.execute('UPDATE companion SET core=? WHERE slot=1', (json.dumps(core, ensure_ascii=False),))
     db.execute('UPDATE buddy_interactions SET accepted=?, line=? WHERE draft_id=? AND request_id=?',
                (int(accepted), line, *key))
     result = reply(db, core, draft_id, context, accepted, line, op)

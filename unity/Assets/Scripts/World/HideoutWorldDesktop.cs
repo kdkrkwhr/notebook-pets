@@ -19,6 +19,9 @@ namespace NoteBuddy.UnityGame
         {
             if (ActivityBlocked || !pet || !view || Zone == null || !isActiveAndEnabled) return;
             if (desktop) { PoseDesktop(footPixels, 0); return; }
+            if (Visiting) ReturnFromAnnex();
+            if (Visiting) return;
+            EndTrail();
             ExitPhotoMode();
             visuals.SetWorldVisible(false);
             desktopPetScale = DesktopAppearance.Scale;

@@ -67,7 +67,7 @@ namespace NoteBuddy.UnityGame
             hudMeasureCaptions = true;
             await ProbeUntil(() => !hudMeasureCaptions);
             HudExpect(hudCaptionError == null, hudCaptionError);
-            HudExpect(hudCaptionCount == (narrow ? 6 : 9), "Missing home button captions.");
+            HudExpect(hudCaptionCount == (narrow ? 7 : 10), "Missing home button captions.");
             Debug.Log($"HUD captions ({GameLanguage.Code}, {world.Zone}): {hudCaptionCount} fit at {Screen.width}x{Screen.height}.");
         }
 
@@ -129,6 +129,13 @@ namespace NoteBuddy.UnityGame
                 {
                     await CheckOffice(source,language,Array.IndexOf(args,"-notebuddy-office-resume")>=0);
                     Debug.Log("Packaged office checks passed ("+language+").");
+                    Application.Quit(0);
+                    return;
+                }
+                if (Array.IndexOf(args, "-notebuddy-life-check") >= 0)
+                {
+                    await CheckDailyLife(args,language);
+                    Debug.Log($"Packaged daily journal passed ({language}).");
                     Application.Quit(0);
                     return;
                 }
@@ -443,7 +450,7 @@ namespace NoteBuddy.UnityGame
         private async Task CheckHomeHud(string language)
         {
             foreach (string id in new[] { "adventure.open", "desktop.open", "door", "settings.open", "care.feed",
-                "care.snack", "care.pet", "care.play", "care.sleep", "chat.send", "chat.history", "housing.open" })
+                "care.snack", "care.pet", "care.play", "care.sleep", "chat.send", "chat.history", "housing.open", "life.open" })
             {
                 await HudReady(id);
                 HudLabel(id);
