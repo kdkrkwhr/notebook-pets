@@ -13,7 +13,7 @@
 
 ## 공용 엔진과 다른 플랫폼 기록
 
-아래는 이 브랜치가 이어받은 엔진·Anna 문서다. 현재 Anna 배포 상태는 [Anna 브랜치의 인계 기록](https://github.com/kdkrkwhr/notebook-pets/blob/release/anna/HANDOFF.md)에서 확인한다.
+아래는 이 브랜치가 이어받은 엔진·Anna 문서다. 현재 Anna 배포 상태는 [Anna 브랜치의 인계 기록](https://github.com/kdkrkwhr/notebook-pets/blob/release-anna/anna/HANDOFF.md)에서 확인한다.
 
 | 하고 싶은 일 | 시작 문서 |
 | --- | --- |

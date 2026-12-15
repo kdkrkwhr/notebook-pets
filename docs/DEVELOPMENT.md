@@ -214,7 +214,7 @@ docs/                    에이전트·이미지·운영 연결 안내
 
 ## 검증
 
-GitHub Actions에서 모든 브랜치의 푸시와 `develop`·`release` 대상 PR마다 **Windows·Linux / Python 3.12** 테스트를 실행합니다. MCP 의존성을 설치해 실제 stdio 통신 테스트도 포함합니다. 세이브 호환성·진화 앨범·백업 회귀 테스트는 임시 데이터와 가짜 전송 계층을 사용하므로 Discord 토큰, GPU, 운영 서버가 필요하지 않습니다. 실패한 테스트 이름과 상세 오류는 [Actions 실행 로그](https://github.com/kdkrkwhr/notebook-pets/actions/workflows/ci.yml)에서 확인할 수 있습니다.
+GitHub Actions에서 `release-anna` 푸시와 이 브랜치를 대상으로 한 PR마다 **Windows·Linux / Python 3.12** 테스트를 실행합니다. MCP 의존성을 설치해 실제 stdio 통신 테스트도 포함합니다. 세이브 호환성·진화 앨범·백업 회귀 테스트는 임시 데이터와 가짜 전송 계층을 사용하므로 Discord 토큰, GPU, 운영 서버가 필요하지 않습니다. 실패한 테스트 이름과 상세 오류는 [Actions 실행 로그](https://github.com/kdkrkwhr/notebook-pets/actions/workflows/ci.yml)에서 확인할 수 있습니다.
 
 실행 환경은 `python -X utf8 tools/doctor.py`로 점검합니다. 자동 백업은 `--backup-root backups`, Discord 설정은 `--discord`, 이미지 서버는 `--comfy`로 선택하고, 모니터링에는 `--json`을 사용합니다. 항목별 점검 범위는 [실행 전 점검 안내](OPERATIONS.md)에 있습니다.
 

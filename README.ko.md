@@ -83,7 +83,7 @@
 
 ## 소스와 개발
 
-`release-unity`는 이 Windows 게임의 배포 브랜치입니다. Unity 프로젝트는 [unity](unity)에 있으며, C# 플레이어가 AI 도안에 지정된 파츠 조립, 화면과 이동을 맡습니다. 번들된 Python 도구가 도안을 검증하고 공용 엔진에 탄생 기록을 저장합니다.
+`release`는 이 Windows 게임의 기본 브랜치이자 배포 브랜치입니다. Unity 프로젝트는 [unity](unity)에 있으며, C# 플레이어가 AI 도안에 지정된 파츠 조립, 화면과 이동을 맡습니다. 번들된 Python 도구가 도안을 검증하고 공용 엔진에 탄생 기록을 저장합니다.
 
 ### Windows 설치 파일 만들기
 
@@ -100,3 +100,11 @@ GitHub에 현재 커밋을 푸시하고 `gh auth login`을 마친 뒤, 정식 �
 ```
 
 [Unity 설치·조작·빌드 안내](unity/README.md) · [로컬 서비스와 저장 규약](unity/service/README.md) · [프로젝트 문서](docs/README.md) · [MIT 라이선스](LICENSE)
+
+## 다른 플랫폼과 이전 버전
+
+Windows용 Unity 게임은 기본 브랜치 `release`에서 개발합니다.
+
+[Anna](https://github.com/kdkrkwhr/notebook-pets/tree/release-anna) · [Web](https://kdkrkwhr.github.io/notebook-pets/) · [Android](https://github.com/kdkrkwhr/notebook-pets/tree/release-android) · [Python CLI](https://github.com/kdkrkwhr/notebook-pets/blob/release-anna/cli/README.md)
+
+[기존 Desktop 설치 파일](https://github.com/kdkrkwhr/notebook-pets/releases/tag/desktop-v0.1.0a3) · [보관된 Desktop 안내](https://github.com/kdkrkwhr/notebook-pets/blob/archive/2026-12-15/release-desktop/desktop/README.md)

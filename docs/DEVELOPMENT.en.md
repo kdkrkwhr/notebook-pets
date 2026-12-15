@@ -214,7 +214,7 @@ For scheduled execution, use `tools/daily_backup.py --destination backups`. It v
 
 ## Verification
 
-GitHub Actions runs the suite on **Windows and Linux / Python 3.12** for every branch push and PR targeting `develop` or `release`. MCP is installed so the real stdio test runs too. Save compatibility, evolution albums, and backup tests use temporary data and fake delivery transports; no Discord token, GPU, or live server is required. See [Actions logs](https://github.com/kdkrkwhr/notebook-pets/actions/workflows/ci.yml) for failing test names and tracebacks.
+GitHub Actions runs the suite on **Windows and Linux / Python 3.12** for pushes and pull requests to `release-anna`. MCP is installed so the real stdio test runs too. Save compatibility, evolution albums, and backup tests use temporary data and fake delivery transports; no Discord token, GPU, or live server is required. See [Actions logs](https://github.com/kdkrkwhr/notebook-pets/actions/workflows/ci.yml) for failing test names and tracebacks.
 
 Run `python -X utf8 tools/doctor.py` to check the store. Add `--backup-root backups`, `--discord`, or `--comfy` to include those components; use `--json` for monitoring. See [preflight checks](OPERATIONS.md) for the scope of each check.
 

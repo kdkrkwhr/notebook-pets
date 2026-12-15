@@ -4,12 +4,16 @@
 
 ## 소스와 배포 트랙
 
-- `main`: 공통 코어와 어댑터를 통합·검증하는 기준 소스. 코어의 의존성 그래프에 플랫폼 저장·네트워크·환경변수를 넣지 않는다.
-- 기존 `release`: Anna 배포를 계속하는 트랙. 이름 변경 없이 유지하고 검증한 공통 변경을 반영한다.
-- 향후 `release-web`: 정적 웹 빌드가 준비될 때 생성한다. Pyodide·IndexedDB·BYOK 어댑터를 사용한다.
-- 향후 `release-android`: 웹 빌드와 코어를 재사용하는 Android 패키징이 준비될 때 생성한다.
+| 브랜치 | 역할 |
+| --- | --- |
+| [`release`](https://github.com/kdkrkwhr/notebook-pets/tree/release) | 기본 브랜치. Windows용 NoteBuddy Atelier와 Unity 서비스 검증 |
+| [`release-anna`](https://github.com/kdkrkwhr/notebook-pets/tree/release-anna) | Anna 앱, 공용 코어 검증, Python CLI와 MCP 패키지 |
+| [`release-web`](https://github.com/kdkrkwhr/notebook-pets/tree/release-web) | Pyodide·IndexedDB·BYOK 웹 어댑터와 GitHub Pages |
+| [`release-android`](https://github.com/kdkrkwhr/notebook-pets/tree/release-android) | Android 앱과 어댑터 |
 
-브랜치별로 게임 규칙을 복사하거나 각각 수정하지 않는다. 이번 1단계에는 기존 앱 소스를 지우거나 웹·Android 출시를 완료한 것으로 취급하지 않는다. 코어 CI는 `main`, Anna 배포 패키지 CI는 `release` 푸시에서 실행한다.
+공통 게임 규칙은 Git으로 각 플랫폼에 반영한다. 코어의 의존성 그래프에 플랫폼별 저장소, 네트워크, 환경 변수를 넣지 않는다. Unity의 Windows 배포 버전은 `release`의 `VERSION`에서 읽는다. Anna와 Python 패키지의 수동 워크플로는 GitHub Actions에서 `release-anna`를 선택해 실행한다.
+
+기존 NoteBuddy Desktop은 [보관 태그](https://github.com/kdkrkwhr/notebook-pets/tree/archive/2026-12-15/release-desktop)와 [마지막 공개 설치 파일](https://github.com/kdkrkwhr/notebook-pets/releases/tag/desktop-v0.1.0a3)에서 확인할 수 있다.
 
 ```mermaid
 flowchart TD

@@ -1,9 +1,9 @@
 name: Unity companion service
 on:
   pull_request:
-    branches: [release-unity]
+    branches: [release]
   push:
-    branches: [release-unity]
+    branches: [release]
 permissions:
   contents: read
 jobs:

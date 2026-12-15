@@ -89,7 +89,7 @@ Open the journal in the cottage to train, take walks and choose among three evol
 
 ## Build from source
 
-Check out the `release-unity` branch. On Windows, install the pinned Unity Editor with Windows Standalone (Mono) support, Inno Setup 6, and Python 3.11 or newer. Run the following command from the repository root. [Pinned editor version](unity/ProjectSettings/ProjectVersion.txt)
+Check out the `release` branch. On Windows, install the pinned Unity Editor with Windows Standalone (Mono) support, Inno Setup 6, and Python 3.11 or newer. Run the following command from the repository root. [Pinned editor version](unity/ProjectSettings/ProjectVersion.txt)
 
 ```powershell
 .\tools\release-windows.ps1
@@ -106,3 +106,11 @@ To publish both files to GitHub Releases, push your source commit, sign in with 
 ```
 
 [Unity game and build guide in Korean](unity/README.md) · [Local service and save format](unity/service/README.md) · [Shared engine API](engine/game_api.py) · [MIT license](LICENSE)
+
+## Other platforms and earlier versions
+
+The default branch `release` hosts the Unity game for Windows.
+
+[Anna](https://github.com/kdkrkwhr/notebook-pets/tree/release-anna) · [Web](https://kdkrkwhr.github.io/notebook-pets/) · [Android](https://github.com/kdkrkwhr/notebook-pets/tree/release-android) · [Python CLI](https://github.com/kdkrkwhr/notebook-pets/blob/release-anna/cli/README.md)
+
+[Legacy Desktop downloads](https://github.com/kdkrkwhr/notebook-pets/releases/tag/desktop-v0.1.0a3) · [Archived Desktop guide](https://github.com/kdkrkwhr/notebook-pets/blob/archive/2026-12-15/release-desktop/desktop/README.md)

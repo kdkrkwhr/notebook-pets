@@ -45,3 +45,11 @@ The installer includes the player and local service. To upgrade, close the game 
 Cross the footbridge east of the cottage to reach Atelier Village. Click a character or press **F** within three metres to talk. Meet Oliver to give your buddy written tasks and collect tips, then spend your earnings at the two market stalls. Bram will guide you to the trails and dungeons.
 
 [Village map, wild forms, dungeon residents and controls](unity/VILLAGE-AND-ENCOUNTERS.md)
+
+## Other platforms and earlier versions
+
+The default branch `release` hosts the Unity game for Windows.
+
+[Anna](https://github.com/kdkrkwhr/notebook-pets/tree/release-anna) · [Web](https://kdkrkwhr.github.io/notebook-pets/) · [Android](https://github.com/kdkrkwhr/notebook-pets/tree/release-android) · [Python CLI](https://github.com/kdkrkwhr/notebook-pets/blob/release-anna/cli/README.md)
+
+[Legacy Desktop downloads](https://github.com/kdkrkwhr/notebook-pets/releases/tag/desktop-v0.1.0a3) · [Archived Desktop guide](https://github.com/kdkrkwhr/notebook-pets/blob/archive/2026-12-15/release-desktop/desktop/README.md)

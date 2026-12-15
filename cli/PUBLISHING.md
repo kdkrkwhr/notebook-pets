@@ -21,8 +21,8 @@ This uses GitHub's short-lived identity; do not paste passwords, recovery codes 
 
 1. Run `python -m build` and `python -m twine check dist/*`.
 2. Install the wheel in a new virtual environment, then `python -m unittest discover -s cli/tests -p 'test_*.py' -v`. The tests use isolated temporary saves and actual stdio MCP, without AI.
-3. Push the tested changes to `release`. `pypi.yml` builds the sdist and a wheel from that sdist, validates metadata and runs installed-package tests on Windows, macOS and Linux. No upload happens on push.
-4. After the PyPI pending publisher is configured, run **Python package → Run workflow** on `release`, checking `publish`. The same run builds and tests first. Only this explicit manual run can upload the tested artifact. Version numbers cannot be reused for different files.
+3. Push the tested changes to `release-anna`. `pypi.yml` builds the sdist and a wheel from that sdist, validates metadata and runs installed-package tests on Windows, macOS and Linux. No upload happens on push.
+4. After the PyPI pending publisher is configured, run **Python package → Run workflow** on `release-anna`, checking `publish`. The same run builds and tests first. Only this explicit manual run can upload the tested artifact. Version numbers cannot be reused for different files.
 5. Read back `https://pypi.org/pypi/notebook-pets/json`, compare its version and file hashes, then install from PyPI in a new environment and rerun the smoke tests. Update the README publication status only after this succeeds.
 6. Link `https://pepy.tech/projects/notebook-pets` after real download data appears. Indexing may lag; never interpret download counts as unique users.
 
