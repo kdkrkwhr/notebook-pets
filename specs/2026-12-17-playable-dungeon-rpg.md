@@ -78,7 +78,11 @@
 - Prefer additive changes; do not delete or rewrite files outside the task's stated scope.
 - Binary assets detected (.dll x10789, .png x7537, .mat x681, .asset x472, .prefab x445, .obj x393): do not patch them; regenerate or replace through their source tool.
 - Unity project: never edit .unity, .prefab, .mat, .asset, or .meta YAML files directly. Serialized YAML carries fileIDs/guids that corrupt the project when hand-patched.
-- Implement behaviour through runtime C
+- Implement behaviour through runtime C# scripts injected or attached at runtime (e.g. a bootstrap component under unity/Assets/Scripts) instead of editing scene or prefab YAML.
+- Scenes, prefabs, and materials should only be changed through the Unity Editor or a dedicated Editor script.
+- Respect .meta files: they must stay paired 1:1 with their assets; never delete or regenerate them by hand.
+- Protected patterns: `*.unity`, `*.prefab`, `*.mat`, `*.asset`, `*.meta` (read-only)
+- Lockfiles: `anna/package-lock.json`, `tests/pyodide/package-lock.json`, `unity/Packages/packages-lock.json` (read-only)
 
 ## 9. 검증 (Verification)
 
