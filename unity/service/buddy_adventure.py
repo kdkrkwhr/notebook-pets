@@ -16,7 +16,7 @@ import evolution
 import memories
 import village_affinity as village
 import copy
-from game_api import transition, wardrobe_transition
+from game_api import transition, wardrobe_transition, dungeon_field_transition
 from ports import execution
 
 
@@ -192,6 +192,8 @@ def view(core, context, status, recipe):
         expedition = dict(eventTitle=details[lang], eventDetail=details[lang+2], id=ex['id'], dungeonId=ex['dungeon_id'], choiceId=ex['choice_id'], phase=ex['phase'],
                           eventName=ex['event'], roomIndex=ex['index'], roomCount=ex['room_count'],
                           hp=ex['hp'], maxHp=ex['max_hp'], bossElement=dungeons.boss_element(ex['dungeon_id'], ex['boss_date']))
+        if 'field' in ex:
+            expedition['field'] = {k:v for k, v in ex['field'].items() if k != 'history'}
     result['residents'] = village.residents_view(core, language())
     result['aptitudes'] = [dict(id=trait, points=village.aptitude(core, trait), target=village.ROUTE_POINTS,
                                path=route_text(route, {})[0]) for trait, route in village.TRAIT_ROUTES.items()]
@@ -258,7 +260,11 @@ def resolve(core, req, context, status, lab, recipe):
             return core, dict(ok=False, msg='이미 마친 던전 선택이에요.')
         command, args = 'dungeon_' + action, [token]
 
-    outcome = transition(core, command, context, arguments=args)
+    if action in FIELD_ACTIONS:
+        outcome = dungeon_field_transition(core, action, token, key, req.get('fieldTick', 0),
+                                           req.get('fieldTrace') or '', context)
+    else:
+        outcome = transition(core, command, context, arguments=args)
     if outcome.result['ok'] and action == 'claimquest':
         for npc in village.RESIDENTS:
             village.earn(outcome.state, npc, 1)
@@ -286,6 +292,10 @@ def message(result, action):
                   'walk_recharging':'산책 에너지가 충전 중이에요.', 'dungeon_cleared':'오늘 이미 탐험을 마친 던전이에요.',
                   'encounter_pending':'먼저 야생 친구와의 만남을 마쳐 주세요.', 'dungeon_pending':'진행 중인 던전을 먼저 마쳐 주세요.'}
     if not result['ok']:
+        if code == 'field_input':
+            return '던전 조작 기록을 확인할 수 없어요. 저장된 지점에서 다시 시작해 주세요.'
+        if code == 'dungeon_choice_stale':
+            return '던전 진행 상태가 바뀌었어요. 현재 방을 확인해 주세요.'
         if language() == 'en' and code in ('event_feed', 'event_hp'):
             return 'You need one regular feed.' if code == 'event_feed' else 'You need more HP to make the offering.'
         return translated.get(code, result['msg'])
@@ -306,12 +316,15 @@ def message(result, action):
         return f'경험치 {xp}을 얻었어요.' if xp else '가던 길을 이어갔어요.'
     if action in ('enter', 'debug-enter'):
         return '방에 들어왔어요. 지나갈 길을 골라 주세요.'
+    if action in FIELD_ACTIONS:
+        return '탐험 결과를 공책에 기록했어요.' if 'dungeon_run' in result else ''
     if action in ('safe', 'risk'):
         return '탐험 결과를 공책에 기록했어요.'
     return result['msg']
 
 
-ACTIONS = {'visit', 'attendance', 'claimquest', 'equip', 'unequip', 'buy', 'prepare', 'evolve', 'train', 'walk', 'collect', 'leave', 'battle', 'flee', 'greet',
+FIELD_ACTIONS = {'field-safe', 'field-risk', 'field-step'}
+ACTIONS = FIELD_ACTIONS | {'visit', 'attendance', 'claimquest', 'equip', 'unequip', 'buy', 'prepare', 'evolve', 'train', 'walk', 'collect', 'leave', 'battle', 'flee', 'greet',
            'enter', 'safe', 'risk', 'debug-ready', 'debug-enter'}
 
 
@@ -345,6 +358,12 @@ def interact(db, req, current_core, context, lab):
             arguments.append(req.get('day'))
         if action == 'visit':
             arguments.append(req.get('resident'))
+        if action in FIELD_ACTIONS:
+            trace, tick = req.get('fieldTrace', ''), req.get('fieldTick', 0)
+            if not isinstance(trace, str) or not trace.isascii() or len(trace) > 9600 or type(tick) is not int:
+                raise ValueError('선택한 모험 정보를 확인해 주세요.')
+            # Bound ledger growth. Reusing a receipt with different input is still a conflict.
+            arguments.extend([tick, hashlib.sha256(trace.encode('ascii')).hexdigest()])
         args = json.dumps(arguments)
         key = (draft_id, rid)
         prior = db.execute('SELECT * FROM adventure_receipts WHERE draft_id=? AND request_id=?', key).fetchone()

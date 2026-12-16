@@ -519,10 +519,10 @@ def cmd_explore(st, key):
     return out(True, 'Stage entered. Choose your route.', dungeon_visit=copy.deepcopy(ex))
 
 
-def cmd_dungeon_choice(st, choice, token):
+def cmd_dungeon_choice(st, choice, token, *, direct=False):
     state = dungeons.daily(st, today())
     ex = state.get('expedition', {})
-    if not ex or ex['phase'] != 'choice' or token != ex['choice_id']:
+    if not ex or ex['phase'] != 'choice' or token != ex['choice_id'] or 'field' in ex:
         return out(False, 'This choice is no longer pending. Refresh.', code='dungeon_choice_stale')
     # An already paid stage remains resolvable after expiry. Further entry does not.
     key, index = ex['dungeon_id'], ex['index']
@@ -555,6 +555,18 @@ def cmd_dungeon_choice(st, choice, token):
     elif event == 'shrine':
         fighter['training_bonus']['def'] = fighter['training_bonus'].get('def', 0) - max(1, round(stat_total(fighter)['def']*.25))
     st['inventory']['normal_feed'] += feed_delta
+    if direct:
+        # Costs belong to the selected route. Payout happens only after clearing the field.
+        import dungeon_field
+        affinity = dungeons.boss_element(key, ex['boss_date'])
+        scale = dungeons.opponent_scale(key, room) * (1.25 if event == 'trial' else 1)
+        ex['field'] = dungeon_field.begin(
+            ex, room, choice, hp, damage, route_coins, feed_delta, stat_total(fighter),
+            st['level'], type_mult(st['element'], affinity), type_mult(affinity, st['element']), scale)
+        ex['hp'] = hp
+        st['dungeons'] = state
+        save_state(st)
+        return out(True, 'Field ready.')
     entry = {**room, 'start_hp':hp}
     if room['kind']=='rest':
         hp = round(min(ex['max_hp'], hp+ex['max_hp']*(.2 if choice=='risk' else .5)),2)
@@ -567,7 +579,40 @@ def cmd_dungeon_choice(st, choice, token):
             opponent['_dungeon_scale'] *= 1.25
         combat = simulate_battle(fighter,opponent)
         entry['combat'] = combat
-    complete = room['kind']=='boss' and combat['outcome']=='win'
+    return _settle_dungeon_room(st, state, choice, entry, combat, damage, route_coins, feed_delta)
+
+
+def cmd_field_step(st, token, tick, commands):
+    import dungeon_field
+    state = dungeons.daily(st, today())
+    ex = state.get('expedition') or {}
+    field = ex.get('field')
+    if not field or token != ex['choice_id'] or tick != field['tick']:
+        return out(False, 'Stale field.', code='dungeon_choice_stale')
+    dungeon_field.replay(field, commands)
+    if not field['done']:
+        ex['hp'] = field['hp'] / 100
+        st['dungeons'] = state
+        save_state(st)
+        return out(True, 'Field saved.')
+    room = dungeons.room_plan(ex['dungeon_id'], ex['boss_date'])[ex['index']]
+    combat = dungeon_field.combat(field)
+    entry = {**room, 'start_hp':field['startHp']/100, 'field_ticks':field['tick']}
+    if field['rest']:
+        entry['hp_me'] = combat['hp_me']
+    else:
+        entry['combat'] = combat
+    del ex['field']
+    return _settle_dungeon_room(st, state, field['choice'], entry, combat, field['trap']/100,
+                               field['coins'], field['feed'])
+
+
+def _settle_dungeon_room(st, state, choice, entry, combat, damage, route_coins, feed_delta):
+    """One reward path for classic replay and verified direct play."""
+    ex = state['expedition']
+    key, index = ex['dungeon_id'], ex['index']
+    event = ex['event'] if choice == 'risk' else ''
+    complete = entry['kind']=='boss' and combat['outcome']=='win'
     rare_feed = int(event == 'trial' and combat['outcome'] == 'win')
     st['inventory']['rare_feed'] += rare_feed
     reward = route_coins + (dungeons.REWARD if complete else 0)
