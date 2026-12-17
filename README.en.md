@@ -6,6 +6,8 @@ Draw or upload a picture and raise your buddy in a 3D cottage or on your Windows
 
 [Download the latest public Windows installer](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [SHA-256 checksum](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256) · [All releases](https://github.com/kdkrkwhr/notebook-pets/releases)
 
+**Direct dungeon play · 0.13.0**  Open the Dungeon Map to explore on foot. Move with WASD or the arrow keys, hold Space to attack, dodge with Shift and press Q for a pulse. Use F at springs, exits and treasure chests. [Ice Kingdom battle](unity/Captures/dungeon-field/en-guardian.png) · [Release notes](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.13.0)
+
 **Work log**  Right-click your desktop buddy and choose **Work log**. In the hideout, open **Journal → Buddy Work → Work log**. **Today** lists overdue tasks, deadlines and follow-ups. Choose **Reminder** for a silent daily count while the app is running.
 
 Drop meeting notes onto your desktop buddy or paste them into the reference box in **Ask Buddy**. Choose **Find tasks** to review suggested titles and dates locally. Add only the items you select. Copy daily and weekly updates from **Reports**. Sending text for an AI draft requires separate confirmation.

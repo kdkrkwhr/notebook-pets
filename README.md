@@ -1,10 +1,10 @@
 # NoteBuddy Atelier
 
-**Windows x64 · Game 0.12.0 · Unity 6000.3.30f1**　[한국어](README.ko.md)
+**Windows x64 · Game 0.13.0 · Unity 6000.3.30f1**　[한국어](README.ko.md)
 
 Draw a buddy in your notebook and meet it as a 3D character. Click the yard to watch it find a path across the creek. Follow it through the book-roof cottage door to see your drawing framed on the wall.
 
-[Download NoteBuddy Atelier for Windows](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [Release notes](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.12.0)
+[Download NoteBuddy Atelier for Windows](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) · [Release notes](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.13.0)
 
 **Work log**  Right-click your desktop buddy and choose **Work log**. In the hideout, open **Journal → Buddy Work → Work log**. **Today** lists overdue tasks, deadlines and follow-ups. Choose **Reminder** for a silent daily count while the app is running.
 

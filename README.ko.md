@@ -1,6 +1,6 @@
 # 노트버디 아틀리에
 
-**Windows x64 · 정식 버전 0.12.0 · Unity 6000.3.30f1**　[English](README.md)
+**Windows x64 · 정식 버전 0.13.0 · Unity 6000.3.30f1**　[English](README.md)
 
 공책에 그린 버디가 입체 캐릭터로 태어납니다. 마당 바닥을 클릭하면 버디가 개울을 건너고, 책 지붕 오두막의 현관을 누르면 처음 그린 그림이 걸린 방으로 들어갑니다.
 
@@ -56,7 +56,7 @@
 
 ## 처음 시작하기
 
-[0.12.0 변경 사항](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.12.0) · [전체 릴리스](https://github.com/kdkrkwhr/notebook-pets/releases) · [최신 설치 파일의 SHA-256](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256)
+[0.13.0 변경 사항](https://github.com/kdkrkwhr/notebook-pets/releases/tag/v0.13.0) · [전체 릴리스](https://github.com/kdkrkwhr/notebook-pets/releases) · [최신 설치 파일의 SHA-256](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe.sha256)
 
 1. [Windows x64 설치 파일 다운로드](https://github.com/kdkrkwhr/notebook-pets/releases/latest/download/NoteBuddy-Atelier-Setup.exe) 후 설치하고 Windows 시작 메뉴에서 **NoteBuddy Atelier**를 엽니다. 설치 파일 하나에 게임과 로컬 Python 서비스가 들어 있습니다. 업데이트할 때는 게임을 종료한 뒤 새 설치 파일을 실행하세요. 공책과 진행 기록은 Windows 사용자 폴더에 보관됩니다. 소스에서 설치 파일을 만드는 방법은 [Windows 빌드 안내](unity/README.md#빌드)에 있습니다.
 2. **직접 그리기**로 스케치하거나 **이미지 업로드**에서 그림 파일을 선택합니다. PNG·JPEG·WebP 정지 이미지를 지원하며, 파일은 최대 16 MiB, 가로·세로 각각 최대 4096픽셀입니다. 가져온 그림은 비율을 유지해 최대 2048픽셀·4 MiB의 PNG로 저장합니다.
