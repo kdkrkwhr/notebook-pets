@@ -14,6 +14,8 @@ namespace NoteBuddy.UnityGame
         public string op, language, image, provider, cliPath, model, name, species, element, draftId, zone, notebookId, expectedPhase;
         public string requestId, action, message, appearanceTuning;
         public string choiceId, routeId, dungeonId, sourceStore;
+        public int fieldTick;
+        public string fieldTrace;
         public string itemId, day, turnId, speaker;
         public string workId, mode, rating, jobId, feedback, resident;
         public string workspacePath, specSavePath, specId, specMarkdown;
@@ -107,6 +109,7 @@ namespace NoteBuddy.UnityGame
         };
         private static string toolPath, storePath, sourceStore, identity;
         public static bool Laboratory { get; private set; }
+        internal static bool DungeonLab { get; private set; }
         internal static string ProfileDirectory { get { Configure(); return storePath; } }
         private static GameRequest queued;
         private static Task writer = Task.CompletedTask;
@@ -122,6 +125,7 @@ namespace NoteBuddy.UnityGame
             FlushPositions();
             toolPath = storePath = sourceStore = identity = positionError = null;
             Laboratory = false;
+            DungeonLab = false;
         }
 #endif
 
@@ -135,10 +139,14 @@ namespace NoteBuddy.UnityGame
             toolPath = Path.Combine(Application.streamingAssetsPath, "BuddyService.exe");
 #endif
             var profile = Environment.GetEnvironmentVariable("NOTEBUDDY_UNITY_STORE");
+            DungeonLab = Array.IndexOf(Environment.GetCommandLineArgs(), "-notebuddy-dungeon-lab") >= 0;
+            if (DungeonLab && string.IsNullOrEmpty(profile))
+                profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "NotebookPets", "DungeonRPG-Preview", "notebook");
             sourceStore = string.IsNullOrEmpty(profile)
                 ? Path.Combine(Application.persistentDataPath, "notebook")
                 : Path.GetFullPath(profile);
-            Laboratory = Array.IndexOf(Environment.GetCommandLineArgs(), "-notebuddy-lab") >= 0 ||
+            Laboratory = DungeonLab || Array.IndexOf(Environment.GetCommandLineArgs(), "-notebuddy-lab") >= 0 ||
                 Environment.GetEnvironmentVariable("NOTEBUDDY_UNITY_LAB") == "1";
 #if UNITY_EDITOR
             Laboratory |= UnityEditor.SessionState.GetBool("NoteBuddy.AdventureLab", false);

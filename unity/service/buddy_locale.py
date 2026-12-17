@@ -184,6 +184,7 @@ ENGLISH = {
     "던전 이름을 확인해 주세요.": "Choose a valid dungeon.",
     "이미 마친 산책 선택이에요.": "You already made this walk choice.",
     "던전 진행 상태가 바뀌었어요. 현재 방을 확인해 주세요.": "Your dungeon progress changed. Check the current room.",
+    "던전 조작 기록을 확인할 수 없어요. 저장된 지점에서 다시 시작해 주세요.": "Could not verify this run. Resume from the saved checkpoint.",
     "이미 마친 던전 선택이에요.": "You already made this dungeon choice.",
     "먼저 진행 중인 산책 선택을 마쳐 주세요.": "Finish your current walk choice first.",
     "먼저 산책에서 던전을 발견해 주세요.": "Discover this dungeon on a walk first.",

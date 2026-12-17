@@ -220,6 +220,11 @@ def validate_expedition(ex):
     ensure(ex['bonus_percent'] in (0, BONUS_PERCENT))
     ensure(ex['event'] in ('fork', 'trap', 'sanctuary') or ex['event'] in ROOM_EVENTS)
     ensure(isinstance(ex['choice_id'], str) and len(ex['choice_id']) == 32)
+    if 'field' in ex:
+        # Legacy clients and notebooks do not have a live field.
+        import dungeon_field
+        ensure(ex['phase'] == 'choice')
+        dungeon_field.validate(ex['field'], ex, plan[ex['index']])
 
 
 def validate_stage(run):

@@ -96,10 +96,9 @@ namespace NoteBuddy.UnityGame
             }
         }
 
-        public void Build(string dungeonId, int roomCount, string seed, int layer, float measuredBuddyHeight = 1.36f)
+        private Random Initialize(string dungeonId, string seed, int layer, float measuredBuddyHeight)
         {
             if (!Themes.TryGetValue(dungeonId, out var palette)) throw new ArgumentException(GameLanguage.Text("알 수 없는 던전", "Unknown dungeon"), nameof(dungeonId));
-            if (roomCount < 3 || roomCount > 6) throw new ArgumentOutOfRangeException(nameof(roomCount));
             if (layer < 0 || layer > 31) throw new ArgumentOutOfRangeException(nameof(layer));
             Release();
             region = dungeonId; theme = palette; sceneLayer = layer;
@@ -124,6 +123,13 @@ namespace NoteBuddy.UnityGame
             sun.gameObject.layer = layer;
             sun.color = theme.light;
             sun.transform.localRotation = Quaternion.Euler(48,-22,0);
+            return rng;
+        }
+
+        public void Build(string dungeonId, int roomCount, string seed, int layer, float measuredBuddyHeight = 1.36f)
+        {
+            if (roomCount < 3 || roomCount > 6) throw new ArgumentOutOfRangeException(nameof(roomCount));
+            var rng = Initialize(dungeonId,seed,layer,measuredBuddyHeight);
             centers = new Vector3[roomCount]; routes = new Vector3[roomCount][]; enemies = new Transform[roomCount];
             rooms = new Transform[roomCount]; eventMarkers = new Transform[roomCount,3];
             for (int i = 1; i < roomCount; i++)
@@ -326,10 +332,10 @@ namespace NoteBuddy.UnityGame
             }
         }
 
-        private void AddAtmosphere(Transform room, Random rng)
+        private void AddAtmosphere(Transform room, Random rng, float opacity=.105f)
         {
             var fog = new DungeonMesh();
-            var pale = theme.haze; pale.a = .105f;
+            var pale = theme.haze; pale.a = opacity;
             for (int i=0;i<4;i++)
             {
                 float side = i%2 == 0 ? -1 : 1;
@@ -435,6 +441,7 @@ namespace NoteBuddy.UnityGame
             foreach (var asset in owned) if (asset) Discard(asset);
             owned.Clear(); emitters.Clear(); mists.Clear();
             scene = chest = lid = treasure = Guardian = null;
+            spring = closedGate = exitSigil = null;
             effectTime = 0;
         }
 

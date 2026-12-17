@@ -11,6 +11,7 @@ namespace NoteBuddy.UnityGame
         private DungeonRun presentedRun;
         private Vector2 dungeonScroll;
         private bool restoreCamera;
+        private bool autoDungeon;
 
         // Keep small reward and status lines legible against both paper and selected cards.
         private static Color JournalNote => Color.Lerp(Dim, Ink, .45f);
@@ -59,9 +60,22 @@ namespace NoteBuddy.UnityGame
             float height = 144 + Mathf.CeilToInt(entries.Length / (float)columns) * 104;
             dungeonScroll = GUI.BeginScrollView(area, dungeonScroll, new Rect(0, 0, w, height));
             registrationOffset = area.position - dungeonScroll;
-            ink.Text(new Rect(1, 0, w, 28), GameLanguage.Text($"산책 에너지 {record.care?.energy ?? 0} / {record.care?.energyMax ?? 5}    ·    {state.coins} 코인", $"Walk energy {record.care?.energy ?? 0} / {record.care?.energyMax ?? 5}    ·    {state.coins} coins"), 18, Forest, true);
-            ink.Text(new Rect(1, 31, w, 41), GameBridge.Laboratory ? GameLanguage.Text("테스트 입장을 누르면 이 공책으로 원하는 던전을 바로 탐험해요.", "Select Test entry to explore any dungeon in this notebook.") :
-                GameLanguage.Text("산책에서 발견한 입구를 선택하세요. 방에 들어갈 때마다 산책 에너지 1회를 사용해요.", "Choose an entrance you found on a walk. Each room costs 1 walk energy."), 14, JournalNote, wrap:true);
+            float modeWidth = Mathf.Min(117,(w-146)/2);
+            bool savedField = active?.field != null;
+            if (savedField) autoDungeon=false;
+            ink.Text(new Rect(1, 0, w-modeWidth*2-10, 32), GameLanguage.Text(
+                $"에너지 {record.care?.energy ?? 0}/{record.care?.energyMax ?? 5}  ·  {state.coins} 코인",
+                $"Energy {record.care?.energy ?? 0}/{record.care?.energyMax ?? 5}  ·  {state.coins} coins"), w<470 ? 12 : 16, Forest, true);
+            if (Action("dungeon.direct",new Rect(w-2*modeWidth-5,0,modeWidth,32),
+                GameLanguage.Text("직접 조작","Direct play"),!AdventureBusy,primary:!autoDungeon)) autoDungeon=false;
+            if (Action("dungeon.auto",new Rect(w-modeWidth,0,modeWidth,32),
+                GameLanguage.Text("자동 탐험","Auto play"),!AdventureBusy && !savedField,primary:autoDungeon)) autoDungeon=true;
+            string mode = autoDungeon ? GameLanguage.Text("경로를 고르면 버디가 자동으로 싸워요.", "Choose a route and watch your buddy fight.") :
+                savedField ? GameLanguage.Text("저장된 전투를 직접 이어가요.", "Resume your saved fight with direct controls.") :
+                GameLanguage.Text("WASD로 이동하고 Space로 공격해요.", "Move with WASD and attack with Space.");
+            ink.Text(new Rect(1, 34, w, 34), mode + (GameBridge.Laboratory ?
+                GameLanguage.Text("  모든 던전 반복 입장 가능", "  •  Unlimited lab entries") :
+                GameLanguage.Text("  방마다 에너지 1 사용", "  •  1 energy per room")), 13, JournalNote, wrap:true);
             var items = state.wardrobe?.items ?? Array.Empty<CatalogItem>();
             for (int i = 0; i < entries.Length; ++i)
             {
@@ -108,16 +122,18 @@ namespace NoteBuddy.UnityGame
         private void BeginRoom(ExpeditionState ex)
         {
             if (ex == null || string.IsNullOrEmpty(ex.id) || ex.phase != "choice") return;
-            if (!explorer || expeditionId != ex.id)
+            bool direct = !autoDungeon || ex.field != null;
+            if (!explorer || expeditionId != ex.id || direct || explorer.Direct)
             {
                 CloseDungeonScene();
-                var scene = new GameObject("자동 탐험");
+                var scene = new GameObject(direct ? "Dungeon field" : "자동 탐험");
                 scene.transform.SetParent(transform, false);
                 explorer = scene.AddComponent<DungeonAutoExplorer>();
                 try
                 {
                     explorer.Open(record.recipeJson, record.species, record.adventure.stage, record.element,
-                        ex.dungeonId, ex.roomCount, ex.id, ex.roomIndex, record.adventure.wardrobe?.equippedIds);
+                        ex.dungeonId, ex.roomCount, ex.id, ex.roomIndex, record.adventure.wardrobe?.equippedIds,
+                        direct ? ex : null);
                     restoreCamera = world.ViewCamera.enabled;
                     world.ViewCamera.enabled = false;
                     expeditionId = ex.id;
@@ -131,6 +147,11 @@ namespace NoteBuddy.UnityGame
             adventurePanel = "explore";
             adventureNotice = "";
             presentedRun = null;
+            if (direct)
+            {
+                OpenDungeonField(ex);
+                return;
+            }
             dungeonView = "travel";
             explorer.Travel(ex.roomIndex, () => { if (explorer) dungeonView = "choice"; }, ex.eventName);
         }
@@ -138,6 +159,7 @@ namespace NoteBuddy.UnityGame
         private void CloseDungeonScene()
         {
             if (!explorer) return;
+            CloseDungeonField();
             explorer.gameObject.SetActive(false);
             Destroy(explorer.gameObject);
             explorer = null;
@@ -154,6 +176,7 @@ namespace NoteBuddy.UnityGame
             bool entered = request.action == "enter" || request.action == "debug-enter";
             if (entered && reply.accepted) { BeginRoom(reply.adventure.expedition); return; }
             if (!explorer) return;
+            if (explorer.Direct) { HandleFieldReply(request,reply); return; }
             if (entered && !reply.accepted) dungeonView = "next";
             if ((request.action != "safe" && request.action != "risk") || !reply.accepted) return;
             var run = reply.adventure.lastRun;
@@ -273,6 +296,7 @@ namespace NoteBuddy.UnityGame
         private void DrawExpedition()
         {
             if (!explorer) { adventurePanel = "dungeons"; return; }
+            if (explorer.Direct) { DrawDungeonField(); return; }
             var ex = record.adventure.expedition;
             var run = presentedRun;
             string key = run?.dungeonId ?? ex.dungeonId;

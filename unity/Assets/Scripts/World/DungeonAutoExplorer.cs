@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace NoteBuddy.UnityGame
 {
-    public sealed class DungeonAutoExplorer : MonoBehaviour
+    public sealed partial class DungeonAutoExplorer : MonoBehaviour
     {
         private const int Layer = 28;
         private const float TurnLength = 1.08f;
@@ -41,7 +41,7 @@ namespace NoteBuddy.UnityGame
         public float EnemyHp { get; private set; }
 
         public void Open(string recipe, string species, int stage, string element, string dungeonId, int roomCount,
-                         string seed, int initialRoom, string[] equippedIds = null)
+                         string seed, int initialRoom, string[] equippedIds = null, ExpeditionState directRoom = null)
         {
             ReleaseScene();
             this.element = element;
@@ -65,10 +65,14 @@ namespace NoteBuddy.UnityGame
                 buddy = RecipeBuddy.Spawn(scene.transform, recipe, species, Layer, true, stage, element);
                 buddy.Equipment.Apply(equippedIds, Layer);
                 dressedHeight = buddy.VisibleBounds().size.y;
-                dungeon.Build(dungeonId, this.roomCount, seed, Layer, dressedHeight);
+                Direct = directRoom != null;
+                if (Direct) dungeon.BuildField(dungeonId,directRoom.choiceId,Layer,dressedHeight,
+                    initialRoom == roomCount-1, directRoom.eventName == "sanctuary");
+                else dungeon.Build(dungeonId, this.roomCount, seed, Layer, dressedHeight);
                 buddy.GetComponent<PetBlinkController>().enabled = false;
                 room = Mathf.Clamp(initialRoom, 0, this.roomCount - 1);
-                Ground(room == 0 ? dungeon.Entrance : dungeon.RoomCenter(room - 1));
+                if (Direct) buddy.SetGround(FieldPoint(0,-DungeonField.Gate),Vector3.up);
+                else Ground(room == 0 ? dungeon.Entrance : dungeon.RoomCenter(room - 1));
                 followDirection = Vector3.forward;
                 buddy.Animator.ResetFacing(180f);
                 effects = DungeonBattleEffects.Create(scene.transform, Layer);
@@ -77,7 +81,8 @@ namespace NoteBuddy.UnityGame
                 damageNumbers = reactions.gameObject.AddComponent<DungeonDamageNumbers>();
                 Phase = "event";
                 PlayerHp = EnemyHp = 0f;
-                FrameCamera(1f, true);
+                if (Direct) OpenField(directRoom);
+                else FrameCamera(1f, true);
             }
             catch { ReleaseScene(); throw; }
         }
@@ -169,6 +174,7 @@ namespace NoteBuddy.UnityGame
         internal void Advance(float frameTime)
         {
             if (!scene || Paused) return;
+            if (Direct) { AdvanceField(frameTime); return; }
             float realDt = Mathf.Min(frameTime, .12f);
             heroFlash = Mathf.Max(0f,heroFlash-realDt);
             enemyFlash = Mathf.Max(0f,enemyFlash-realDt);
@@ -545,6 +551,7 @@ namespace NoteBuddy.UnityGame
 
         private void ReleaseScene()
         {
+            ReleaseField();
             shot = ResultShot.None;
             onFinished = null;
             run = null;

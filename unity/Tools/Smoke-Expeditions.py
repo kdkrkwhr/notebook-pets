@@ -111,6 +111,11 @@ class Expedition(language.LanguageSmoke):
         self.page('dungeons')
         control = 'dungeon.enter.' + key
         state = self.label(control, code)
+        # A page change can precede the first frame with the new map controls.
+        # Previous players have no mode toggle and always use playback.
+        if state.get('directDungeon'):
+            self.press('dungeon.auto')
+            state = self.observe(lambda s: not s['directDungeon'], 'automatic encounter mode')
         assert not state['laboratory'] or self.store != self.profile
         if not state['laboratory']:
             assert self.hit(state, control)['label'] in ('들어가기', 'Enter')

@@ -30,7 +30,9 @@ Open **Decorate** to place and rotate room or garden furniture. The portrait on 
 
 Cross the footbridge and follow the wooden arch into Atelier Village. Press **F** near a villager or click them to talk. Mayor Oliver opens Buddy Work. Basic Mode offers three local village commissions. Choose Insight, Empathy or Courage when rating the result to work toward an evolution path. Writing a free-form assignment uses a connected CLI. Rate your buddy’s written answer to earn XP and coins, then visit Oliver after a positive rating for a tip. Spend coins on Luna’s accessories or Tori’s furniture. Captain Bram keeps the walk journal and dungeon map. The notice board holds daily gifts and quests.
 
-Walks can bring one of the 72 original species and element illustrations to the trail as a textured 3D figure. Dungeons have a resident enemy and a guardian for each region. [Village map, encounter guide and screenshots](unity/VILLAGE-AND-ENCOUNTERS.md)
+Walks can bring one of the 72 original species and element illustrations to the trail as a textured 3D figure. On the dungeon map, **Direct play** lets you move with WASD or the arrows. Hold Space or click to attack, dodge with Shift, and use Q for a pulse. Press F at a spring, exit or chest. Choose **Auto play** for the original encounter playback. [Village map, encounter guide and screenshots](unity/VILLAGE-AND-ENCOUNTERS.md)
+
+[Ice Kingdom guardian in Direct play](unity/Captures/dungeon-field/en-guardian.png)
 
 ## Daily journal
 

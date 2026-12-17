@@ -82,6 +82,29 @@ def transition(state, command, context: ExecutionContext, *,
     return TransitionResult(result, original, False, ())
 
 
+def dungeon_field_transition(state, action, token, dungeon_id, tick, trace, context: ExecutionContext, *, actor_id='1'):
+    """Validate a Unity field input batch without adding a public or administrative command."""
+    import dungeon_field
+    if (action not in ('field-safe', 'field-risk', 'field-step') or type(tick) is not int or tick < 0
+            or not isinstance(token, str) or not token or not isinstance(dungeon_id, str)
+            or (action != 'field-step' and (trace or tick))):
+        return TransitionResult(engine.out(False, 'Invalid field input.', code='field_input'), state, False, ())
+    candidate = Candidate(actor_id, state)
+    try:
+        with execution(context, candidate):
+            st = engine.load_state(actor_id)
+            ex = st.get('dungeons', {}).get('expedition', {})
+            if ex.get('dungeon_id') != dungeon_id or ex.get('choice_id') != token:
+                result = engine.out(False, 'Stale room.', code='dungeon_choice_stale')
+            elif action == 'field-step':
+                result = engine.cmd_field_step(st, token, tick, dungeon_field.inputs(trace))
+            else:
+                result = engine.cmd_dungeon_choice(st, action.removeprefix('field-'), token, direct=True)
+        return TransitionResult(result, candidate.state, candidate.written, ())
+    except (KeyError, ValueError, TypeError, OverflowError):
+        return TransitionResult(engine.out(False, 'Invalid field input.', code='field_input'), state, False, ())
+
+
 def wardrobe_transition(state, action, item_id, context: ExecutionContext, *, entries, available_slots, actor_id='1'):
     """Calculate a local cosmetic action from the host's catalog and saved appearance fit.
 

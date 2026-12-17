@@ -33,11 +33,23 @@ namespace NoteBuddy.UnityGame
                 OpenWildEncounter(state.walk, "growth");
         }
 
+        private bool dungeonLabOpened;
+
         private void Update()
         {
             AnimateWallet();
             TickOfficeReminder();
             UpdateLife();
+            if (GameBridge.DungeonLab && !dungeonLabOpened && HomeKeysAvailable && world && record?.adventure!=null)
+            {
+                dungeonLabOpened=true;
+                ShowAdventurePanel("dungeons");
+            }
+            if (adventurePanel == "explore" && explorer && explorer.Direct)
+            {
+                TickDungeonField();
+                return;
+            }
             if (adventurePanel != "growth" && adventurePanel != "story" && adventurePanel != "routine") return;
             if (AdventureBusy || IsBusy || !InteractionFree || retryAdventure != null) return;
             var now = DateTime.UtcNow;
@@ -157,19 +169,20 @@ namespace NoteBuddy.UnityGame
         }
 
         private void RunAdventure(string action, string choiceId = null, string routeId = null, string dungeonId = null,
-            string itemId = null, string day = null)
+            string itemId = null, string day = null, int fieldTick = 0, string fieldTrace = null)
         {
             if (AdventureBusy || !InteractionFree || record == null) return;
             var request = new GameRequest {
                 op = "adventure", action = action, draftId = record.draftId, notebookId = notebookId,
                 stage = record.adventure?.stage ?? 1, choiceId = choiceId, routeId = routeId, dungeonId = dungeonId,
-                itemId = itemId, day = day,
+                itemId = itemId, day = day, fieldTick = fieldTick, fieldTrace = fieldTrace,
                 requestId = Guid.NewGuid().ToString("N")
             };
             if (retryAdventure != null && retryAdventure.draftId == request.draftId &&
                 retryAdventure.action == action && retryAdventure.stage == request.stage &&
                 retryAdventure.choiceId == choiceId && retryAdventure.routeId == routeId && retryAdventure.dungeonId == dungeonId &&
-                retryAdventure.itemId == itemId && retryAdventure.day == day)
+                retryAdventure.itemId == itemId && retryAdventure.day == day &&
+                retryAdventure.fieldTick == fieldTick && retryAdventure.fieldTrace == fieldTrace)
                 request = retryAdventure;
             _ = UpdateAdventure(request);
         }
