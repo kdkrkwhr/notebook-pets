@@ -122,6 +122,7 @@ namespace NoteBuddy.UnityGame
                     throw new InvalidOperationException("Meal transaction failed. " + interactionError + " " + lastLine);
 
                 step = "entering the clockwork dungeon";
+                autoDungeon = true; // This probe checks the classic Skip and playback path.
                 ShowAdventurePanel("dungeons");
                 RunAdventure("debug-enter", dungeonId:"clockworkcity");
                 await ProbeUntil(() => !AdventureBusy && explorer);

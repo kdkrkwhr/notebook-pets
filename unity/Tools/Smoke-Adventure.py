@@ -88,6 +88,7 @@ class AdventureSmoke(player_smoke.Smoke):
     def dungeon(self, key):
         self.press('growth.dungeons')
         self.page('dungeons')
+        self.press('dungeon.auto')
         self.press('dungeon.enter.' + key)
         state = self.page('explore')
         assert state['dungeonName'] == key and 3 <= state['rooms'] <= 6, state['dungeonName']

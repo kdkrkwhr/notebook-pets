@@ -136,6 +136,7 @@ namespace NoteBuddy.UnityGame
     [Serializable]
     public sealed class ExpeditionState
     {
+        public DungeonField field;
         public string eventTitle, eventDetail;
         public string id, dungeonId, choiceId, phase, eventName, bossElement;
         public int roomIndex, roomCount;

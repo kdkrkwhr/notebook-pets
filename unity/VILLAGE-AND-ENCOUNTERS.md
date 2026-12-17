@@ -39,6 +39,10 @@ Luna sells common accessories for 50 coins and rare ones for 150. The traveler's
 
 ## Dungeon residents
 
+The journal and hilltop portal both open the dungeon map. **Direct play** is selected by default. Start safely with a movement key or F, or accept the room offer with R. Move with WASD or the arrow keys. Hold Space to attack the nearest visible target in range, or click a target. Press Q for a pulse and Shift to dodge the red warning circles. Pillars block movement and attacks. Press F at the spring, the cleared north gate or the guardian's chest. Esc pauses the field. **Save & exit** keeps the room, health, enemies and cooldowns for the next visit.
+
+Choose **Auto play** on the map before starting a room to watch the original encounter playback. A saved direct encounter resumes with direct controls.
+
 | Region | Ordinary enemy | Guardian | Visual details |
 | --- | --- | --- | --- |
 | Hellgate | Ember Imp | Lava Colossus | Ember tail, rock armour and glowing fissures |
@@ -54,7 +58,7 @@ The Forest Ruins have three rooms and a spring before the guardian. The four-roo
 
 See the complete [Forest Ruins outfit](Captures/equipment-forestruins-en.png), [lab outfit](Captures/equipment-abandonedlab-en.png) and [star dragon outfit](Captures/equipment-dragonnest-en.png) on Sprout in the Windows player.
 
-Ordinary enemies stand close to buddy height. Guardians reach twice the current buddy's height, including grown buddies. The world-space name plate shows the engine's HP. A damaging blow triggers a 0.12-second white flash and recoil. Use **Pause**, **1× / 3×** and **Skip** to control playback. The Python engine settles a room and its rewards once.
+Ordinary enemies stand close to buddy height. Guardians reach twice the current buddy's height, including grown buddies. Nameplates show remaining HP. A damaging blow triggers a flash and recoil. In Auto play, use **Pause**, **1× / 3×** and **Skip** to control playback. Both modes use the same Python settlement and reward rules.
 
 ![A buddy facing the Lava Colossus](Captures/atelier-guardian.png)
 
@@ -81,7 +85,7 @@ To regenerate the figures, run `unity/Tools/World/bake_wild_references.py` with 
 ## Checking a Windows build
 
 1. Start **NoteBuddy Atelier**, cross the bridge and visit all four NPCs, the board and the portal. Return through the cottage door. Quit and reopen in the yard to check the saved position and furniture.
-2. Use the separate **Growth and Dungeon Lab** Start menu shortcut for immediate test entry into all eight dungeons. Pick a route and watch a strike, a guardian and the end of the encounter. Compare 1×, 3× and Skip against the resulting notebook entry.
+2. Use the separate **Growth and Dungeon Lab** Start menu shortcut for immediate test entry into all eight dungeons. In Direct play, check movement, attack, dodge, a spring, a chest and a saved room. In Auto play, compare 1×, 3× and Skip against the resulting notebook entry.
 3. Walk from the adventure journal until a wild encounter appears. Test greeting, fleeing and battle on separate meetings. In the cottage or village, feed the buddy to see three bites and a celebration. Pet it, or send a chat message through your configured AI.
 4. For unattended checks, start the pinned Unity editor with `-batchmode -force-d3d11 -projectPath unity -executeMethod NoteBuddy.UnityGame.VillageChecks.Run -logFile village.log`. Run `HideoutMovementChecks.Run`, `DungeonEncounterChecks.Run` and `WildEncounterChecks.Run` separately with the same namespace and their own log files. The checks exit after play-mode verification.
 5. Run `python unity/Tools/Smoke-VillageRelease.py --player "unity/Builds/Win64/NoteBuddy Atelier.exe" --out unity/Artifacts/village` on Windows to exercise the player in English and Korean using fresh temporary notebooks.
@@ -89,6 +93,8 @@ To regenerate the figures, run `unity/Tools/World/bake_wild_references.py` with 
 7. Set `NOTEBUDDY_DUNGEON_CAPTURES` to a new folder before the dungeon PlayMode check to export the encounter frames and the transparent `ExpeditionItems.png` sheet. Review it before copying to `Assets/Resources`. The original item sheet stays separate.
 
 ## Implementation
+
+For the direct play check, run `python tests/test_dungeon_field.py --fixtures unity/Artifacts/field-oracle.json`. Set `NOTEBUDDY_FIELD_ORACLE` to its absolute path and run `NoteBuddy.UnityGame.DungeonFieldChecks.Run` as in step 4. On a Windows QA desktop run `python unity/Tools/Smoke-DungeonField.py --player "unity/Builds/Win64/NoteBuddy Atelier.exe" --out unity/Artifacts/field-play` in a fresh directory. Use `--all` for all eight regions or `--ordinary` for a separate ordinary walk discovery.
 
 | Area | Scripts |
 | --- | --- |

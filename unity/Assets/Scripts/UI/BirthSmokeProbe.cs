@@ -50,6 +50,9 @@ namespace NoteBuddy.UnityGame
             public bool attended, questReady, questClaimed;
             public bool albumShowsEgg;
             public bool laboratory, readyToEvolve, adventureBusy, paused, bossCleared;
+            public bool directDungeon;
+            public DungeonField field;
+            public Vector3 fieldHero, fieldCamera;
             public int width, height, color, size;
             public float x, z, walkX, walkY, petX, petY, petHeight;
             public float manualSpeed;
@@ -181,6 +184,13 @@ namespace NoteBuddy.UnityGame
                         snapshot.questClaimed = progress?.daily?.claimed ?? false;
                         snapshot.albumShowsEgg = albumEgg;
                         snapshot.dungeonPhase = dungeonView;
+                        snapshot.directDungeon = explorer ? explorer.Direct : !autoDungeon;
+                        if (explorer && explorer.Direct)
+                        {
+                            snapshot.field = explorer.Field;
+                            snapshot.fieldHero = explorer.FieldPosition;
+                            snapshot.fieldCamera = explorer.FieldCamera.transform.localPosition;
+                        }
                         snapshot.dungeonName = presentedRun?.dungeonId ?? progress?.expedition?.dungeonId;
                         snapshot.room = presentedRun?.roomIndex ?? progress?.expedition?.roomIndex ?? 0;
                         snapshot.rooms = presentedRun?.roomCount ?? progress?.expedition?.roomCount ?? 0;
